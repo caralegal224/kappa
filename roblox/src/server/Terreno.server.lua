@@ -1,0 +1,137 @@
+-- Kappa — Saga de Rafael (Roblox)
+-- Servidor: monta o terreno da Bacia do Mybos (lama, solo negro e água de verdade),
+-- o céu nublado, e desliga o personagem padrão (o jogador controla o Rafael).
+
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+Players.CharacterAutoLoads = false
+StarterPlayer.DevTouchMovementMode = Enum.DevTouchMovementMode.Scriptable
+StarterPlayer.DevComputerMovementMode = Enum.DevComputerMovementMode.Scriptable
+StarterPlayer.EnableMouseLockOption = false
+
+-- ---------------------------------------------------------------- geografia (igual ao cliente)
+local S = 3 -- studs por metro
+local function hash(x, z)
+	local v = math.sin(x * 127.1 + z * 311.7) * 43758.5453
+	return v - math.floor(v)
+end
+local function noise(x, z)
+	local xi, zi = math.floor(x), math.floor(z)
+	local fx, fz = x - xi, z - zi
+	local sx, sz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+	local a, b, c, d = hash(xi, zi), hash(xi + 1, zi), hash(xi, zi + 1), hash(xi + 1, zi + 1)
+	local ab = a + (b - a) * sx
+	local cd = c + (d - c) * sx
+	return (ab + (cd - ab) * sz) * 2 - 1
+end
+local function cxAt(z) return 26 * math.sin(z / 46) + 8 * math.sin(z / 17 + 1) end
+local function hwAt(z) return 13 + 4 * math.sin(z / 29 + 2) end
+local function H(x, z)
+	local d, w = math.abs(x - cxAt(z)), hwAt(z)
+	local n = noise(x * 0.07, z * 0.07) * 0.9 + noise(x * 0.23, z * 0.23) * 0.35
+	if d < w then
+		local t = d / w
+		local extra = 0
+		if t > 0.85 then extra = n * 0.3 end
+		return -7.2 * math.pow(1 - t * t, 0.85) - 0.35 + n * 0.5 * (1 - t) + extra
+	end
+	return -0.35 + math.min(3.2, (d - w) * 0.42) + n * (0.6 + math.min(1, (d - w) * 0.05))
+end
+
+-- ---------------------------------------------------------------- terreno
+local terrain = workspace.Terrain
+terrain:Clear()
+local VX0, VX1 = -300, 300
+local VZ0, VZ1 = -452, 452
+local VY0, NY = -28, 11
+local NZ = (VZ1 - VZ0) / 4
+local CHUNK = 25
+
+for cx0 = VX0, VX1 - 4, CHUNK * 4 do
+	local nx = math.min(CHUNK, (VX1 - cx0) / 4)
+	local mats, occs = {}, {}
+	for i = 1, nx do
+		mats[i], occs[i] = {}, {}
+		for j = 1, NY do
+			mats[i][j], occs[i][j] = {}, {}
+		end
+		local xm = (cx0 + (i - 0.5) * 4) / S
+		for k = 1, NZ do
+			local zm = (VZ0 + (k - 0.5) * 4) / S
+			local h = H(xm, zm) * S
+			for j = 1, NY do
+				local y0 = VY0 + (j - 1) * 4
+				local y1 = y0 + 4
+				local occ = math.clamp((h - y0) / 4, 0, 1)
+				local mat, o = Enum.Material.Air, 0
+				local ground = Enum.Material.Mud
+				if h > 0.6 * S then ground = Enum.Material.LeafyGrass elseif h > -0.2 * S then ground = Enum.Material.Ground end
+				if y1 <= 0 then
+					-- voxel totalmente submerso: sem frestas de ar entre o leito e a água
+					if occ >= 0.5 then mat, o = ground, 1 else mat, o = Enum.Material.Water, 1 end
+					if occ > 0 and occ < 0.5 then mat, o = Enum.Material.Water, 1 end
+				elseif occ > 0 then
+					mat, o = ground, occ
+				end
+				mats[i][j][k] = mat
+				occs[i][j][k] = o
+			end
+		end
+	end
+	local region = Region3.new(Vector3.new(cx0, VY0, VZ0), Vector3.new(cx0 + nx * 4, VY0 + NY * 4, VZ1))
+	terrain:WriteVoxels(region, 4, mats, occs)
+	task.wait()
+end
+
+terrain.WaterColor = Color3.fromRGB(58, 84, 66)
+terrain.WaterTransparency = 0.35
+terrain.WaterReflectance = 0.25
+terrain.WaterWaveSize = 0.08
+terrain.WaterWaveSpeed = 6
+terrain.Decoration = true
+terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(58, 52, 36))
+terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(34, 30, 22))
+terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(52, 74, 34))
+
+-- ---------------------------------------------------------------- céu de Kappa: nublado, úmido, quente
+Lighting.ClockTime = 13.5
+Lighting.Brightness = 1.6
+Lighting.Ambient = Color3.fromRGB(70, 78, 64)
+Lighting.OutdoorAmbient = Color3.fromRGB(120, 130, 110)
+Lighting.EnvironmentDiffuseScale = 0.6
+Lighting.EnvironmentSpecularScale = 0.4
+local atm = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+atm.Density = 0.42
+atm.Offset = 0.1
+atm.Color = Color3.fromRGB(170, 180, 160)
+atm.Decay = Color3.fromRGB(90, 100, 80)
+atm.Glare = 0
+atm.Haze = 2.2
+atm.Parent = Lighting
+local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+clouds.Cover = 0.88
+clouds.Density = 0.7
+clouds.Color = Color3.fromRGB(170, 175, 165)
+clouds.Parent = terrain
+
+-- vulcões de Vosum no horizonte
+local function cone(pos, r, h, color)
+	for k = 0, 5 do
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.Material = Enum.Material.Basalt
+		p.Color = color
+		local f = 1 - k / 6
+		p.Shape = Enum.PartType.Cylinder
+		p.CFrame = CFrame.new(pos + Vector3.new(0, k * h / 6, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		p.Size = Vector3.new(h / 6, r * 2 * f, r * 2 * f)
+		p.Parent = workspace
+	end
+end
+cone(Vector3.new(-270, -10, 1000), 200, 280, Color3.fromRGB(60, 58, 58))
+cone(Vector3.new(200, -10, 900), 140, 170, Color3.fromRGB(72, 68, 67))
+
+workspace:SetAttribute("TerrenoPronto", true)

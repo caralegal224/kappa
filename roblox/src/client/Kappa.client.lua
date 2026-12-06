@@ -1,0 +1,1457 @@
+-- Kappa — Saga de Rafael (Roblox), cliente.
+-- Tudo o que é vivo roda aqui (jogo para um jogador): Rafael, criaturas, ciclo do rio,
+-- interface, modo foto e caderno de campo. O terreno vem do servidor.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local S = 3 -- studs por metro
+
+-- ================================================================ utilidades
+local seed = 1234567
+local function rnd() seed = (seed * 16807) % 2147483647 return seed / 2147483647 end
+local function R(a, b) return a + (b - a) * rnd() end
+local function clamp(v, a, b) if v < a then return a elseif v > b then return b end return v end
+local function lerp(a, b, t) return a + (b - a) * t end
+local TAU = math.pi * 2
+local function hash(x, z) local v = math.sin(x * 127.1 + z * 311.7) * 43758.5453 return v - math.floor(v) end
+local function noise(x, z)
+	local xi, zi = math.floor(x), math.floor(z)
+	local fx, fz = x - xi, z - zi
+	local sx, sz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+	local a, b, c, d = hash(xi, zi), hash(xi + 1, zi), hash(xi, zi + 1), hash(xi + 1, zi + 1)
+	local ab = a + (b - a) * sx
+	local cd = c + (d - c) * sx
+	return (ab + (cd - ab) * sz) * 2 - 1
+end
+local function cxAt(z) return 26 * math.sin(z / 46) + 8 * math.sin(z / 17 + 1) end
+local function hwAt(z) return 13 + 4 * math.sin(z / 29 + 2) end
+local function H(x, z)
+	local d, w = math.abs(x - cxAt(z)), hwAt(z)
+	local n = noise(x * 0.07, z * 0.07) * 0.9 + noise(x * 0.23, z * 0.23) * 0.35
+	if d < w then
+		local t = d / w
+		local extra = 0
+		if t > 0.85 then extra = n * 0.3 end
+		return -7.2 * math.pow(1 - t * t, 0.85) - 0.35 + n * 0.5 * (1 - t) + extra
+	end
+	return -0.35 + math.min(3.2, (d - w) * 0.42) + n * (0.6 + math.min(1, (d - w) * 0.05))
+end
+local ZMIN, ZMAX, XMIN, XMAX = -150, 150, -100, 100
+local function V(x, y, z) return Vector3.new(x, y, z) end
+local function W(v) return v * S end -- metros -> studs
+
+-- ================================================================ caderno (textos do dossiê)
+local ESP = {
+	{id = "rafael", n = "Ossipteroth", s = "Comprimens archon", t = "Descende dos caçadores de Triops. Cabeça colossal, crista sagital e bico como um par duplo de alicates, com ferro na queratina. Mais de 4 m e quase 1 t (Rafael, ainda não adulto). Em terra, só se arrasta pela lama."},
+	{id = "threll", n = "Thrells", s = "Lustrocaris spp.", t = "Pequenos Triops velozes de carapaça reflexiva. O brilho vem de cristais microscópicos de cobre e ferro e confunde predadores, como o reflexo de peixes prateados."},
+	{id = "broad", n = "Broadthrell", s = "Threllichthys laticarpa", t = "Triops nadador de corpo largo, carapaça turquesa com bordas avermelhadas e três olhos. Nas florações, nada de forma errática, cheio de veneno."},
+	{id = "cupula", n = "Cúpula-do-lodo", s = "Blindado de fundo", t = "Triops de corpo maciço em domo, que tritura matéria vegetal no leito. Um Triops que \"virou tartaruga\": o tipo de presa blindada que fez o Ossipteroth crescer."},
+	{id = "gulmar", n = "Gulmar", s = "Diurostrum purtredinis", t = "Tartaruga necrófaga de ~1,5 m. Carapaça em disco que imita folhas, bico longo e recurvado. Mantém buracos de respiração no tapete. Acumula toxinas no fígado: cuidado onde morder."},
+	{id = "tambor", n = "Grande Tambor-mordedor", s = "Forosaevus scalpo", t = "Onívoro terrestre do tamanho de um urso-negro, descendente dos Andarilhos. As fêmeas formam bandos que atacam em grupo. Na água, Rafael venceria; em terra, elas levam vantagem."},
+	{id = "asa", n = "Asa-de-Espada", s = "Aeroptera vastis", t = "A maior borboleta de Kappa, com mais de 1 m de envergadura e asas longas e retas para planar. Some do céu durante as tempestades."},
+	{id = "chul", n = "Chulnogroth", s = "Palupondicollum nicoleii", t = "A primeira verdadeira titã de Kappa: 15 m e 22 t. Caminha pelo leito e estica o pescoço até a superfície; o \"chifre\" é um snorkel. Ao pastar o tapete, abre clareiras."},
+	{id = "soberana", n = "Soberana do Pântano", s = "Asclepias regalis", t = "A gigante de dez metros das margens. As raízes pretas e roxas descem ao leito e abrigam vida aquática. É tóxica: destruída, espalha veneno."},
+	{id = "lirio", n = "Lírio-Lança", s = "Hastillium inundata", t = "Brotos que perfuram a vegetação com uma ponta endurecida e abrem folhas do tamanho de pratos. Em anos calmos, cobre o rio e causa o túmulo verde."},
+}
+local ESPmap = {}
+for _, e in ipairs(ESP) do ESPmap[e.id] = e end
+local caderno = {rafael = true}
+
+-- ================================================================ modelos feitos de peças
+local world = Instance.new("Folder")
+world.Name = "KappaCliente"
+world.Parent = workspace
+
+local function newModel(name)
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = world
+	return {model = m, parts = {}, offs = {}, base = {}, anim = {}, cf = CFrame.new(), visible = true}
+end
+local function addPart(mdl, kind, size, color, off, material)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Color = color
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if kind == "ell" then
+		p.Size = size * S
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = p
+	elseif kind == "cyl" then
+		p.Shape = Enum.PartType.Cylinder
+		p.Size = size * S
+	elseif kind == "wedge" then
+		p:Destroy()
+		p = Instance.new("WedgePart")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.Color = color
+		p.Size = size * S
+	else
+		p.Size = size * S
+	end
+	p.Parent = mdl.model
+	table.insert(mdl.parts, p)
+	local o = off or CFrame.new()
+	table.insert(mdl.offs, o)
+	table.insert(mdl.base, o)
+	return #mdl.parts
+end
+local function OFF(x, y, z, rx, ry, rz) return CFrame.new(x * S, y * S, z * S) * CFrame.Angles(rx or 0, ry or 0, rz or 0) end
+-- parte animada: gira em torno de um pivô
+local function animPart(mdl, idx, pivot)
+	mdl.anim[idx] = {pivot = pivot, loc = pivot:Inverse() * mdl.base[idx]}
+end
+local function setAnim(mdl, idx, rot)
+	local a = mdl.anim[idx]
+	mdl.offs[idx] = a.pivot * rot * a.loc
+end
+local function setVisible(mdl, on)
+	if mdl.visible == on then return end
+	mdl.visible = on
+	if on then mdl.model.Parent = world else mdl.model.Parent = nil end
+end
+-- todas as peças visíveis são movidas juntas no fim do quadro
+local moveParts, moveCFs = {}, {}
+local function pose(mdl, cf)
+	mdl.cf = cf
+	if not mdl.visible then return end
+	for i, p in ipairs(mdl.parts) do
+		moveParts[#moveParts + 1] = p
+		moveCFs[#moveCFs + 1] = cf * mdl.offs[i]
+	end
+end
+
+-- ---------------------------------------------------------------- Rafael, o Ossipteroth
+local SHELL, SKIN, BEAK, BELLY = Color3.fromRGB(76, 74, 48), Color3.fromRGB(92, 84, 55), Color3.fromRGB(43, 44, 46), Color3.fromRGB(139, 124, 82)
+local function makeRafael()
+	local m = newModel("Rafael")
+	addPart(m, "ell", V(2.5, 1.0, 3.2), SHELL, OFF(0, 0.15, 0))
+	addPart(m, "ell", V(2.25, 0.45, 2.9), BELLY, OFF(0, -0.1, 0))
+	for _, kx in ipairs({-0.62, 0, 0.62}) do
+		for z = -1.25, 1.15, 0.4 do
+			local yy = 1 - (kx / 1.25) ^ 2 - (z / 1.6) ^ 2
+			if yy > 0 then
+				local sz = 0.32
+				if kx ~= 0 then sz = 0.24 end
+				addPart(m, "wedge", V(0.14, sz, 0.32), SHELL, OFF(kx, 0.15 + 0.5 * math.sqrt(yy) + sz * 0.4, z))
+			end
+		end
+	end
+	addPart(m, "cyl", V(0.8, 0.9, 0.9), SKIN, OFF(0, 0.12, 1.7, 0, math.rad(90), 0))
+	local head = OFF(0, 0.18, 2.2)
+	local hi = {}
+	hi[#hi + 1] = addPart(m, "ell", V(1.24, 0.96, 1.44), SKIN, head)
+	hi[#hi + 1] = addPart(m, "box", V(0.1, 0.28, 0.8), SKIN, head * OFF(0, 0.45, -0.05))
+	for _, sx in ipairs({-1, 1}) do
+		hi[#hi + 1] = addPart(m, "ell", V(0.18, 0.18, 0.18), Color3.fromRGB(217, 178, 58), head * OFF(sx * 0.47, 0.16, 0.25))
+		hi[#hi + 1] = addPart(m, "ell", V(0.1, 0.1, 0.1), Color3.fromRGB(17, 17, 17), head * OFF(sx * 0.54, 0.17, 0.28))
+		for k = 0, 2 do
+			hi[#hi + 1] = addPart(m, "wedge", V(0.08, 0.16, 0.2), SKIN, head * OFF(sx * 0.52, -0.05 + k * 0.12, -0.05 - k * 0.15, 0, 0, -sx * 1.2))
+		end
+	end
+	hi[#hi + 1] = addPart(m, "wedge", V(0.5, 0.36, 0.75), BEAK, head * OFF(0, 0.05, 0.75), Enum.Material.Metal)
+	hi[#hi + 1] = addPart(m, "wedge", V(0.16, 0.22, 0.2), BEAK, head * OFF(0, -0.1, 1.12, math.pi, 0, 0), Enum.Material.Metal)
+	local jaw = addPart(m, "wedge", V(0.44, 0.22, 0.68), BEAK, head * OFF(0, -0.2, 0.68, math.pi, math.pi, 0), Enum.Material.Metal)
+	animPart(m, jaw, head * OFF(0, -0.12, 0.15))
+	for _, i in ipairs(hi) do animPart(m, i, head) end
+	local fins = {}
+	for _, f in ipairs({{-1, 0.85, 1}, {1, 0.85, 1}, {-1, -1.05, 0.65}, {1, -1.05, 0.65}}) do
+		local sx, z, L = f[1], f[2], f[3]
+		local piv = OFF(sx * 1.05, -0.02, z)
+		local idx = addPart(m, "ell", V(1.7 * L, 0.22, 0.72 * L), SKIN, piv * OFF(sx * 0.75 * L, 0, 0))
+		animPart(m, idx, piv)
+		local claws = {}
+		for k = 0, 2 do
+			local c = addPart(m, "wedge", V(0.06, 0.08, 0.22), Color3.fromRGB(207, 194, 160), piv * OFF(sx * (1.5 * L + 0.05), 0, -0.15 + k * 0.15, 0, sx * math.rad(90), 0))
+			animPart(m, c, piv)
+			claws[#claws + 1] = c
+		end
+		fins[#fins + 1] = {idx = idx, claws = claws, sx = sx}
+	end
+	local tail = addPart(m, "wedge", V(0.5, 0.4, 1.7), SKIN, OFF(0, 0, -2.2, 0, math.pi, 0))
+	animPart(m, tail, OFF(0, 0, -1.5))
+	m.head, m.headParts, m.jaw, m.fins, m.tail = head, hi, jaw, fins, tail
+	return m
+end
+
+-- ---------------------------------------------------------------- outras criaturas
+local function makeThrell(col)
+	local m = newModel("Threll")
+	addPart(m, "ell", V(0.28, 0.12, 0.44), col, nil, Enum.Material.Foil)
+	addPart(m, "wedge", V(0.08, 0.08, 0.3), col, OFF(0, 0, -0.32, 0, math.pi, 0), Enum.Material.Foil)
+	return m
+end
+local function makeBroad()
+	local m = newModel("Broadthrell")
+	addPart(m, "ell", V(0.72, 0.24, 0.92), Color3.fromRGB(47, 179, 168), nil, Enum.Material.Glass)
+	addPart(m, "ell", V(0.8, 0.14, 1.0), Color3.fromRGB(181, 67, 47), OFF(0, -0.03, 0))
+	for _, e in ipairs({{-0.12, 0.32}, {0.12, 0.32}, {0, 0.38}}) do
+		addPart(m, "ell", V(0.07, 0.07, 0.07), Color3.fromRGB(17, 17, 17), OFF(e[1], 0.1, e[2]))
+	end
+	addPart(m, "wedge", V(0.2, 0.1, 0.55), Color3.fromRGB(42, 143, 134), OFF(0, 0, -0.6, 0, math.pi, 0))
+	return m
+end
+local function makeCupula(col)
+	local m = newModel("Cupula")
+	col = col or Color3.fromRGB(91, 80, 64)
+	addPart(m, "ell", V(1.6, 1.2, 2.0), col, OFF(0, 0, 0))
+	for k = -2, 2 do
+		addPart(m, "ell", V(1.5 - 0.1 * math.abs(k), 0.25, 0.14), Color3.fromRGB(67, 58, 46), OFF(0, 0.38 - 0.05 * math.abs(k), k * 0.3))
+	end
+	for k = 0, 5 do
+		local sx = (k % 2 == 1) and 1 or -1
+		addPart(m, "box", V(0.06, 0.06, 0.4), Color3.fromRGB(58, 50, 38), OFF(sx * 0.75, -0.05, -0.5 + math.floor(k / 2) * 0.5, 0, sx * 1.2, 0))
+	end
+	return m
+end
+local function makeGulmar(s)
+	local m = newModel("Gulmar")
+	local skin = Color3.fromRGB(107, 106, 69)
+	addPart(m, "cyl", V(0.18, 1.55, 1.6) * s, Color3.fromRGB(93, 122, 52), OFF(0, 0, 0, 0, 0, math.rad(90)), Enum.Material.Grass)
+	addPart(m, "box", V(0.06, 0.2, 1.4) * s, Color3.fromRGB(138, 166, 74), OFF(0, 0.02 * s, 0))
+	addPart(m, "cyl", V(0.5, 0.26, 0.26) * s, skin, OFF(0, 0.02 * s, 0.95 * s, 0, math.rad(90), 0))
+	addPart(m, "ell", V(0.32, 0.32, 0.36) * s, skin, OFF(0, 0.04 * s, 1.2 * s))
+	addPart(m, "wedge", V(0.1, 0.12, 0.45) * s, Color3.fromRGB(44, 42, 34), OFF(0, -0.04 * s, 1.45 * s, -0.4, 0, 0))
+	for _, f in ipairs({{-0.8, 0.45}, {0.8, 0.45}, {-0.6, -0.6}, {0.6, -0.6}}) do
+		addPart(m, "ell", V(0.7, 0.1, 0.32) * s, skin, OFF(f[1] * s, -0.02 * s, f[2] * s))
+	end
+	return m
+end
+local function makeTambor()
+	local m = newModel("Tambor")
+	local shell, skin = Color3.fromRGB(74, 55, 38), Color3.fromRGB(106, 86, 64)
+	local k = 0.78
+	addPart(m, "ell", V(1.9, 1.44, 2.3) * k, shell, OFF(0, 1.15 * k, 0))
+	for z = -0.8, 0.8, 0.4 do
+		addPart(m, "wedge", V(0.12, 0.24, 0.28) * k, shell, OFF(0, (1.15 + 0.72 * math.sqrt(math.max(0, 1 - (z / 1.15) ^ 2)) + 0.08) * k, z * k))
+	end
+	m.legs = {}
+	for _, l in ipairs({{-0.65, 0.6}, {0.65, 0.6}, {-0.65, -0.6}, {0.65, -0.6}}) do
+		local piv = OFF(l[1] * k, 1.0 * k, l[2] * k)
+		local idx = addPart(m, "cyl", V(1.05, 0.38, 0.38) * k, skin, piv * OFF(0, -0.5 * k, 0, 0, 0, math.rad(90)))
+		animPart(m, idx, piv)
+		m.legs[#m.legs + 1] = idx
+	end
+	addPart(m, "ell", V(0.76, 0.65, 0.95) * k, skin, OFF(0, 1.25 * k, 1.35 * k))
+	addPart(m, "wedge", V(0.3, 0.22, 0.35) * k, Color3.fromRGB(43, 38, 32), OFF(0, 1.18 * k, 1.8 * k))
+	for _, sx in ipairs({-1, 1}) do addPart(m, "ell", V(0.1, 0.1, 0.1) * k, Color3.fromRGB(224, 192, 64), OFF(sx * 0.28 * k, 1.35 * k, 1.55 * k)) end
+	return m
+end
+local function makeAsa()
+	local m = newModel("AsaDeEspada")
+	local orange, black = Color3.fromRGB(229, 138, 42), Color3.fromRGB(29, 26, 22)
+	addPart(m, "cyl", V(0.7, 0.1, 0.1), black, OFF(0, 0, 0, 0, math.rad(90), 0))
+	m.wings = {}
+	for _, sx in ipairs({-1, 1}) do
+		local piv = OFF(0, 0, 0)
+		local a = addPart(m, "box", V(1.25, 0.02, 0.42), orange, OFF(sx * 0.66, 0, 0.08))
+		local b = addPart(m, "box", V(0.18, 0.025, 0.44), black, OFF(sx * 1.25, 0, 0.08))
+		local c = addPart(m, "box", V(0.55, 0.02, 0.4), orange, OFF(sx * 0.32, 0, -0.3))
+		for _, i in ipairs({a, b, c}) do animPart(m, i, piv) end
+		m.wings[#m.wings + 1] = {sx = sx, parts = {a, b, c}}
+	end
+	return m
+end
+local function makeChul()
+	local m = newModel("Chulnogroth")
+	local shell, skin, moss = Color3.fromRGB(92, 100, 80), Color3.fromRGB(111, 112, 92), Color3.fromRGB(79, 106, 52)
+	addPart(m, "ell", V(8, 4.8, 12), shell, OFF(0, 4.6, 0), Enum.Material.Slate)
+	for k = 1, 14 do
+		local a, b = R(0, TAU), R(0.2, 1.2)
+		local r = R(1, 2)
+		addPart(m, "ell", V(r, r * 0.6, r), moss, OFF(math.cos(a) * 3.4 * math.sin(b), 4.6 + 2.2 * math.cos(b), math.sin(a) * 5 * math.sin(b)), Enum.Material.Grass)
+	end
+	m.legs = {}
+	for _, l in ipairs({{-2.8, 3.5}, {2.8, 3.5}, {-2.8, -3.5}, {2.8, -3.5}}) do
+		local piv = OFF(l[1], 3.6, l[2])
+		local idx = addPart(m, "cyl", V(3.6, 1.8, 1.8), skin, piv * OFF(0, -1.8, 0, 0, 0, math.rad(90)))
+		animPart(m, idx, piv)
+		m.legs[#m.legs + 1] = idx
+	end
+	-- pescoço longo inclinado para a frente e para cima, até a superfície
+	m.neck = {}
+	local base = OFF(0, 5, 5.5)
+	for k = 0, 5 do
+		local idx = addPart(m, "cyl", V(1.35, 1.2 - k * 0.08, 1.2 - k * 0.08), skin, base * OFF(0, 0.6 + k * 1.15, 0.25 * k, 0, 0, math.rad(90)))
+		animPart(m, idx, base)
+		m.neck[#m.neck + 1] = idx
+	end
+	local headOff = base * OFF(0, 7.6, 1.6)
+	local h1 = addPart(m, "ell", V(1.4, 1.1, 2.0), skin, headOff)
+	local h2 = addPart(m, "cyl", V(1.2, 0.3, 0.3), skin, headOff * OFF(0, 0.8, 0.5, 0, 0, math.rad(80)))
+	animPart(m, h1, base)
+	animPart(m, h2, base)
+	m.headParts = {h1, h2}
+	m.headLocal = headOff
+	return m
+end
+
+-- ---------------------------------------------------------------- plantas (estáticas)
+local plantFolder = Instance.new("Folder")
+plantFolder.Name = "Plantas"
+plantFolder.Parent = world
+local function staticPart(kind, size, color, cf, material)
+	local p
+	if kind == "wedge" then p = Instance.new("WedgePart") else p = Instance.new("Part") end
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Color = color
+	if kind == "cyl" then p.Shape = Enum.PartType.Cylinder end
+	p.Size = size * S
+	if kind == "ell" then local m = Instance.new("SpecialMesh") m.MeshType = Enum.MeshType.Sphere m.Parent = p end
+	p.CFrame = cf
+	p.Parent = plantFolder
+	return p
+end
+local function at(x, y, z) return CFrame.new(x * S, y * S, z * S) end
+local fixedEnts = {}
+-- juncos e taboas lenhosas
+for i = 1, 380 do
+	local z = R(ZMIN + 4, ZMAX - 4)
+	local side = (rnd() < 0.5) and -1 or 1
+	local x = cxAt(z) + side * (hwAt(z) + R(-2.5, 9))
+	if x > XMIN + 2 and x < XMAX - 2 then
+		local h, tall, lean = H(x, z), R(3.5, 7.5), R(-0.12, 0.12)
+		local base = at(x, h, z) * CFrame.Angles(lean, R(0, TAU), lean)
+		staticPart("cyl", V(tall, 0.2, 0.2), Color3.fromRGB(107, 98, 52), base * CFrame.new(0, tall * S / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Wood)
+		staticPart("cyl", V(1.1, 0.44, 0.44), Color3.fromRGB(90, 58, 32), base * CFrame.new(0, (tall - 0.2) * S, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Fabric)
+	end
+end
+-- Lírios-Lança perto das margens
+for i = 1, 200 do
+	local z = R(ZMIN + 5, ZMAX - 5)
+	local side = (rnd() < 0.5) and -1 or 1
+	local x = cxAt(z) + side * hwAt(z) * R(0.45, 0.95)
+	local h = H(x, z)
+	if h < -1 then
+		staticPart("cyl", V(0.9 - h, 0.16, 0.16), Color3.fromRGB(138, 160, 64), at(x, (h + 0.9) / 2, z) * CFrame.Angles(0, 0, math.rad(90)))
+		for k = 1, 2 do
+			staticPart("cyl", V(0.05, 1.1, 1.1), Color3.fromRGB(95, 138, 50), at(x + R(-1.4, 1.4), 0.04, z + R(-1.4, 1.4)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Grass)
+		end
+		if i % 12 == 0 then fixedEnts[#fixedEnts + 1] = {sp = "lirio", pos = V(x, 0.6, z)} end
+	end
+end
+-- Soberanas do Pântano
+local soberanaModels = {}
+for i = 0, 15 do
+	local z = ZMIN + 12 + i * (ZMAX - ZMIN - 24) / 15 + R(-5, 5)
+	local side = (i % 2 == 1) and 1 or -1
+	local x = cxAt(z) + side * (hwAt(z) + R(0.5, 3))
+	local h = H(x, z)
+	local tall = R(8.5, 10.5)
+	local base = at(x, h, z)
+	staticPart("cyl", V(tall, 1.0, 1.0), Color3.fromRGB(60, 74, 42), base * CFrame.new(0, tall * S / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Wood)
+	for r = 0, 8 do
+		local a = r / 9 * TAU
+		local L = R(2.5, 4.5)
+		staticPart("cyl", V(L, 0.3, 0.3), Color3.fromRGB(59, 31, 58), base * CFrame.Angles(0, -a, 0) * CFrame.new(L * S * 0.4, 0.3 * S, 0) * CFrame.Angles(0, 0, math.rad(-35)), Enum.Material.Wood)
+	end
+	for l = 0, 6 do
+		local a = l / 7 * TAU + R(0, 0.5)
+		staticPart("ell", V(5.2, 0.24, 1.8), Color3.fromRGB(47, 90, 42), base * CFrame.Angles(0, -a, 0) * CFrame.new(2.2 * S, tall * R(0.45, 0.95) * S, 0) * CFrame.Angles(0, 0, R(-0.35, -0.1)), Enum.Material.Grass)
+	end
+	for f = 1, 5 do
+		staticPart("ell", V(0.7, 0.7, 0.7), Color3.fromRGB(216, 132, 176), base * CFrame.new(R(-0.9, 0.9) * S, (tall + R(-0.2, 0.6)) * S, R(-0.9, 0.9) * S))
+	end
+	fixedEnts[#fixedEnts + 1] = {sp = "soberana", pos = V(x, h + tall * 0.6, z)}
+end
+-- Miriofilo de Gavinhas no leito
+for i = 1, 260 do
+	local z = R(ZMIN + 5, ZMAX - 5)
+	local x = cxAt(z) + R(-1, 1) * hwAt(z) * 0.8
+	local h = H(x, z)
+	if h < -2 then
+		local t = R(1.5, math.min(4.5, -h - 0.8))
+		staticPart("box", V(0.25, t, 0.08), Color3.fromRGB(63, 107, 58), at(x, h + t / 2, z) * CFrame.Angles(R(-0.25, 0.25), R(0, TAU), R(-0.25, 0.25)), Enum.Material.Grass)
+	end
+end
+
+-- ================================================================ tapete da floração
+local CELL = 2.2
+local cells, cellMap = {}, {}
+for z = ZMIN + 2, ZMAX - 2, CELL do
+	for x = XMIN + 2, XMAX - 2, CELL do
+		if H(x, z) < -0.9 then cells[#cells + 1] = {x = x, z = z, ord = rnd(), hole = false, cleared = 0} end
+	end
+end
+table.sort(cells, function(a, b) return a.ord < b.ord end)
+local padFolder = Instance.new("Folder")
+padFolder.Name = "Tapete"
+padFolder.Parent = world
+for i, c in ipairs(cells) do
+	c.i = i
+	cellMap[math.floor(c.x / CELL + 0.5) .. "," .. math.floor(c.z / CELL + 0.5)] = c
+	local f = rnd()
+	local col = Color3.new(0.2 + 0.08 * f, 0.33 + 0.1 * f, 0.12 + 0.04 * f)
+	if f > 0.95 then col = Color3.new(0.74, 0.58, 0.68) end
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(0.15, 2.7 * S, 2.7 * S)
+	p.Material = Enum.Material.Grass
+	p.Color = col
+	p.CFrame = at(c.x + R(-0.4, 0.4), 0.05, c.z + R(-0.4, 0.4)) * CFrame.Angles(0, R(0, TAU), math.rad(90))
+	p.Transparency = 1
+	p.Parent = padFolder
+	c.part = p
+	c.shown = false
+end
+local function cellAt(x, z) return cellMap[math.floor(x / CELL + 0.5) .. "," .. math.floor(z / CELL + 0.5)] end
+local padCount, bloom = 0, 0
+local function refreshCell(c)
+	local on = c.i <= padCount and not c.hole and c.cleared <= 0
+	if on ~= c.shown then
+		c.shown = on
+		if on then c.part.Transparency = 0 else c.part.Transparency = 1 end
+	end
+end
+local function covered(x, z)
+	local c = cellAt(x, z)
+	return c ~= nil and c.i <= padCount and (not c.hole) and c.cleared <= 0
+end
+local function clearAround(x, z, r, t)
+	for dz = -r, r, CELL do
+		for dx = -r, r, CELL do
+			if dx * dx + dz * dz <= r * r then
+				local c = cellAt(x + dx, z + dz)
+				if c and not c.hole then c.cleared = t refreshCell(c) end
+			end
+		end
+	end
+end
+
+-- ================================================================ entidades
+local ents = {}
+local function waterPoint(margin, minDepth)
+	margin = margin or 0.7
+	minDepth = minDepth or -2.5
+	for k = 1, 50 do
+		local z = R(ZMIN + 10, ZMAX - 10)
+		local x = cxAt(z) + R(-margin, margin) * hwAt(z)
+		local h = H(x, z)
+		if h < minDepth then return V(x, R(h + 1, -1), z) end
+	end
+	return V(cxAt(0), -2, 0)
+end
+local threllCols = {Color3.fromRGB(200, 116, 58), Color3.fromRGB(196, 80, 42), Color3.fromRGB(63, 154, 156), Color3.fromRGB(58, 160, 100)}
+local schools = {}
+for s = 1, 5 do
+	local sc = {c = waterPoint(), tgt = waterPoint(), speed = R(1.5, 2.5), fish = {}}
+	for k = 1, 10 do
+		local f = {sp = "threll", m = makeThrell(threllCols[(s - 1) % 4 + 1]), food = 6, alive = true, respawn = 0, off = V(R(-2, 2), R(-0.8, 0.8), R(-2, 2)), ph = R(0, TAU), pos = V(0, 0, 0)}
+		sc.fish[#sc.fish + 1] = f
+		ents[#ents + 1] = f
+	end
+	schools[#schools + 1] = sc
+end
+local broads = {}
+for k = 1, 5 do
+	local e = {sp = "broad", m = makeBroad(), pos = waterPoint(), tgt = waterPoint(), food = 14, alive = true, respawn = 0, ph = R(0, TAU), yaw = 0}
+	broads[#broads + 1] = e
+	ents[#ents + 1] = e
+end
+local cupulas = {}
+for k = 1, 8 do
+	local p = waterPoint(0.6, -3.5)
+	p = V(p.X, H(p.X, p.Z), p.Z)
+	local e = {sp = "cupula", m = makeCupula(), pos = p, yaw = R(0, TAU), food = 26, hp = 2, alive = true, respawn = 0}
+	cupulas[#cupulas + 1] = e
+	ents[#ents + 1] = e
+end
+local gulmars = {}
+for _, gz in ipairs({{-60, 1}, {25, -1}, {95, 1}}) do
+	local z, side = gz[1], gz[2]
+	local x = cxAt(z) + side * hwAt(z) * 0.35
+	for _, c in ipairs({cellAt(x, z), cellAt(x + CELL, z), cellAt(x, z + CELL)}) do if c then c.hole = true end end
+	local e = {sp = "gulmar", m = makeGulmar(1), home = V(x, 0, z), pos = V(x + 1.8, 0.12, z), state = "topo", t = R(5, 15), food = 42, alive = true, respawn = 0, yaw = R(0, TAU), kids = {}}
+	for k = 1, 3 do e.kids[k] = {m = makeGulmar(0.35), pos = V(x, 0.05, z)} end
+	gulmars[#gulmars + 1] = e
+	ents[#ents + 1] = e
+end
+local tambores = {}
+for _, tz in ipairs({{-80, 1}, {-10, -1}, {60, 1}, {120, -1}}) do
+	local z, side = tz[1], tz[2]
+	local hx = cxAt(z) + side * (hwAt(z) + 11)
+	local home = V(hx, H(hx, z), z)
+	for k = 1, 3 do
+		local p = home + V(R(-6, 6), 0, R(-6, 6))
+		local e = {sp = "tambor", m = makeTambor(), home = home, pos = p, tgt = p, yaw = R(0, TAU), hp = 30, alive = true, cool = 0, flee = 0, step = R(0, 6)}
+		tambores[#tambores + 1] = e
+		ents[#ents + 1] = e
+	end
+end
+local asas = {}
+for k = 1, 6 do
+	local e = {sp = "asa", m = makeAsa(), ph = R(0, TAU), r = R(10, 25), h = R(6, 14), zc = R(-120, 120), sp2 = R(0.08, 0.16), alive = true, pos = V(0, 10, 0), yaw = 0}
+	asas[#asas + 1] = e
+	ents[#ents + 1] = e
+end
+local chul = {sp = "chul", m = makeChul(), z = -20, dir = 1, alive = true, pos = V(0, 0, 0), clearT = 0, headPos = V(0, 0, 0)}
+ents[#ents + 1] = chul
+for _, f in ipairs(fixedEnts) do f.alive = true f.fixed = true ents[#ents + 1] = f end
+local carcasses = {}
+for k = 1, 10 do
+	local p = waterPoint(0.6, -3)
+	local m = makeCupula(Color3.fromRGB(122, 112, 92))
+	carcasses[#carcasses + 1] = {m = m, cf = at(p.X, H(p.X, p.Z) + 0.5, p.Z) * CFrame.Angles(math.pi, R(0, TAU), 0)}
+	setVisible(m, false)
+end
+
+-- ================================================================ jogador
+local rafael = makeRafael()
+local foco = Instance.new("Part")
+foco.Name = "FocoDaCamera"
+foco.Anchored, foco.CanCollide, foco.CanQuery, foco.CanTouch = true, false, false, false
+foco.Transparency = 1
+foco.Size = Vector3.new(1, 1, 1)
+foco.Parent = world
+local pl = {pos = V(cxAt(-110), -1.6, -110), yaw = 0, vida = 100, fome = 85, ar = 100, calor = 70, mode = "agua", bite = 0, biteT = 0, poison = 0, hurtT = 0, anim = 0, dead = false}
+
+-- ================================================================ ciclo do rio
+local FASES = {
+	{id = "aberto", n = "Rio aberto", d = 150, msg = "Mybos. A correnteza arrasta as plantas e mantém a água aberta: escura, turva e viva."},
+	{id = "calmaria", n = "Calmaria", d = 60, msg = "Meses sem tempestade. Os Lírios-Lança começam a se multiplicar sobre o rio."},
+	{id = "floracao", n = "Floração podre", d = 170, msg = "Os tapetes bloqueiam a luz e o ar. O leito vira um túmulo verde. Só os buracos da Gulmar levam à superfície."},
+	{id = "furacao", n = "Furacão", d = 45, msg = "O furacão rasga os tapetes. Folhas e pétalas por toda parte: o rio volta a se abrir."},
+}
+local fase, faseT = 1, 0
+
+-- ================================================================ interface
+local gui = Instance.new("ScreenGui")
+gui.Name = "KappaUI"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+local INK, PANEL, MOSS, COPPER = Color3.fromRGB(238, 242, 230), Color3.fromRGB(12, 24, 18), Color3.fromRGB(143, 176, 74), Color3.fromRGB(224, 138, 60)
+local function corner(o, r) local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, r or 12) c.Parent = o return o end
+local function frame(parent, size, pos, color, alpha)
+	local f = Instance.new("Frame")
+	f.Size, f.Position = size, pos
+	f.BackgroundColor3 = color or PANEL
+	f.BackgroundTransparency = alpha or 0.3
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	return f
+end
+local function label(parent, text, size, pos, font, ts, color)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size, l.Position = size, pos
+	l.Font = font or Enum.Font.SourceSansSemibold
+	l.TextSize = ts or 16
+	l.TextColor3 = color or INK
+	l.Text = text
+	l.TextWrapped = true
+	l.Parent = parent
+	return l
+end
+local function button(parent, text, size, pos, color)
+	local b = Instance.new("TextButton")
+	b.Size, b.Position = size, pos
+	b.BackgroundColor3 = color or PANEL
+	b.BackgroundTransparency = 0.25
+	b.BorderSizePixel = 0
+	b.Font = Enum.Font.SourceSansBold
+	b.TextSize = 16
+	b.TextColor3 = INK
+	b.Text = text
+	b.AutoButtonColor = true
+	b.Parent = parent
+	return b
+end
+
+local hud = frame(gui, UDim2.fromScale(1, 1), UDim2.new(), PANEL, 1)
+hud.Visible = false
+local meters = corner(frame(hud, UDim2.fromOffset(190, 104), UDim2.fromOffset(10, 10)))
+local bars = {}
+for i, mInfo in ipairs({{"Vida", Color3.fromRGB(216, 87, 74)}, {"Fome", COPPER}, {"Fôlego", Color3.fromRGB(111, 195, 217)}, {"Calor", Color3.fromRGB(230, 195, 74)}}) do
+	local y = 6 + (i - 1) * 20
+	local l = label(meters, mInfo[1], UDim2.fromOffset(60, 18), UDim2.fromOffset(8, y), Enum.Font.SourceSansBold, 15)
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	local bg = corner(frame(meters, UDim2.fromOffset(110, 8), UDim2.fromOffset(70, y + 5), Color3.new(1, 1, 1), 0.85), 4)
+	local fill = corner(frame(bg, UDim2.fromScale(0.5, 1), UDim2.new(), mInfo[2], 0), 4)
+	bars[i] = {fill = fill, label = l}
+end
+local status = label(hud, "", UDim2.fromOffset(240, 20), UDim2.fromOffset(12, 116), Enum.Font.SourceSansBold, 15, Color3.fromRGB(224, 83, 60))
+status.TextXAlignment = Enum.TextXAlignment.Left
+local phaseBox = corner(frame(hud, UDim2.fromOffset(170, 40), UDim2.new(0.5, -85, 0, 10)))
+local phaseName = label(phaseBox, "Rio aberto", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 2), Enum.Font.Merriweather, 16)
+local phaseBg = corner(frame(phaseBox, UDim2.new(1, -20, 0, 4), UDim2.fromOffset(10, 30), Color3.new(1, 1, 1), 0.85), 2)
+local phaseFill = corner(frame(phaseBg, UDim2.fromScale(0, 1), UDim2.new(), MOSS, 0), 2)
+local bCad = corner(button(hud, "Caderno 1/10", UDim2.fromOffset(130, 44), UDim2.new(1, -196, 0, 10)))
+local bMenu = corner(button(hud, "II", UDim2.fromOffset(52, 44), UDim2.new(1, -60, 0, 10)))
+local toastL = label(hud, "", UDim2.new(0.8, 0, 0, 60), UDim2.new(0.1, 0, 1, -250), Enum.Font.Merriweather, 18)
+toastL.TextStrokeTransparency = 0.4
+toastL.TextTransparency = 1
+-- joystick
+local joy = corner(frame(hud, UDim2.fromOffset(140, 140), UDim2.new(0, 20, 1, -160), PANEL, 0.5), 70)
+joy.Active = true
+local knob = corner(frame(joy, UDim2.fromOffset(58, 58), UDim2.fromOffset(41, 41), INK, 0.15), 29)
+-- botões de ação
+local bBite = corner(button(hud, "Morder", UDim2.fromOffset(88, 88), UDim2.new(1, -104, 1, -150), Color3.fromRGB(180, 110, 50)), 44)
+local bUp = corner(button(hud, "Subir", UDim2.fromOffset(64, 64), UDim2.new(1, -184, 1, -170)), 32)
+local bDown = corner(button(hud, "Descer", UDim2.fromOffset(64, 64), UDim2.new(1, -184, 1, -96)), 32)
+local bPhoto = corner(button(hud, "Foto", UDim2.fromOffset(64, 64), UDim2.new(1, -92, 1, -236)), 32)
+-- telas
+local function overlay()
+	local o = frame(gui, UDim2.fromScale(1, 1), UDim2.new(), Color3.fromRGB(8, 16, 12), 0.35)
+	o.Visible = false
+	return o
+end
+local titleO = overlay()
+titleO.Visible = true
+label(titleO, "Kappa", UDim2.new(0.9, 0, 0, 90), UDim2.new(0.05, 0, 0.12, 0), Enum.Font.Merriweather, 80).TextXAlignment = Enum.TextXAlignment.Left
+label(titleO, "O Mundo das Tartarugas · A Saga de Rafael", UDim2.new(0.9, 0, 0, 30), UDim2.new(0.05, 0, 0.12, 92), Enum.Font.Merriweather, 22, Color3.fromRGB(169, 184, 160)).TextXAlignment = Enum.TextXAlignment.Left
+local intro = label(titleO, "Bacia do Mybos, Litocariano. Uma curva de rio de água escura, turva e viva. Você é Rafael, um Ossipteroth ainda não adulto: o predador que esmaga presas blindadas. Sobreviva ao ciclo do rio e registre a vida do pântano no caderno de campo.", UDim2.new(0.9, 0, 0, 110), UDim2.new(0.05, 0, 0.12, 130), Enum.Font.SourceSans, 19)
+intro.TextXAlignment = Enum.TextXAlignment.Left
+intro.TextYAlignment = Enum.TextYAlignment.Top
+local bPlay = corner(button(titleO, "Carregando o pântano…", UDim2.fromOffset(220, 54), UDim2.new(0.05, 0, 0.12, 250), MOSS), 27)
+bPlay.TextColor3 = Color3.fromRGB(16, 34, 26)
+bPlay.TextSize = 20
+local bCad2 = corner(button(titleO, "Caderno de campo", UDim2.fromOffset(200, 54), UDim2.new(0.05, 230, 0.12, 250)), 27)
+label(titleO, "Joystick para nadar, arraste a tela para olhar. Teclado: WASD, Espaço sobe, Shift desce, E morde, F foto. Protótipo v0.1.", UDim2.new(0.9, 0, 0, 40), UDim2.new(0.05, 0, 0.12, 316), Enum.Font.SourceSans, 15, Color3.fromRGB(169, 184, 160)).TextXAlignment = Enum.TextXAlignment.Left
+
+local pauseO = overlay()
+local pBox = corner(frame(pauseO, UDim2.fromOffset(340, 300), UDim2.new(0.5, -170, 0.5, -150), PANEL, 0.1), 16)
+label(pBox, "Pausa", UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 10), Enum.Font.Merriweather, 28)
+local pInfo = label(pBox, "", UDim2.new(1, -30, 0, 40), UDim2.fromOffset(15, 50), Enum.Font.SourceSans, 16)
+local pGo = corner(button(pBox, "Continuar", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 96), MOSS), 22)
+pGo.TextColor3 = Color3.fromRGB(16, 34, 26)
+local pNext = corner(button(pBox, "Avançar fase (teste)", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 148)), 22)
+local pRestart = corner(button(pBox, "Recomeçar", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 200)), 22)
+local pTitle = corner(button(pBox, "Tela inicial", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 250)), 22)
+pBox.Size = UDim2.fromOffset(340, 310)
+
+local deadO = overlay()
+local dBox = corner(frame(deadO, UDim2.fromOffset(360, 260), UDim2.new(0.5, -180, 0.5, -130), PANEL, 0.1), 16)
+label(dBox, "Rafael morreu", UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 12), Enum.Font.Merriweather, 28)
+local dWhy = label(dBox, "", UDim2.new(1, -30, 0, 90), UDim2.fromOffset(15, 56), Enum.Font.SourceSans, 17)
+local dGo = corner(button(dBox, "Tentar de novo", UDim2.new(1, -40, 0, 46), UDim2.fromOffset(20, 150), MOSS), 23)
+dGo.TextColor3 = Color3.fromRGB(16, 34, 26)
+local dTitle = corner(button(dBox, "Tela inicial", UDim2.new(1, -40, 0, 46), UDim2.fromOffset(20, 202)), 23)
+
+local cadO = overlay()
+local cBox = corner(frame(cadO, UDim2.new(0.92, 0, 0.86, 0), UDim2.new(0.04, 0, 0.07, 0), PANEL, 0.08), 16)
+label(cBox, "Caderno de campo", UDim2.new(1, -20, 0, 40), UDim2.fromOffset(16, 8), Enum.Font.Merriweather, 26).TextXAlignment = Enum.TextXAlignment.Left
+local cadCount = label(cBox, "", UDim2.new(1, -20, 0, 20), UDim2.fromOffset(16, 46), Enum.Font.SourceSans, 16, Color3.fromRGB(169, 184, 160))
+cadCount.TextXAlignment = Enum.TextXAlignment.Left
+local cadList = Instance.new("ScrollingFrame")
+cadList.Size = UDim2.new(1, -24, 1, -130)
+cadList.Position = UDim2.fromOffset(12, 72)
+cadList.BackgroundTransparency = 1
+cadList.BorderSizePixel = 0
+cadList.ScrollBarThickness = 6
+cadList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+cadList.CanvasSize = UDim2.new()
+cadList.Parent = cBox
+local lay = Instance.new("UIListLayout")
+lay.Padding = UDim.new(0, 8)
+lay.Parent = cadList
+local cadClose = corner(button(cBox, "Fechar", UDim2.fromOffset(160, 44), UDim2.new(0, 16, 1, -54), MOSS), 22)
+cadClose.TextColor3 = Color3.fromRGB(16, 34, 26)
+
+-- modo foto
+local photoO = frame(gui, UDim2.fromScale(1, 1), UDim2.new(), PANEL, 1)
+photoO.Visible = false
+local fr = frame(photoO, UDim2.fromScale(0.6, 0.6), UDim2.fromScale(0.2, 0.2), PANEL, 1)
+local st = Instance.new("UIStroke")
+st.Color = INK
+st.Thickness = 2
+st.Parent = fr
+local bShotX = corner(button(photoO, "Sair", UDim2.fromOffset(110, 50), UDim2.new(0.5, -120, 1, -70)), 25)
+local bShot = corner(button(photoO, "Fotografar", UDim2.fromOffset(150, 50), UDim2.new(0.5, 0, 1, -70), INK), 25)
+bShot.TextColor3 = Color3.fromRGB(16, 34, 26)
+local flash = frame(gui, UDim2.fromScale(1, 1), UDim2.new(), Color3.new(1, 1, 1), 1)
+local card = corner(frame(gui, UDim2.fromOffset(320, 400), UDim2.new(0.5, -160, 0.5, -200), Color3.fromRGB(243, 241, 228), 0), 8)
+card.Visible = false
+card.Rotation = -2
+local vp = Instance.new("ViewportFrame")
+vp.Size = UDim2.new(1, -20, 0, 190)
+vp.Position = UDim2.fromOffset(10, 10)
+vp.BackgroundColor3 = Color3.fromRGB(40, 60, 50)
+vp.Ambient = Color3.fromRGB(150, 150, 140)
+vp.LightColor = Color3.fromRGB(255, 245, 225)
+vp.Parent = card
+local vpCam = Instance.new("Camera")
+vpCam.Parent = vp
+vp.CurrentCamera = vpCam
+local cName = label(card, "", UDim2.new(1, -20, 0, 30), UDim2.fromOffset(10, 206), Enum.Font.Merriweather, 22, Color3.fromRGB(27, 38, 31))
+cName.TextXAlignment = Enum.TextXAlignment.Left
+local cSci = label(card, "", UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 236), Enum.Font.SourceSansItalic, 16, Color3.fromRGB(75, 90, 79))
+cSci.TextXAlignment = Enum.TextXAlignment.Left
+local cTxt = label(card, "", UDim2.new(1, -20, 0, 100), UDim2.fromOffset(10, 258), Enum.Font.SourceSans, 15, Color3.fromRGB(27, 38, 31))
+cTxt.TextXAlignment = Enum.TextXAlignment.Left
+cTxt.TextYAlignment = Enum.TextYAlignment.Top
+local cOk = corner(button(card, "Guardar no caderno", UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 1, -50), Color3.fromRGB(31, 58, 42)), 20)
+
+local toastT = 0
+local function toast(msg, secs)
+	toastL.Text = msg
+	toastL.TextTransparency = 0
+	toastL.TextStrokeTransparency = 0.4
+	toastT = secs or 4
+end
+local seen = {}
+local function once(key, msg, secs) if seen[key] then return end seen[key] = true toast(msg, secs) end
+local function cadN()
+	local n = 0
+	for _, e in ipairs(ESP) do if caderno[e.id] then n = n + 1 end end
+	bCad.Text = "Caderno " .. n .. "/" .. #ESP
+	return n
+end
+local function renderCad()
+	cadCount.Text = cadN() .. " de " .. #ESP .. " espécies registradas na Bacia do Mybos."
+	for _, ch in ipairs(cadList:GetChildren()) do if ch:IsA("Frame") then ch:Destroy() end end
+	for i, e in ipairs(ESP) do
+		local ok = caderno[e.id]
+		local f = corner(frame(cadList, UDim2.new(1, -10, 0, 0), UDim2.new(), Color3.new(1, 1, 1), 0.94), 10)
+		f.AutomaticSize = Enum.AutomaticSize.Y
+		f.LayoutOrder = i
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 10), UDim.new(0, 10), UDim.new(0, 8), UDim.new(0, 8)
+		pad.Parent = f
+		local t = label(f, "", UDim2.new(1, 0, 0, 0), UDim2.new(), Enum.Font.SourceSans, 16)
+		t.AutomaticSize = Enum.AutomaticSize.Y
+		t.RichText = true
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.TextYAlignment = Enum.TextYAlignment.Top
+		if ok then
+			t.Text = "<b><font size=\"19\">" .. e.n .. "</font></b>\n<i>" .. e.s .. "</i>\n" .. e.t
+		else
+			t.Text = "<b><font size=\"19\">???</font></b>\n<i>Ainda não fotografada</i>\nEncontre e fotografe esta espécie para preencher a página."
+			t.TextTransparency = 0.45
+		end
+	end
+end
+
+-- ================================================================ entrada
+local input = {x = 0, y = 0, up = 0, down = 0, bite = false}
+local joyInput = nil
+joy.InputBegan:Connect(function(io)
+	if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then joyInput = io end
+end)
+UIS.InputChanged:Connect(function(io)
+	if joyInput and (io == joyInput or (io.UserInputType == Enum.UserInputType.MouseMovement and joyInput.UserInputType == Enum.UserInputType.MouseButton1)) then
+		local c = joy.AbsolutePosition + joy.AbsoluteSize / 2
+		local d = Vector2.new(io.Position.X, io.Position.Y) - c
+		if d.Magnitude > 50 then d = d.Unit * 50 end
+		knob.Position = UDim2.fromOffset(41 + d.X, 41 + d.Y)
+		input.x, input.y = d.X / 50, -d.Y / 50
+	end
+end)
+UIS.InputEnded:Connect(function(io)
+	if joyInput and (io == joyInput or (io.UserInputType == Enum.UserInputType.MouseButton1 and joyInput.UserInputType == Enum.UserInputType.MouseButton1)) then
+		joyInput = nil
+		input.x, input.y = 0, 0
+		knob.Position = UDim2.fromOffset(41, 41)
+	end
+end)
+local function hold(b, key)
+	b.InputBegan:Connect(function(io) if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then input[key] = 1 end end)
+	b.InputEnded:Connect(function(io) if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then input[key] = 0 end end)
+end
+hold(bUp, "up")
+hold(bDown, "down")
+bBite.MouseButton1Down:Connect(function() input.bite = true end)
+
+-- ================================================================ sons (sons embutidos do Roblox)
+local function sound(id, vol)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = vol or 0.5
+	s.Parent = gui
+	return s
+end
+local sBite = sound("rbxasset://sounds/swordlunge.wav", 0.4)
+local sSplash = sound("rbxasset://sounds/impact_water.mp3", 0.5)
+local sShot = sound("rbxasset://sounds/electronicpingshort.wav", 0.4)
+local function play(s) s:Play() end
+
+-- ================================================================ estados
+local state = "titulo"
+local prevState = "jogo"
+local DEFAULT_MIN, DEFAULT_MAX = 22, 70
+local function setCameraNormal()
+	player.CameraMinZoomDistance = DEFAULT_MIN
+	player.CameraMaxZoomDistance = DEFAULT_MAX
+	camera.CameraType = Enum.CameraType.Custom
+	camera.CameraSubject = foco
+end
+local function setFase(i)
+	fase = ((i - 1) % #FASES) + 1
+	faseT = 0
+	phaseName.Text = FASES[fase].n
+	toast(FASES[fase].msg, 6)
+end
+local function startGame()
+	pl.pos = V(cxAt(-110), -1.6, -110)
+	pl.yaw, pl.vida, pl.fome, pl.ar, pl.calor, pl.poison, pl.dead = 0, 100, 85, 100, 70, 0, false
+	bloom, padCount = 0, 0
+	for _, c in ipairs(cells) do c.cleared = 0 refreshCell(c) end
+	setFase(1)
+	titleO.Visible, deadO.Visible, pauseO.Visible, cadO.Visible = false, false, false, false
+	hud.Visible = true
+	state = "jogo"
+	setCameraNormal()
+end
+local function pause(on)
+	if on then
+		state = "pausa"
+		pInfo.Text = "Fase: " .. FASES[fase].n .. ". Caderno: " .. cadN() .. "/" .. #ESP .. " espécies."
+		pauseO.Visible = true
+	else
+		pauseO.Visible = false
+		state = "jogo"
+	end
+end
+local function openCad(from)
+	prevState = from
+	renderCad()
+	cadO.Visible = true
+	state = "caderno"
+end
+local function die(why)
+	if pl.dead then return end
+	pl.dead = true
+	state = "morto"
+	dWhy.Text = why .. "\n\nNo Mybos, a complacência é mortal. O caderno de campo foi mantido."
+	deadO.Visible = true
+	hud.Visible = false
+end
+bPlay.MouseButton1Click:Connect(function() if workspace:GetAttribute("TerrenoPronto") then startGame() end end)
+bCad2.MouseButton1Click:Connect(function() openCad("titulo") end)
+bCad.MouseButton1Click:Connect(function() openCad("jogo") end)
+cadClose.MouseButton1Click:Connect(function()
+	cadO.Visible = false
+	state = prevState
+	if state == "jogo" then setCameraNormal() end
+end)
+bMenu.MouseButton1Click:Connect(function() pause(true) end)
+pGo.MouseButton1Click:Connect(function() pause(false) end)
+pNext.MouseButton1Click:Connect(function() setFase(fase + 1) pause(false) end)
+pRestart.MouseButton1Click:Connect(startGame)
+local function toTitle()
+	pauseO.Visible, deadO.Visible, hud.Visible = false, false, false
+	titleO.Visible = true
+	state = "titulo"
+end
+pTitle.MouseButton1Click:Connect(toTitle)
+dGo.MouseButton1Click:Connect(startGame)
+dTitle.MouseButton1Click:Connect(toTitle)
+
+-- ================================================================ foto
+local RAIO = {threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
+local function entPos(e)
+	if e.sp == "chul" then
+		if camera.CFrame.Position.Y > 0 then return e.headPos end
+		return e.pos + V(0, 4.5, 0)
+	end
+	return e.pos
+end
+local function photoMode(on)
+	if on then
+		state = "foto"
+		hud.Visible = false
+		photoO.Visible = true
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = 0.5
+		setVisible(rafael, false)
+	else
+		state = "jogo"
+		photoO.Visible = false
+		card.Visible = false
+		hud.Visible = true
+		setVisible(rafael, true)
+		setCameraNormal()
+	end
+end
+local function takePhoto()
+	play(sShot)
+	flash.BackgroundTransparency = 0.1
+	local camPos = camera.CFrame.Position
+	local best, bs = nil, math.huge
+	for _, e in ipairs(ents) do
+		local vis = e.alive and (e.fixed or (e.m and e.m.visible))
+		if vis then
+			local p = entPos(e)
+			local d = (W(p) - camPos).Magnitude / S
+			local camUp = camPos.Y > 0
+			local okMedium = not ((camUp and p.Y < -2.2) or ((not camUp) and p.Y > 1.5))
+			if okMedium and d < 70 then
+				local sp, onScreen = camera:WorldToViewportPoint(W(p))
+				if onScreen then
+					local vs = camera.ViewportSize
+					local nx, ny = (sp.X / vs.X) * 2 - 1, (sp.Y / vs.Y) * 2 - 1
+					local size = RAIO[e.sp] / math.max(d, 0.1)
+					if math.abs(nx) < 0.62 and math.abs(ny) < 0.62 and size > 0.035 then
+						local s = (math.sqrt(nx * nx + ny * ny) + 0.15) / size
+						if s < bs then bs, best = s, e end
+					end
+				end
+			end
+		end
+	end
+	for _, ch in ipairs(vp:GetChildren()) do if not ch:IsA("Camera") then ch:Destroy() end end
+	if best then
+		local info = ESPmap[best.sp]
+		local novo = not caderno[best.sp]
+		caderno[best.sp] = true
+		cadN()
+		cName.Text = info.n .. (novo and " · nova!" or "")
+		cSci.Text = info.s
+		cTxt.Text = info.t
+		cOk.Text = novo and "Guardar no caderno" or "Fechar"
+		-- o retrato: uma cópia do modelo dentro do cartão
+		local src = best.m and best.m.model
+		if src then
+			local clone = src:Clone()
+			clone.Parent = vp
+			local cf, size = clone:GetBoundingBox()
+			local r = math.max(size.X, size.Y, size.Z)
+			vpCam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(r * 0.9, r * 0.5, r * 0.9), cf.Position)
+		end
+	else
+		cName.Text = "Nada de novo no quadro"
+		cSci.Text = "Só água, chuva e folhas."
+		cTxt.Text = "Aproxime-se e mantenha o animal ou a planta dentro do quadro."
+		cOk.Text = "Fechar"
+	end
+	card.Visible = true
+	state = "cartao"
+end
+bPhoto.MouseButton1Click:Connect(function() if state == "jogo" then photoMode(true) end end)
+bShotX.MouseButton1Click:Connect(function() photoMode(false) end)
+bShot.MouseButton1Click:Connect(function() if state == "foto" then takePhoto() end end)
+cOk.MouseButton1Click:Connect(function() photoMode(false) end)
+
+UIS.InputBegan:Connect(function(io, processed)
+	if processed then return end
+	local k = io.KeyCode
+	if k == Enum.KeyCode.E and state == "jogo" then input.bite = true end
+	if k == Enum.KeyCode.F then
+		if state == "jogo" then photoMode(true) elseif state == "foto" then takePhoto() end
+	end
+	if k == Enum.KeyCode.C and state == "jogo" then openCad("jogo") end
+end)
+
+-- ================================================================ mecânicas do jogador
+local function fwdVec() return V(math.sin(pl.yaw), 0, math.cos(pl.yaw)) end
+local function headPos() return pl.pos + fwdVec() * 2.6 + V(0, 0.2, 0) end
+local function eat(e)
+	e.alive = false
+	if e.sp == "gulmar" then e.respawn = 90 elseif e.sp == "cupula" then e.respawn = 60 else e.respawn = 30 end
+	setVisible(e.m, false)
+	if e.kids then for _, k in ipairs(e.kids) do setVisible(k.m, false) end end
+	pl.fome = math.min(100, pl.fome + e.food)
+	local flor = FASES[fase].id == "floracao"
+	if e.sp == "broad" and flor then
+		pl.poison = math.max(pl.poison, 10)
+		toast("Gosto de veneno. A presa estava fraca porque estava envenenada: uma armadilha de flores.", 5)
+	elseif e.sp == "gulmar" then
+		if rnd() < 0.35 then
+			pl.poison = math.max(pl.poison, 12)
+			toast("A Gulmar guarda toxinas no fígado. Rafael mordeu o ponto errado.", 5)
+		else
+			toast("Uma Gulmar no alto do tapete: vulnerável. Refeição farta.", 4)
+		end
+	elseif e.sp == "cupula" then
+		e.hp = 2
+		toast("Presa blindada esmagada. É para isso que serve o bico de ferro.", 3)
+	else
+		once("come1", "Cada mordida afia as bordas do bico, umas contra as outras.", 3)
+	end
+end
+local function doBite()
+	if pl.biteT > 0 then return end
+	pl.biteT, pl.bite = 0.55, 0.3
+	play(sBite)
+	local hp = headPos()
+	local hit, hd = nil, 2.6
+	for _, e in ipairs(ents) do
+		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.m.visible then
+			local d = (e.pos - hp).Magnitude
+			local r = 1.8
+			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" then r = 2.2 end
+			if d < r and d < hd then hd, hit = d, e end
+		end
+	end
+	if hit then
+		if hit.sp == "tambor" then
+			hit.hp = hit.hp - 15
+			hit.cool = 1
+			if hit.hp <= 0 then hit.flee, hit.hp = 8, 30 toast("A Tambor-mordedora recua, ferida.", 3) else toast("Na água, a mordida de Rafael é a mais forte do pântano.", 3) end
+			return
+		end
+		if hit.sp == "cupula" then
+			hit.hp = hit.hp - 1
+			if hit.hp > 0 then toast("A carapaça racha. Mais uma mordida.", 2) return end
+		end
+		eat(hit)
+		return
+	end
+	if pl.mode == "agua" and pl.pos.Y > -1.6 and covered(hp.X, hp.Z) then
+		clearAround(hp.X, hp.Z, 1.6, 25)
+		play(sSplash)
+		once("rompe", "Rafael rompe o tapete por baixo e abre uma fresta para respirar.", 4)
+	end
+end
+
+local function updatePlayer(dt)
+	local kx, ky = 0, 0
+	if UIS:IsKeyDown(Enum.KeyCode.D) or UIS:IsKeyDown(Enum.KeyCode.Right) then kx = kx + 1 end
+	if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then kx = kx - 1 end
+	if UIS:IsKeyDown(Enum.KeyCode.W) or UIS:IsKeyDown(Enum.KeyCode.Up) then ky = ky + 1 end
+	if UIS:IsKeyDown(Enum.KeyCode.S) or UIS:IsKeyDown(Enum.KeyCode.Down) then ky = ky - 1 end
+	local ix, iy = clamp(input.x + kx, -1, 1), clamp(input.y + ky, -1, 1)
+	local up = (input.up == 1 or UIS:IsKeyDown(Enum.KeyCode.Space)) and 1 or 0
+	local down = (input.down == 1 or UIS:IsKeyDown(Enum.KeyCode.LeftShift)) and 1 or 0
+	if input.bite then input.bite = false doBite() end
+	local g = H(pl.pos.X, pl.pos.Z)
+	if g > -0.7 then pl.mode = "terra" else pl.mode = "agua" end
+	local cold = (pl.calor < 20) and 0.6 or 1
+	local weak = (pl.vida < 25) and 0.75 or 1
+	-- direção relativa à câmera (como no Roblox): o Rafael vira para onde o joystick aponta
+	local look = camera.CFrame.LookVector
+	local right = camera.CFrame.RightVector
+	local fl = V(look.X, 0, look.Z)
+	local rt = V(right.X, 0, right.Z)
+	if fl.Magnitude > 0.01 then fl = fl.Unit end
+	if rt.Magnitude > 0.01 then rt = rt.Unit end
+	local mv = fl * iy + rt * ix
+	local mag = math.min(1, mv.Magnitude)
+	if mag > 0.05 then
+		local want = math.atan2(mv.X, mv.Z)
+		local diff = (want - pl.yaw + math.pi) % TAU - math.pi
+		local turn = (pl.mode == "agua") and 2.4 or 1.2
+		pl.yaw = pl.yaw + clamp(diff, -turn * dt, turn * dt)
+	end
+	local sp = (pl.mode == "agua") and 6.2 * cold * weak or 1.3 * weak
+	local f = fwdVec()
+	local nx = clamp(pl.pos.X + f.X * mag * sp * dt, XMIN + 3, XMAX - 3)
+	local nz = clamp(pl.pos.Z + f.Z * mag * sp * dt, ZMIN + 3, ZMAX - 3)
+	if FASES[fase].id == "furacao" and pl.mode == "agua" and pl.pos.Y > -3 then nz = math.min(ZMAX - 3, nz + dt * 2.2) end
+	local ny = pl.pos.Y
+	local g2 = H(nx, nz)
+	if pl.mode == "agua" and g2 <= -0.7 then
+		ny = ny + (up - down) * 3.2 * dt
+		local cov = covered(nx, nz) or covered(nx + f.X * 2.4, nz + f.Z * 2.4)
+		local top = cov and -1.25 or -0.3
+		ny = clamp(ny, g2 + 0.75, top)
+		if cov and ny > -1.35 and up == 1 then once("bate", "O tapete de Lírios-Lança fecha a superfície. Procure uma fresta, ou rompa-o com uma mordida.", 5) end
+	else
+		ny = lerp(ny, math.max(g2 + 0.5, -0.3), math.min(1, dt * 6))
+	end
+	pl.pos = V(nx, ny, nz)
+	-- medidores
+	local breathing = (pl.mode == "terra") or (pl.pos.Y > -0.6)
+	if breathing then
+		if pl.ar < 60 and pl.ar + dt * 40 >= 60 then play(sSplash) end
+		pl.ar = math.min(100, pl.ar + dt * 40)
+	else
+		pl.ar = math.max(0, pl.ar - dt * 100 / 55)
+	end
+	pl.fome = math.max(0, pl.fome - dt * 0.5)
+	if pl.mode == "terra" then
+		pl.calor = math.min(100, pl.calor + dt * 4)
+		once("terra", "Em terra para se aquecer e digerir. Mas aqui ele só se arrasta pela lama.", 5)
+	else
+		pl.calor = math.max(0, pl.calor - dt * 0.75)
+	end
+	local dmg, why = 0, nil
+	if pl.ar <= 0 then dmg = dmg + 7 why = "Afogou-se sob o tapete. Não seria a primeira vez que uma floração afogaria um viajante desavisado." end
+	if pl.fome <= 0 then dmg = dmg + 1.5 why = why or "Morreu de fome. No calor de Kappa, o metabolismo acelerado exige comer com frequência." end
+	if pl.poison > 0 then pl.poison = pl.poison - dt dmg = dmg + 2 why = why or "O veneno do túmulo verde foi mais forte." end
+	if dmg > 0 then
+		pl.vida = pl.vida - dmg * dt
+		pl.hurtT = math.max(pl.hurtT, 0.3)
+	elseif pl.fome > 45 then
+		pl.vida = math.min(100, pl.vida + dt * 1.2)
+	end
+	if pl.vida <= 0 then die(why or "Ferimentos demais.") end
+	pl.biteT = math.max(0, pl.biteT - dt)
+	pl.bite = math.max(0, pl.bite - dt)
+	pl.hurtT = math.max(0, pl.hurtT - dt)
+	-- pose e animação
+	local moving = mag > 0.1
+	local rate = 1.2
+	if moving then rate = (pl.mode == "agua") and 5 or 3 end
+	pl.anim = pl.anim + dt * rate
+	local a = pl.anim
+	local amp = (pl.mode == "agua") and 0.45 or 0.25
+	for i, fin in ipairs(rafael.fins) do
+		local ph = (i <= 2) and 0 or math.pi
+		local rot = CFrame.Angles(0, fin.sx * math.cos(a + ph) * 0.3, fin.sx * math.sin(a + ph) * amp)
+		setAnim(rafael, fin.idx, rot)
+		for _, c in ipairs(fin.claws) do setAnim(rafael, c, rot) end
+	end
+	local hrot = CFrame.Angles(0, math.sin(a * 0.5) * 0.08, 0)
+	for _, i in ipairs(rafael.headParts) do setAnim(rafael, i, hrot) end
+	local jawOpen = 0
+	if pl.bite > 0 then jawOpen = 0.55 * math.sin(pl.bite / 0.3 * math.pi) end
+	setAnim(rafael, rafael.jaw, hrot * CFrame.Angles(jawOpen, 0, 0))
+	setAnim(rafael, rafael.tail, CFrame.Angles(0, math.sin(a) * 0.2, 0))
+	local pitch = 0
+	if pl.mode == "agua" then pitch = clamp((up - down) * -0.25, -0.3, 0.3) else pitch = -(H(pl.pos.X + f.X * 2, pl.pos.Z + f.Z * 2) - H(pl.pos.X - f.X * 2, pl.pos.Z - f.Z * 2)) / 4 end
+	local cf = CFrame.new(W(pl.pos)) * CFrame.Angles(0, pl.yaw, 0) * CFrame.Angles(pitch, 0, 0)
+	pose(rafael, cf)
+	foco.CFrame = CFrame.new(W(pl.pos + V(0, 1.2, 0)))
+	if state == "foto" then foco.CFrame = CFrame.new(W(headPos() + V(0, 0.7, 0))) end
+end
+
+-- ================================================================ IA das criaturas
+local function updateCreatures(dt, t)
+	local F = FASES[fase].id
+	local flor = F == "floracao"
+	for si, sc in ipairs(schools) do
+		local hidden = flor and si > 2
+		local toT = sc.tgt - sc.c
+		if toT.Magnitude < 3 then sc.tgt = waterPoint() end
+		local v = Vector3.new()
+		if toT.Magnitude > 0.01 then v = toT.Unit * sc.speed end
+		if (sc.c - pl.pos).Magnitude < 7 then
+			local away = sc.c - pl.pos
+			away = V(away.X, 0, away.Z)
+			if away.Magnitude > 0.01 then v = away.Unit * 6 end
+		end
+		local c = sc.c + v * dt
+		local gh = H(c.X, c.Z)
+		local cx = c.X
+		if gh > -1.2 then cx = lerp(cx, cxAt(c.Z), 0.05) end
+		sc.c = V(cx, clamp(c.Y, gh + 0.6, -0.6), c.Z)
+		local yaw = math.atan2(v.X, v.Z)
+		for _, f in ipairs(sc.fish) do
+			if not f.alive then
+				f.respawn = f.respawn - dt
+				if f.respawn <= 0 then f.alive = true end
+			end
+			setVisible(f.m, f.alive and not hidden)
+			local ph = t * 2 + f.ph
+			f.pos = V(sc.c.X + f.off.X + math.sin(ph) * 0.6, sc.c.Y + f.off.Y + math.sin(ph * 1.3) * 0.2, sc.c.Z + f.off.Z + math.cos(ph) * 0.6)
+			pose(f.m, CFrame.new(W(f.pos)) * CFrame.Angles(0, yaw + math.sin(ph * 3) * 0.2, 0))
+		end
+	end
+	for _, b in ipairs(broads) do
+		if not b.alive then
+			b.respawn = b.respawn - dt
+			setVisible(b.m, false)
+			if b.respawn <= 0 then b.alive = true b.pos = waterPoint() end
+		else
+			setVisible(b.m, true)
+			if (b.pos - b.tgt).Magnitude < 2 then b.tgt = waterPoint() end
+			local dir = b.tgt - b.pos
+			if dir.Magnitude > 0.01 then dir = dir.Unit else dir = V(0, 0, 1) end
+			local spd = flor and 0.8 or 3.2
+			if not flor and (b.pos - pl.pos).Magnitude < 6 then
+				local away = b.pos - pl.pos
+				away = V(away.X, 0, away.Z)
+				if away.Magnitude > 0.01 then dir = away.Unit end
+				spd = 5.5
+			end
+			b.ph = b.ph + dt * (flor and 4 or 6)
+			if flor then dir = V(dir.X + math.sin(b.ph * 1.7) * 0.9, dir.Y, dir.Z + math.cos(b.ph * 1.3) * 0.9) end
+			local p = b.pos + dir * spd * dt
+			local gh = H(p.X, p.Z)
+			local px = p.X
+			if gh > -1.3 then px = lerp(px, cxAt(p.Z), 0.1) end
+			local py = p.Y
+			if flor then py = py + math.sin(b.ph) * dt end
+			b.pos = V(px, clamp(py, gh + 0.5, -0.5), p.Z)
+			local roll = flor and math.sin(b.ph * 2) * 0.8 or math.sin(b.ph) * 0.1
+			pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, math.atan2(dir.X, dir.Z), roll))
+		end
+	end
+	for _, c in ipairs(cupulas) do
+		if not c.alive then
+			c.respawn = c.respawn - dt
+			setVisible(c.m, false)
+			if c.respawn <= 0 then
+				c.alive = true
+				local p = waterPoint(0.6, -3.5)
+				c.pos = V(p.X, H(p.X, p.Z), p.Z)
+			end
+		else
+			setVisible(c.m, true)
+			c.yaw = c.yaw + math.sin(t * 0.2 + c.pos.X) * dt * 0.3
+			local nx, nz = c.pos.X + math.sin(c.yaw) * dt * 0.25, c.pos.Z + math.cos(c.yaw) * dt * 0.25
+			if H(nx, nz) > -2.5 then c.yaw = c.yaw + math.pi nx, nz = c.pos.X, c.pos.Z end
+			c.pos = V(nx, H(nx, nz) + 0.05, nz)
+			pose(c.m, CFrame.new(W(c.pos)) * CFrame.Angles(0, c.yaw, 0))
+		end
+	end
+	for _, cc in ipairs(carcasses) do
+		setVisible(cc.m, flor and faseT > 25)
+		pose(cc.m, cc.cf)
+	end
+	for _, gm in ipairs(gulmars) do
+		if not gm.alive then
+			gm.respawn = gm.respawn - dt
+			if gm.respawn <= 0 then
+				gm.alive = true
+				setVisible(gm.m, true)
+				for _, k in ipairs(gm.kids) do setVisible(k.m, true) end
+			end
+		else
+			gm.t = gm.t - dt
+			local tilt = 0
+			local topo = V(gm.home.X + 1.8, 0.15, gm.home.Z)
+			if flor then
+				if gm.state == "topo" then
+					gm.pos = gm.pos:Lerp(topo, math.min(1, dt))
+					if gm.t <= 0 then gm.state, gm.t = "desce", 12 end
+				elseif gm.state == "desce" then
+					gm.pos = gm.pos:Lerp(V(gm.home.X, H(gm.home.X, gm.home.Z) + 0.6, gm.home.Z), math.min(1, dt * 0.8))
+					tilt = 0.6
+					if gm.t <= 0 then gm.state, gm.t = "sobe", 8 end
+				else
+					gm.pos = gm.pos:Lerp(topo, math.min(1, dt * 0.9))
+					tilt = -0.6
+					if gm.t <= 0 then gm.state, gm.t = "topo", R(15, 25) end
+				end
+				for i, k in ipairs(gm.kids) do
+					k.pos = V(gm.home.X + 2 + math.cos(i * 2.1) * 1.3, 0.12, gm.home.Z + math.sin(i * 2.1) * 1.3)
+				end
+			else
+				gm.state = "topo"
+				local a = t * 0.05 + gm.home.Z
+				gm.pos = gm.pos:Lerp(V(gm.home.X + math.cos(a) * 5, 0.05, gm.home.Z + math.sin(a) * 5), math.min(1, dt * 0.5))
+				for i, k in ipairs(gm.kids) do
+					k.pos = k.pos:Lerp(V(gm.pos.X + math.cos(t * 0.3 + i * 2) * 2, 0.04, gm.pos.Z + math.sin(t * 0.3 + i * 2) * 2), math.min(1, dt * 2))
+				end
+			end
+			pose(gm.m, CFrame.new(W(gm.pos)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.2) * 0.3, 0) * CFrame.Angles(tilt, 0, 0))
+			for _, k in ipairs(gm.kids) do pose(k.m, CFrame.new(W(k.pos)) * CFrame.Angles(0, gm.yaw, 0)) end
+			if (gm.pos - pl.pos).Magnitude < 12 then once("gulmar", "Uma Gulmar. As toxinas da água a protegem dos predadores. Da maioria deles.", 5) end
+		end
+	end
+	for _, tb in ipairs(tambores) do
+		tb.cool = math.max(0, tb.cool - dt)
+		tb.flee = math.max(0, tb.flee - dt)
+		local dp = (tb.pos - pl.pos).Magnitude
+		local plLand = H(pl.pos.X, pl.pos.Z) > -1.6
+		local tgt, spd = tb.tgt, 1.1
+		if tb.flee > 0 then
+			local away = tb.pos - pl.pos
+			away = V(away.X, 0, away.Z)
+			if away.Magnitude > 0.01 then tgt = tb.pos + away.Unit * 8 end
+			spd = 3
+		elseif plLand and dp < 22 and state == "jogo" then
+			tgt, spd = pl.pos, 3.4
+			once("tambor", "Tambor-mordedoras. Uma sozinha raramente enfrentaria Rafael. Em bando, e em terra, elas levam vantagem.", 6)
+		elseif (tb.pos - tb.tgt).Magnitude < 1.5 then
+			tb.tgt = tb.home + V(R(-12, 12), 0, R(-12, 12))
+		end
+		local dir = tgt - tb.pos
+		dir = V(dir.X, 0, dir.Z)
+		if dir.Magnitude > 1.6 then
+			dir = dir.Unit
+			local nx, nz = tb.pos.X + dir.X * spd * dt, tb.pos.Z + dir.Z * spd * dt
+			if H(nx, nz) > -1.2 then tb.pos = V(nx, tb.pos.Y, nz) end
+			tb.yaw = math.atan2(dir.X, dir.Z)
+			tb.step = tb.step + dt * spd * 2.5
+		end
+		if plLand and dp < 3.2 and tb.cool <= 0 and tb.flee <= 0 and state == "jogo" then
+			tb.cool = 1.3
+			pl.vida = pl.vida - 7
+			pl.hurtT = 0.5
+			if pl.vida <= 0 then die("Cercado em terra pelo bando de Tambor-mordedoras.") end
+		end
+		tb.pos = V(tb.pos.X, H(tb.pos.X, tb.pos.Z) - 0.05, tb.pos.Z)
+		for i, l in ipairs(tb.m.legs) do
+			local ph = (i == 1 or i == 4) and 0 or math.pi
+			setAnim(tb.m, l, CFrame.Angles(math.sin(tb.step + ph) * 0.4, 0, 0))
+		end
+		pose(tb.m, CFrame.new(W(tb.pos)) * CFrame.Angles(0, tb.yaw, 0))
+	end
+	local storm = F == "furacao"
+	for _, a in ipairs(asas) do
+		a.alive = not storm
+		setVisible(a.m, not storm)
+		a.ph = a.ph + dt * a.sp2
+		local z = a.zc + math.sin(a.ph * 0.7) * 30
+		local np = V(cxAt(z) + math.cos(a.ph) * a.r, a.h + math.sin(a.ph * 2) * 2, z)
+		local d = np - a.pos
+		if d.Magnitude > 0.001 then a.yaw = math.atan2(d.X, d.Z) end
+		a.pos = np
+		local glide = math.sin(t * 0.7 + a.ph * 3) > 0.2
+		local flap = math.sin(t * 6 + a.ph * 10)
+		for _, w in ipairs(a.m.wings) do
+			local ang = glide and 0.12 or flap * 0.7
+			for _, i in ipairs(w.parts) do setAnim(a.m, i, CFrame.Angles(0, 0, w.sx * ang)) end
+		end
+		pose(a.m, CFrame.new(W(a.pos)) * CFrame.Angles(0, a.yaw, 0))
+	end
+	-- a Chulnogroth
+	chul.z = chul.z + chul.dir * dt * 0.9
+	if chul.z > 130 then chul.dir = -1 end
+	if chul.z < -130 then chul.dir = 1 end
+	local cz = chul.z
+	local cx = cxAt(cz)
+	local bed = H(cx, cz)
+	chul.pos = V(cx, bed - 0.4, cz)
+	local dz = 0.8 * chul.dir
+	local ang = math.atan2(cxAt(cz + dz) - cx, dz)
+	for i, l in ipairs(chul.m.legs) do
+		local ph = (i == 1 or i == 4) and 0 or math.pi
+		setAnim(chul.m, l, CFrame.Angles(math.sin(t * 1.2 + ph) * 0.18, 0, 0))
+	end
+	-- o pescoço inclina para a cabeça chegar à superfície
+	local reach = clamp((-bed - 6) * 0.06, -0.25, 0.3)
+	local nrot = CFrame.Angles(reach + math.sin(t * 0.6) * 0.03, 0, 0)
+	for _, i in ipairs(chul.m.neck) do setAnim(chul.m, i, nrot) end
+	for _, i in ipairs(chul.m.headParts) do setAnim(chul.m, i, nrot) end
+	local ccf = CFrame.new(W(chul.pos)) * CFrame.Angles(0, ang, 0)
+	pose(chul.m, ccf)
+	local hp = (ccf * chul.m.anim[chul.m.headParts[1]].pivot * nrot * chul.m.anim[chul.m.headParts[1]].loc).Position / S
+	chul.headPos = hp
+	chul.clearT = chul.clearT - dt
+	if chul.clearT <= 0 and bloom > 0 then
+		chul.clearT = 0.6
+		clearAround(hp.X, hp.Z, 5, 40)
+	end
+	if (chul.pos - pl.pos).Magnitude < 14 then once("chul", "Uma Chulnogroth, a titã de Kappa. Ao pastar, ela abre o tapete, e salva quem está preso embaixo sem perceber.", 6) end
+	local off = pl.pos - chul.pos
+	off = V(off.X, 0, off.Z)
+	if off.Magnitude < 5.5 and off.Magnitude > 0.01 then pl.pos = pl.pos + off.Unit * dt * 4 end
+end
+
+-- ================================================================ mundo: fase, floração, clima
+local rainPart = Instance.new("Part")
+rainPart.Anchored, rainPart.CanCollide, rainPart.CanQuery, rainPart.CanTouch = true, false, false, false
+rainPart.Transparency = 1
+rainPart.Size = Vector3.new(160, 1, 160)
+rainPart.Parent = world
+local rain = Instance.new("ParticleEmitter")
+rain.Color = ColorSequence.new(Color3.fromRGB(200, 212, 200))
+rain.LightEmission = 0
+rain.Size = NumberSequence.new(0.15)
+rain.Transparency = NumberSequence.new(0.35)
+rain.Speed = NumberRange.new(70, 90)
+rain.Lifetime = NumberRange.new(1.2, 1.6)
+rain.EmissionDirection = Enum.NormalId.Bottom
+rain.Rate = 300
+rain.Squash = NumberSequence.new(3)
+rain.Parent = rainPart
+local cc = Instance.new("ColorCorrectionEffect")
+cc.Parent = Lighting
+local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+local terrain = workspace.Terrain
+local rainK, lightning = 0.35, 0
+local lastWaterBloom = -1
+local function updateWorld(dt, t)
+	local F = FASES[fase]
+	faseT = faseT + dt
+	if state == "jogo" and faseT > F.d then setFase(fase + 1) end
+	phaseFill.Size = UDim2.fromScale(math.min(1, faseT / F.d), 1)
+	local target = 0
+	if F.id == "calmaria" then target = faseT / F.d * 0.25
+	elseif F.id == "floracao" then target = math.min(0.92, 0.25 + faseT / 60 * 0.67)
+	elseif F.id == "furacao" then target = math.max(0, 0.92 - faseT / 12) end
+	bloom = lerp(bloom, target, math.min(1, dt * 0.8))
+	local newCount = math.floor(bloom * #cells)
+	if newCount ~= padCount then
+		local a, b = math.min(newCount, padCount), math.max(newCount, padCount)
+		padCount = newCount
+		for i = a + 1, b do refreshCell(cells[i]) end
+	end
+	for _, c in ipairs(cells) do
+		if c.cleared > 0 then
+			c.cleared = c.cleared - dt
+			if c.cleared <= 0 then refreshCell(c) end
+		end
+	end
+	local storm = F.id == "furacao"
+	local rk = 0.35
+	if storm then rk = 1 elseif F.id == "floracao" then rk = 0.08 elseif F.id == "calmaria" then rk = 0.05 end
+	rainK = lerp(rainK, rk, dt * 0.5)
+	rain.Rate = 900 * rainK
+	rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 60, 0))
+	if storm then rain.Acceleration = Vector3.new(40, 0, 0) else rain.Acceleration = Vector3.new() end
+	lightning = math.max(0, lightning - dt * 3)
+	if storm and rnd() < dt * 0.25 then lightning = 1 end
+	local under = camera.CFrame.Position.Y < 0
+	local coveredHere = covered(camera.CFrame.Position.X / S, camera.CFrame.Position.Z / S)
+	if math.abs(bloom - lastWaterBloom) > 0.02 then
+		lastWaterBloom = bloom
+		terrain.WaterColor = Color3.fromRGB(58, 84, 66):Lerp(Color3.fromRGB(70, 110, 36), bloom)
+		terrain.WaterTransparency = lerp(0.35, 0.08, bloom)
+	end
+	if under then
+		cc.Brightness = -0.25 * bloom * (coveredHere and 1 or 0.4)
+		cc.TintColor = Color3.fromRGB(255, 255, 255):Lerp(Color3.fromRGB(170, 220, 150), bloom)
+	else
+		cc.Brightness = lightning * 0.4
+		cc.TintColor = Color3.new(1, 1, 1)
+	end
+	if atm then
+		atm.Density = lerp(atm.Density, storm and 0.6 or 0.42, dt * 0.5)
+		atm.Color = Color3.fromRGB(170, 180, 160):Lerp(Color3.fromRGB(90, 96, 92), storm and 0.7 or 0)
+	end
+	Lighting.Brightness = storm and 0.8 or 1.6
+end
+
+-- ================================================================ laço
+local tt = 0
+RunService.RenderStepped:Connect(function(dt)
+	dt = math.min(dt, 0.05)
+	tt = tt + dt
+	table.clear(moveParts)
+	table.clear(moveCFs)
+	if state == "jogo" or state == "foto" then
+		if state == "jogo" then updatePlayer(dt) else updatePlayer(0) end
+	end
+	if state ~= "pausa" and state ~= "caderno" then
+		updateCreatures(dt, tt)
+		updateWorld(dt, tt)
+	end
+	if state == "titulo" or (state == "caderno" and prevState == "titulo") then
+		-- tela inicial: a câmera passeia pelo rio
+		camera.CameraType = Enum.CameraType.Scriptable
+		local a = tt * 0.05
+		local c = V(cxAt(-40), -1, -40)
+		camera.CFrame = CFrame.lookAt(W(c + V(math.sin(a) * 30, 8, math.cos(a) * 30)), W(c))
+		pose(rafael, CFrame.new(W(pl.pos)) * CFrame.Angles(0, pl.yaw, 0))
+	end
+	if toastT > 0 then
+		toastT = toastT - dt
+		if toastT <= 0 then toastL.TextTransparency = 1 toastL.TextStrokeTransparency = 1 end
+	end
+	if flash.BackgroundTransparency < 1 then flash.BackgroundTransparency = math.min(1, flash.BackgroundTransparency + dt * 2) end
+	if state == "jogo" then
+		local vals = {pl.vida, pl.fome, pl.ar, pl.calor}
+		local lows = {30, 25, 30, 20}
+		for i, b in ipairs(bars) do
+			b.fill.Size = UDim2.fromScale(clamp(vals[i], 0, 100) / 100, 1)
+			if vals[i] < lows[i] then b.label.TextColor3 = Color3.fromRGB(224, 83, 60) else b.label.TextColor3 = INK end
+		end
+		local stt = {}
+		if pl.poison > 0 then stt[#stt + 1] = "Envenenado" end
+		if pl.calor < 20 then stt[#stt + 1] = "Frio e lento" end
+		if pl.ar < 30 and pl.mode == "agua" then stt[#stt + 1] = "Sem ar!" end
+		if pl.fome < 20 then stt[#stt + 1] = "Faminto" end
+		status.Text = table.concat(stt, " · ")
+	end
+	if #moveParts > 0 then workspace:BulkMoveTo(moveParts, moveCFs, Enum.BulkMoveMode.FireCFrameChanged) end
+end)
+
+-- espera o terreno do servidor
+setFase(1)
+toastL.TextTransparency = 1
+toastT = 0
+cadN()
+task.spawn(function()
+	while not workspace:GetAttribute("TerrenoPronto") do task.wait(0.3) end
+	bPlay.Text = "Jogar"
+end)
