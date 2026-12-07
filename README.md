@@ -45,6 +45,7 @@ plantas feitas por código e mostra um aviso na tela.
 | 13503798787 | Lily pad | vitórias-régias junto às margens |
 | 16879341926 | Mossy rock pack (17 rochas) | cada rocha vira uma variação; margens e leito |
 | 9812053720 | Realistic Mossy Rock | rochas |
+| 5044238410 | Lily pad (leve, 252 triângulos) | folhas do tapete da floração |
 
 ## Salvamento
 
@@ -71,6 +72,7 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Modelo | ID no Roblox | Triângulos |
 |---|---|---|
 | Rafael (Ossipteroth) | 76918764464092 | ~74 mil |
+| Grande Tambor-mordedor (pernas em coxa + canela) | 98128301260449 | ~77 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.

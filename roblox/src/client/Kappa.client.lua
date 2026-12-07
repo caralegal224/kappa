@@ -451,29 +451,55 @@ for i = 1, 200 do
 		if i % 12 == 0 then fixedEnts[#fixedEnts + 1] = {sp = "lirio", pos = V(x, 0.6, z)} end
 	end
 end
--- Soberanas do Pântano
-local soberanaModels = {}
-for i = 0, 15 do
-	local z = ZMIN + 12 + i * (ZMAX - ZMIN - 24) / 15 + R(-5, 5)
+-- Soberanas do Pântano: plantas aquáticas gigantes (lâmina do dossiê). Um emaranhado de caules
+-- escuros e finos sobe do leito até acima da água, onde ficam a coroa de folhas e as flores roxas.
+local function cylBetween(a, b, r, color, material)
+	local d = b - a
+	local L = d.Magnitude
+	if L < 0.01 then return end
+	staticPart("cyl", V(L, r * 2, r * 2), color, CFrame.lookAt(W((a + b) / 2), W(b)) * CFrame.Angles(0, math.rad(90), 0), material or Enum.Material.SmoothPlastic)
+end
+local CAULE, RAIZ, FOLHA_S, FLOR = Color3.fromRGB(28, 40, 28), Color3.fromRGB(52, 28, 50), Color3.fromRGB(40, 84, 40), Color3.fromRGB(196, 92, 200)
+local nSob = 0
+for i = 0, 40 do
+	if nSob >= 16 then break end
+	local z = ZMIN + 10 + (i / 40) * (ZMAX - ZMIN - 20) + R(-3, 3)
 	local side = (i % 2 == 1) and 1 or -1
-	local x = cxAt(z) + side * (hwAt(z) + R(0.5, 3))
+	local x = cxAt(z) + side * hwAt(z) * R(0.42, 0.7)
 	local h = H(x, z)
-	local tall = R(8.5, 10.5)
-	local base = at(x, h, z)
-	staticPart("cyl", V(tall, 1.0, 1.0), Color3.fromRGB(60, 74, 42), base * CFrame.new(0, tall * S / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Wood)
-	for r = 0, 8 do
-		local a = r / 9 * TAU
-		local L = R(2.5, 4.5)
-		staticPart("cyl", V(L, 0.3, 0.3), Color3.fromRGB(59, 31, 58), base * CFrame.Angles(0, -a, 0) * CFrame.new(L * S * 0.4, 0.3 * S, 0) * CFrame.Angles(0, 0, math.rad(-35)), Enum.Material.Wood)
+	if h < -2.5 then
+		nSob = nSob + 1
+		local top = R(5, 7)
+		local crown = V(x + R(-0.5, 0.5), top, z + R(-0.5, 0.5))
+		for k = 1, 10 do
+			local a0 = R(0, TAU)
+			local r0 = R(0.4, 1.8)
+			local p0 = V(x + math.cos(a0) * r0, h, z + math.sin(a0) * r0)
+			local p1 = V(x + math.cos(a0 + R(-1.2, 1.2)) * r0 * 0.9, h * 0.45 + R(-0.5, 0.5), z + math.sin(a0 + R(-1.2, 1.2)) * r0 * 0.9)
+			local p2 = V(x + R(-0.8, 0.8), R(0.5, 2), z + R(-0.8, 0.8))
+			local p3 = crown + V(R(-0.4, 0.4), R(-1.2, -0.3), R(-0.4, 0.4))
+			local rr = R(0.07, 0.13)
+			cylBetween(p0, p1, rr, CAULE)
+			cylBetween(p1, p2, rr * 0.9, CAULE)
+			cylBetween(p2, p3, rr * 0.8, CAULE)
+		end
+		for k = 1, 6 do   -- raízes pretas e roxas no leito
+			local a0 = R(0, TAU)
+			cylBetween(V(x, h + 0.2, z), V(x + math.cos(a0) * R(1.5, 3), h - 0.1, z + math.sin(a0) * R(1.5, 3)), 0.12, RAIZ, Enum.Material.Wood)
+		end
+		for l = 0, 5 do   -- coroa de folhas
+			local a0 = l / 6 * TAU + R(0, 0.5)
+			staticPart("ell", V(3.6, 0.18, 1.1), FOLHA_S, CFrame.new(W(crown)) * CFrame.Angles(0, -a0, 0) * CFrame.new(1.6 * S, R(-0.6, 0.2) * S, 0) * CFrame.Angles(0, 0, R(-0.45, -0.15)), Enum.Material.Grass)
+		end
+		for f = 1, 3 do   -- umbelas de flores roxas (é uma asclépia)
+			local c = crown + V(R(-0.8, 0.8), R(0.2, 0.8), R(-0.8, 0.8))
+			for q = 1, 3 do staticPart("ell", V(0.45, 0.45, 0.45), FLOR, CFrame.new(W(c + V(R(-0.3, 0.3), R(-0.1, 0.2), R(-0.3, 0.3))))) end
+		end
+		for q = 1, 4 do   -- folhas flutuando em volta
+			staticPart("cyl", V(0.05, 1.3, 1.3), FOLHA_S, at(x + R(-3, 3), 0.04, z + R(-3, 3)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Grass)
+		end
+		fixedEnts[#fixedEnts + 1] = {sp = "soberana", pos = crown}
 	end
-	for l = 0, 6 do
-		local a = l / 7 * TAU + R(0, 0.5)
-		staticPart("ell", V(5.2, 0.24, 1.8), Color3.fromRGB(47, 90, 42), base * CFrame.Angles(0, -a, 0) * CFrame.new(2.2 * S, tall * R(0.45, 0.95) * S, 0) * CFrame.Angles(0, 0, R(-0.35, -0.1)), Enum.Material.Grass)
-	end
-	for f = 1, 5 do
-		staticPart("ell", V(0.7, 0.7, 0.7), Color3.fromRGB(216, 132, 176), base * CFrame.new(R(-0.9, 0.9) * S, (tall + R(-0.2, 0.6)) * S, R(-0.9, 0.9) * S))
-	end
-	fixedEnts[#fixedEnts + 1] = {sp = "soberana", pos = V(x, h + tall * 0.6, z)}
 end
 -- Miriofilo de Gavinhas no leito
 for i = 1, 260 do
@@ -584,9 +610,13 @@ for _, gz in ipairs({{-60, 1}, {25, -1}, {95, 1}}) do
 	local x = cxAt(z) + side * hwAt(z) * 0.35
 	for _, c in ipairs({cellAt(x, z), cellAt(x + CELL, z), cellAt(x, z + CELL)}) do if c then c.hole = true end end
 	local e = {sp = "gulmar", m = makeGulmar(1), home = V(x, 0, z), pos = V(x + 1.8, 0.12, z), state = "topo", t = R(5, 15), food = 42, alive = true, respawn = 0, yaw = R(0, TAU), kids = {}}
-	for k = 1, 3 do e.kids[k] = {m = makeGulmar(0.35), pos = V(x, 0.05, z)} end
 	gulmars[#gulmars + 1] = e
 	ents[#ents + 1] = e
+	for k = 1, 3 do
+		local kid = {sp = "gulmar", kid = true, m = makeGulmar(0.35), pos = V(x, 0.05, z), food = 10, alive = true, respawn = 0, mother = e}
+		e.kids[k] = kid
+		ents[#ents + 1] = kid
+	end
 end
 local tambores = {}
 for _, tz in ipairs({{-80, 1}, {-10, -1}, {60, 1}, {120, -1}}) do
@@ -595,7 +625,7 @@ for _, tz in ipairs({{-80, 1}, {-10, -1}, {60, 1}, {120, -1}}) do
 	local home = V(hx, H(hx, z), z)
 	for k = 1, 3 do
 		local p = home + V(R(-6, 6), 0, R(-6, 6))
-		local e = {sp = "tambor", m = makeTambor(), home = home, pos = p, tgt = p, yaw = R(0, TAU), hp = 30, alive = true, cool = 0, flee = 0, step = R(0, 6)}
+		local e = {sp = "tambor", m = makeTambor(), home = home, pos = p, tgt = p, yaw = R(0, TAU), hp = 30, alive = true, cool = 0, flee = 0, step = R(0, 6), atkT = 0, spdNow = 0, golpe = false}
 		tambores[#tambores + 1] = e
 		ents[#ents + 1] = e
 	end
@@ -632,26 +662,30 @@ local RAFAEL_CENTROS = {
 	NadadeiraFE = V(-1.743, -0.035, 0.907), NadadeiraFD = V(1.749, -0.038, 0.914),
 	NadadeiraTE = V(-1.512, -0.029, -1.003), NadadeiraTD = V(1.513, -0.030, -1.010), Cauda = V(0.002, 0.065, -2.225),
 }
-local function makeRafaelMesh(tpl)
+-- Monta um modelo esculpido (enviado à conta) a partir das medidas originais das peças.
+-- refA é a peça-raiz (o corpo) e refB uma peça distante dela (a cabeça): a direção e a distância
+-- entre as duas revelam a escala e a rotação que a importação do Roblox aplicou.
+local function buildRig(tpl, CENTROS, refA, refB, nomeModelo)
 	local clone = tpl:Clone()
 	local found = {}
 	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("BasePart") and RAFAEL_CENTROS[d.Name] then found[d.Name] = d end
+		if d:IsA("BasePart") and CENTROS[d.Name] then found[d.Name] = d end
 	end
-	for nome in pairs(RAFAEL_CENTROS) do
+	for nome in pairs(CENTROS) do
 		if not found[nome] then clone:Destroy() error("peça " .. nome .. " não encontrada no modelo") end
 	end
-	local c0 = found.Corpo.Position
-	local hv = found.Cabeca.Position - c0
-	local Rfix = CFrame.Angles(0, -math.atan2(hv.X, hv.Z), 0)
-	local k = hv.Magnitude / ((RAFAEL_CENTROS.Cabeca - RAFAEL_CENTROS.Corpo).Magnitude * S)
+	local c0 = found[refA].Position
+	local hv = found[refB].Position - c0
+	local ev = CENTROS[refB] - CENTROS[refA]
+	local Rfix = CFrame.Angles(0, math.atan2(ev.X, ev.Z) - math.atan2(hv.X, hv.Z), 0)
+	local k = hv.Magnitude / (ev.Magnitude * S)
 	if not (k > 0.001 and k < 1000) then clone:Destroy() error("escala inválida") end
-	local m = {model = Instance.new("Model"), parts = {}, offs = {}, base = {}, anim = {}, cf = CFrame.new(), visible = true}
-	m.model.Name = "RafaelEsculpido"
+	local m = {model = Instance.new("Model"), parts = {}, offs = {}, base = {}, anim = {}, cf = CFrame.new(), visible = true, mesh = true}
+	m.model.Name = nomeModelo
 	local idx = {}
 	for nome, p in pairs(found) do
 		local rel = Rfix * (CFrame.new(-c0) * p.CFrame)
-		local off = CFrame.new(W(RAFAEL_CENTROS.Corpo) + rel.Position / k) * rel.Rotation
+		local off = CFrame.new(W(CENTROS[refA]) + rel.Position / k) * rel.Rotation
 		p.Size = p.Size / k
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 		p.Parent = m.model
@@ -661,6 +695,11 @@ local function makeRafaelMesh(tpl)
 		idx[nome] = #m.parts
 	end
 	clone:Destroy()
+	m.model.Parent = world
+	return m, idx
+end
+local function makeRafaelMesh(tpl)
+	local m, idx = buildRig(tpl, RAFAEL_CENTROS, "Corpo", "Cabeca", "RafaelEsculpido")
 	local head = OFF(0, 0.18, 2.2)
 	m.head = head
 	m.headParts = {idx.Cabeca}
@@ -677,14 +716,101 @@ local function makeRafaelMesh(tpl)
 	end
 	m.tail = idx.Cauda
 	animPart(m, m.tail, OFF(0, 0, -1.5))
-	m.model.Parent = world
 	return m
+end
+-- Tambor-mordedor esculpido: pernas em duas partes (coxa e canela) para os joelhos dobrarem
+local TAMBOR_CENTROS = {
+	Corpo = V(0.001, 1.276, 0.012), Cabeca = V(-0.001, 1.054, 1.625), Mandibula = V(-0.001, 0.852, 1.652),
+	CoxaFE = V(-0.629, 0.820, 0.690), CanelaFE = V(-0.721, 0.349, 0.890), CoxaFD = V(0.630, 0.818, 0.688), CanelaFD = V(0.721, 0.351, 0.887),
+	CoxaTE = V(-0.597, 0.805, -0.582), CanelaTE = V(-0.701, 0.349, -0.516), CoxaTD = V(0.598, 0.806, -0.580), CanelaTD = V(0.697, 0.349, -0.516),
+}
+local TAMBOR_PATAS = {
+	{"FE", OFF(-0.6, 1.05, 0.62), OFF(-0.7, 0.55, 0.8), true}, {"FD", OFF(0.6, 1.05, 0.62), OFF(0.7, 0.55, 0.8), true},
+	{"TE", OFF(-0.58, 1.0, -0.62), OFF(-0.68, 0.55, -0.48), false}, {"TD", OFF(0.58, 1.0, -0.62), OFF(0.68, 0.55, -0.48), false},
+}
+local function makeTamborMesh(tpl)
+	local m, idx = buildRig(tpl, TAMBOR_CENTROS, "Corpo", "Cabeca", "TamborEsculpido")
+	m.Hpiv = OFF(0, 1.02, 1.28)
+	m.Jpiv = OFF(0, 0.92, 1.40)
+	m.head = idx.Cabeca
+	animPart(m, m.head, m.Hpiv)
+	m.jaw = idx.Mandibula
+	m.locJ = m.Jpiv:Inverse() * m.base[m.jaw]
+	m.pernas = {}
+	for _, pt in ipairs(TAMBOR_PATAS) do
+		local coxa, canela = idx["Coxa" .. pt[1]], idx["Canela" .. pt[1]]
+		animPart(m, coxa, pt[2])
+		m.pernas[#m.pernas + 1] = {coxa = coxa, canela = canela, S = pt[2], K = pt[3], locK = pt[3]:Inverse() * m.base[canela], frente = pt[4]}
+	end
+	return m
+end
+-- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
+local function animarTambor(tb, t)
+	local m = tb.m
+	local amp = clamp((tb.spdNow or 0) / 3.4, 0, 1)
+	local andando = (tb.spdNow or 0) > 0.05
+	for i, pn in ipairs(m.pernas) do
+		local ph = (i == 1 or i == 4) and 0 or math.pi
+		local sw = andando and math.sin(tb.step + ph) or 0
+		local lift = andando and math.max(0, math.cos(tb.step + ph)) or 0
+		local cS = pn.S * CFrame.Angles(sw * (0.25 + 0.3 * amp), 0, 0)
+		m.offs[pn.coxa] = cS * m.anim[pn.coxa].loc
+		m.offs[pn.canela] = cS * (pn.S:Inverse() * pn.K) * CFrame.Angles(lift * (0.35 + 0.6 * amp), 0, 0) * pn.locK
+	end
+	local p = (tb.atkT > 0) and (1 - tb.atkT / 0.6) or 0
+	local lunge = (tb.atkT > 0) and math.sin(p * math.pi) or 0
+	local olhar = (1 - lunge) * math.sin(t * 0.7 + tb.step * 0.3) * 0.18
+	local hcf = m.Hpiv * CFrame.new(0, -lunge * 0.1 * S, lunge * 0.4 * S) * CFrame.Angles(lunge * 0.25, olhar, 0)
+	m.offs[m.head] = hcf * m.anim[m.head].loc
+	local jaw = 0.04 + 0.04 * math.sin(t * 2 + tb.step)
+	if tb.atkT > 0 then jaw = math.sin(math.min(1, p * 1.7) * math.pi) * 0.75 end
+	m.offs[m.jaw] = hcf * (m.Hpiv:Inverse() * m.Jpiv) * CFrame.Angles(jaw, 0, 0) * m.locJ
+	local bob = andando and math.abs(math.sin(tb.step)) * 0.05 * amp or 0
+	return bob, lunge * 0.12
 end
 task.spawn(function()
 	local t0 = os.clock()
 	while workspace:GetAttribute("ModelosProntos") == nil and os.clock() - t0 < 60 do task.wait(0.5) end
 	local pasta = game:GetService("ReplicatedStorage"):FindFirstChild("ModelosKappa")
 	if not pasta then return end
+	for _, tpl in ipairs(pasta:GetChildren()) do
+		if tpl:GetAttribute("tipo") == "tambor" then
+			for _, tb in ipairs(tambores) do
+				local okT, novoT = pcall(makeTamborMesh, tpl)
+				if okT and novoT then
+					local antigo = tb.m
+					setVisible(antigo, false)
+					antigo.model:Destroy()
+					tb.m = novoT
+				else
+					showErr("Aviso (modelo do Tambor-mordedor): " .. tostring(novoT))
+					break
+				end
+			end
+		end
+		if tpl:GetAttribute("tipo") == "folha_leve" then
+			-- o tapete da floração passa a usar a vitória-régia leve da Creator Store
+			local src = tpl:FindFirstChildWhichIsA("BasePart", true)
+			if src then
+				local sz = src.Size
+				local rot = CFrame.new()
+				if sz.Z < sz.Y and sz.Z <= sz.X then rot = CFrame.Angles(math.rad(90), 0, 0) sz = Vector3.new(sz.X, sz.Z, sz.Y)
+				elseif sz.X < sz.Y and sz.X <= sz.Z then rot = CFrame.Angles(0, 0, math.rad(90)) sz = Vector3.new(sz.Y, sz.X, sz.Z) end
+				local f = 2.7 * S / math.max(sz.X, sz.Z)
+				for n, c in ipairs(cells) do
+					local np = src:Clone()
+					np.Size = src.Size * f
+					np.Anchored, np.CanCollide, np.CanQuery, np.CanTouch, np.CastShadow = true, false, false, false, false
+					np.CFrame = CFrame.new(c.part.Position.X, 0.05 * S + sz.Y * f / 2, c.part.Position.Z) * CFrame.Angles(0, R(0, TAU), 0) * rot
+					np.Transparency = c.shown and 0 or 1
+					np.Parent = padFolder
+					c.part:Destroy()
+					c.part = np
+					if n % 150 == 0 then task.wait() end
+				end
+			end
+		end
+	end
 	for _, tpl in ipairs(pasta:GetChildren()) do
 		if tpl:GetAttribute("tipo") == "rafael" then
 			local okM, novo = pcall(makeRafaelMesh, tpl)
@@ -1209,12 +1335,13 @@ local function eat(e)
 	e.alive = false
 	if e.sp == "gulmar" then e.respawn = 90 elseif e.sp == "cupula" then e.respawn = 60 else e.respawn = 30 end
 	setVisible(e.m, false)
-	if e.kids then for _, k in ipairs(e.kids) do setVisible(k.m, false) end end
 	pl.fome = math.min(100, pl.fome + e.food)
 	local flor = FASES[fase].id == "floracao"
 	if e.sp == "broad" and flor then
 		pl.poison = math.max(pl.poison, 10)
 		toast("Gosto de veneno. A presa estava fraca porque estava envenenada: uma armadilha de flores.", 5)
+	elseif e.sp == "gulmar" and e.kid then
+		toast("Um filhote de Gulmar. A mãe não estava perto o bastante.", 4)
 	elseif e.sp == "gulmar" then
 		if rnd() < 0.35 then
 			pl.poison = math.max(pl.poison, 12)
@@ -1239,7 +1366,7 @@ local function doBite()
 		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.m.visible then
 			local d = (e.pos - hp).Magnitude
 			local r = 1.8
-			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" then r = 2.2 end
+			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" and e.kid then r = 1.5 elseif e.sp == "gulmar" then r = 2.2 end
 			if d < r and d < hd then hd, hit = d, e end
 		end
 	end
@@ -1451,12 +1578,17 @@ local function updateCreatures(dt, t)
 		pose(cc.m, cc.cf)
 	end
 	for _, gm in ipairs(gulmars) do
+		for _, k in ipairs(gm.kids) do
+			if not k.alive then
+				k.respawn = k.respawn - dt
+				if k.respawn <= 0 then k.alive = true setVisible(k.m, true) end
+			end
+		end
 		if not gm.alive then
 			gm.respawn = gm.respawn - dt
 			if gm.respawn <= 0 then
 				gm.alive = true
 				setVisible(gm.m, true)
-				for _, k in ipairs(gm.kids) do setVisible(k.m, true) end
 			end
 		else
 			gm.t = gm.t - dt
@@ -1487,7 +1619,7 @@ local function updateCreatures(dt, t)
 				end
 			end
 			pose(gm.m, CFrame.new(W(gm.pos)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.2) * 0.3, 0) * CFrame.Angles(tilt, 0, 0))
-			for _, k in ipairs(gm.kids) do pose(k.m, CFrame.new(W(k.pos)) * CFrame.Angles(0, gm.yaw, 0)) end
+			for _, k in ipairs(gm.kids) do if k.alive then pose(k.m, CFrame.new(W(k.pos)) * CFrame.Angles(0, gm.yaw, 0)) end end
 			if (gm.pos - pl.pos).Magnitude < 12 then once("gulmar", "Uma Gulmar. As toxinas da água a protegem dos predadores. Da maioria deles.", 5) end
 		end
 	end
@@ -1510,25 +1642,44 @@ local function updateCreatures(dt, t)
 		end
 		local dir = tgt - tb.pos
 		dir = V(dir.X, 0, dir.Z)
-		if dir.Magnitude > 1.6 then
+		tb.spdNow = 0
+		if dir.Magnitude > 1.6 and tb.atkT <= 0 then
 			dir = dir.Unit
 			local nx, nz = tb.pos.X + dir.X * spd * dt, tb.pos.Z + dir.Z * spd * dt
-			if H(nx, nz) > -1.2 then tb.pos = V(nx, tb.pos.Y, nz) end
-			tb.yaw = math.atan2(dir.X, dir.Z)
-			tb.step = tb.step + dt * spd * 2.5
+			if H(nx, nz) > -1.2 then tb.pos = V(nx, tb.pos.Y, nz) tb.spdNow = spd end
+			local want = math.atan2(dir.X, dir.Z)
+			local diff = (want - tb.yaw + math.pi) % TAU - math.pi
+			tb.yaw = tb.yaw + clamp(diff, -3 * dt, 3 * dt)
+			tb.step = tb.step + dt * spd * 2.2
+		elseif dir.Magnitude > 0.01 and tgt == pl.pos then
+			local want = math.atan2(dir.X, dir.Z)
+			local diff = (want - tb.yaw + math.pi) % TAU - math.pi
+			tb.yaw = tb.yaw + clamp(diff, -3 * dt, 3 * dt)
 		end
-		if plLand and dp < 3.2 and tb.cool <= 0 and tb.flee <= 0 and state == "jogo" then
-			tb.cool = 1.3
-			pl.vida = pl.vida - 7
-			pl.hurtT = 0.5
-			if pl.vida <= 0 then die("Cercado em terra pelo bando de Tambor-mordedoras.") end
+		-- o bote: o corpo avança, o pescoço estica e a mandíbula fecha no meio do movimento
+		tb.atkT = math.max(0, tb.atkT - dt)
+		if plLand and dp < 3.4 and tb.cool <= 0 and tb.flee <= 0 and state == "jogo" then
+			tb.cool, tb.atkT, tb.golpe = 1.4, 0.6, true
+		end
+		if tb.golpe and tb.atkT > 0 and tb.atkT < 0.3 then
+			tb.golpe = false
+			if plLand and dp < 4 and state == "jogo" then
+				pl.vida = pl.vida - 7
+				pl.hurtT = 0.5
+				if pl.vida <= 0 then die("Cercado em terra pelo bando de Tambor-mordedoras.") end
+			end
 		end
 		tb.pos = V(tb.pos.X, H(tb.pos.X, tb.pos.Z) - 0.05, tb.pos.Z)
-		for i, l in ipairs(tb.m.legs) do
-			local ph = (i == 1 or i == 4) and 0 or math.pi
-			setAnim(tb.m, l, CFrame.Angles(math.sin(tb.step + ph) * 0.4, 0, 0))
+		local bob, pitch = 0, 0
+		if tb.m.mesh then
+			bob, pitch = animarTambor(tb, t)
+		else
+			for i, l in ipairs(tb.m.legs) do
+				local ph = (i == 1 or i == 4) and 0 or math.pi
+				setAnim(tb.m, l, CFrame.Angles(math.sin(tb.step + ph) * 0.4, 0, 0))
+			end
 		end
-		pose(tb.m, CFrame.new(W(tb.pos)) * CFrame.Angles(0, tb.yaw, 0))
+		pose(tb.m, CFrame.new(W(tb.pos + V(0, bob, 0))) * CFrame.Angles(0, tb.yaw, 0) * CFrame.Angles(pitch, 0, 0))
 	end
 	local storm = F == "furacao"
 	for _, a in ipairs(asas) do

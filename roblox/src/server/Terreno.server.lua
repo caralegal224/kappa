@@ -158,6 +158,8 @@ local MODELOS = {
 	{id = 9812053720, tipo = "rocha"},
 	-- modelos próprios, gerados por modelos/gerar_*.py e enviados pela API Open Cloud
 	{id = 76918764464092, tipo = "rafael"},
+	{id = 98128301260449, tipo = "tambor"},
+	{id = 5044238410, tipo = "folha_leve"}, -- vitória-régia leve (Creator Store) para o tapete da floração
 }
 local VISUAL = {"BasePart", "Model", "Folder", "SurfaceAppearance", "Decal", "Texture", "SpecialMesh", "Attachment", "WeldConstraint", "Weld", "MaterialVariant"}
 local function visual(o)

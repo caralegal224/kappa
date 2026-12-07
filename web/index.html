@@ -271,19 +271,27 @@ const lirioPts=[];
   const f=[];for(let i=0;i<420;i++){const z=R(ZMIN+5,ZMAX-5),x=cxAt(z)+R(-1,1)*hwAt(z)*.8,h=H(x,z);if(h>-2)continue;const t=R(1.5,Math.min(4.5,-h-.8));f.push([x,h+t/2,z,R(0,6),R(-.25,.25),R(-.25,.25),1,t]);}
   instanced(new THREE.BoxGeometry(.25,1,.08),M(0x3f6b3a),f);
 }
-// --- Soberanas do Pântano (gigantes de 10 m nas margens)
+// --- Soberanas do Pântano: plantas aquáticas gigantes (lâmina do dossiê): caules escuros e finos
+// sobem emaranhados do leito até acima da água, onde ficam a coroa de folhas e as flores roxas
 const soberanas=[];
 {
-  const stemG=new THREE.CylinderGeometry(.35,.7,1,7),rootG=new THREE.CylinderGeometry(.08,.25,1,5),leafG=new THREE.SphereGeometry(1,8,4),flG=new THREE.SphereGeometry(.35,6,4);
-  const stemM=M(0x3c4a2a),rootM=M(0x3b1f3a),leafM=M(0x2f5a2a),flM=M(0xd884b0);
-  for(let i=0;i<16;i++){
-    const z=ZMIN+12+i*(ZMAX-ZMIN-24)/15+R(-5,5),side=i%2?1:-1,x=cxAt(z)+side*(hwAt(z)+R(.5,3)),h=H(x,z);
-    const g=new THREE.Group();g.position.set(x,h,z);const tall=R(8.5,10.5);
-    const st=new THREE.Mesh(stemG,stemM);st.scale.y=tall;st.position.y=tall/2;g.add(st);
-    for(let r=0;r<9;r++){const a=r/9*TAU+R(0,.4),L=R(2.5,4.5);const ro=new THREE.Mesh(rootG,rootM);ro.scale.y=L;ro.position.set(Math.cos(a)*L*.35,.2,Math.sin(a)*L*.35);ro.rotation.set(Math.sin(a)*1.0,0,-Math.cos(a)*1.0);g.add(ro);}
-    for(let l=0;l<7;l++){const a=l/7*TAU+R(0,.5),y=tall*R(.45,.95);const lf=new THREE.Mesh(leafG,leafM);lf.scale.set(2.6,.12,.9);lf.position.set(Math.cos(a)*2.2,y,Math.sin(a)*2.2);lf.rotation.y=-a;lf.rotation.z=R(-.4,-.1)*Math.sign(Math.cos(a)||1);g.add(lf);}
-    for(let f=0;f<5;f++){const fl=new THREE.Mesh(flG,flM);fl.position.set(R(-.9,.9),tall+R(-.2,.6),R(-.9,.9));g.add(fl);}
-    scene.add(g);soberanas.push(V(x,h+tall*.6,z));
+  const caule=M(0x1c281c),raiz=M(0x341c32),folha=M(0x285428),flor=M(0xc45cc8);
+  const cyl=new THREE.CylinderGeometry(1,1,1,6),leafG=new THREE.SphereGeometry(1,8,4),flG=new THREE.SphereGeometry(.22,6,4),padG=new THREE.CylinderGeometry(.65,.65,.04,9);
+  const seg=(g,a,b,r,mat)=>{const d=b.clone().sub(a),L=d.length();if(L<.01)return;const m=new THREE.Mesh(cyl,mat);m.scale.set(r,L,r);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());g.add(m);};
+  let n=0;
+  for(let i=0;i<=40&&n<16;i++){
+    const z=ZMIN+10+i/40*(ZMAX-ZMIN-20)+R(-3,3),side=i%2?1:-1,x=cxAt(z)+side*hwAt(z)*R(.42,.7),h=H(x,z);
+    if(h>=-2.5)continue;n++;
+    const g=new THREE.Group();const top=R(5,7),crown=V(x+R(-.5,.5),top,z+R(-.5,.5));
+    for(let k=0;k<10;k++){const a0=R(0,TAU),r0=R(.4,1.8);
+      const p0=V(x+Math.cos(a0)*r0,h,z+Math.sin(a0)*r0),p1=V(x+Math.cos(a0+R(-1.2,1.2))*r0*.9,h*.45+R(-.5,.5),z+Math.sin(a0+R(-1.2,1.2))*r0*.9);
+      const p2=V(x+R(-.8,.8),R(.5,2),z+R(-.8,.8)),p3=crown.clone().add(V(R(-.4,.4),R(-1.2,-.3),R(-.4,.4))),rr=R(.07,.13);
+      seg(g,p0,p1,rr,caule);seg(g,p1,p2,rr*.9,caule);seg(g,p2,p3,rr*.8,caule);}
+    for(let k=0;k<6;k++){const a0=R(0,TAU);seg(g,V(x,h+.2,z),V(x+Math.cos(a0)*R(1.5,3),h-.1,z+Math.sin(a0)*R(1.5,3)),.12,raiz);}
+    for(let l=0;l<6;l++){const a0=l/6*TAU+R(0,.5);const lf=new THREE.Mesh(leafG,folha);lf.scale.set(1.8,.09,.55);lf.position.set(crown.x+Math.cos(a0)*1.6,crown.y+R(-.6,.2),crown.z+Math.sin(a0)*1.6);lf.rotation.y=-a0;lf.rotation.z=R(-.45,-.15);g.add(lf);}
+    for(let f=0;f<3;f++){const c=crown.clone().add(V(R(-.8,.8),R(.2,.8),R(-.8,.8)));for(let q=0;q<3;q++){const fl=new THREE.Mesh(flG,flor);fl.position.copy(c).add(V(R(-.3,.3),R(-.1,.2),R(-.3,.3)));g.add(fl);}}
+    for(let q=0;q<4;q++){const pd=new THREE.Mesh(padG,folha);pd.position.set(x+R(-3,3),.05,z+R(-3,3));g.add(pd);}
+    scene.add(g);soberanas.push(crown);
   }
 }
 
@@ -417,9 +425,29 @@ function rafaelEsculpido(gltf){
   const tail=piv(V(0,0,-1.5),take('Cauda'));g.add(tail);
   g.userData={head,jaw,fl,tail};return g;
 }
-function carregarRafael(){if(!THREE.GLTFLoader||!window.RAFAEL_GLB)return;const bin=atob(window.RAFAEL_GLB),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
-new THREE.GLTFLoader().parse(buf.buffer,'',gl=>{try{const g=rafaelEsculpido(gl);if(g){g.position.copy(rafael.position);g.rotation.copy(rafael.rotation);g.visible=rafael.visible;scene.remove(rafael);rafael=g;scene.add(g);}}catch(e){console.warn(e);}},()=>{});}
-{const sc=document.createElement('script');sc.src='rafael_glb.js';sc.onload=carregarRafael;document.body.appendChild(sc);}
+function pecasGlb(gltf){gltf.scene.updateMatrixWorld(true);const out={};const mat=new THREE.MeshLambertMaterial({vertexColors:true});
+  gltf.scene.traverse(o=>{if(!o.isMesh)return;const g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);const c=g.attributes.color;
+    if(c){const div=c.array instanceof Uint8Array?255:c.array instanceof Uint16Array?65535:1;const rgb=new Float32Array(c.count*3);for(let i=0;i<c.count;i++)for(let k=0;k<3;k++)rgb[i*3+k]=Math.pow(c.array[i*c.itemSize+k]/div,1/2.2);g.setAttribute('color',new THREE.BufferAttribute(rgb,3));}
+    if(!g.attributes.normal)g.computeVertexNormals();out[o.name]={g,mat};});return out;}
+function lerGlb(b64,cb){if(!THREE.GLTFLoader||!b64)return;const bin=atob(b64),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);new THREE.GLTFLoader().parse(buf.buffer,'',cb,()=>{});}
+// Tambor-mordedor esculpido: pernas em duas partes (coxa e canela) para os joelhos dobrarem
+function tamborEsculpido(P){
+  const need=['Corpo','Cabeca','Mandibula','CoxaFE','CanelaFE','CoxaFD','CanelaFD','CoxaTE','CanelaTE','CoxaTD','CanelaTD'];if(!need.every(n=>P[n]))return null;
+  const mesh=(n,piv)=>{const m=new THREE.Mesh(P[n].g,P[n].mat);if(piv)m.position.sub(piv);return m;};
+  const g=new THREE.Group();g.add(mesh('Corpo'));
+  const H0=V(0,1.02,1.28),J0=V(0,.92,1.40);
+  const head=new THREE.Group();head.position.copy(H0);head.add(mesh('Cabeca',H0));g.add(head);
+  const jaw=new THREE.Group();jaw.position.copy(J0).sub(H0);jaw.add(mesh('Mandibula',J0));head.add(jaw);
+  const pernas=[['FE',V(-.6,1.05,.62),V(-.7,.55,.8)],['FD',V(.6,1.05,.62),V(.7,.55,.8)],['TE',V(-.58,1,-.62),V(-.68,.55,-.48)],['TD',V(.58,1,-.62),V(.68,.55,-.48)]].map(([n,Sp,K])=>{
+    const coxa=new THREE.Group();coxa.position.copy(Sp);coxa.add(mesh('Coxa'+n,Sp));g.add(coxa);
+    const canela=new THREE.Group();canela.position.copy(K).sub(Sp);canela.add(mesh('Canela'+n,K));coxa.add(canela);return {coxa,canela};});
+  g.userData={head,jaw,pernas,H0};return g;
+}
+function carregarRafael(){
+new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCodeAt(0)).buffer,'',gl=>{try{const g=rafaelEsculpido(gl);if(g){g.position.copy(rafael.position);g.rotation.copy(rafael.rotation);g.visible=rafael.visible;scene.remove(rafael);rafael=g;scene.add(g);}}catch(e){console.warn(e);}},()=>{});}
+{const sc=document.createElement('script');sc.src='rafael_glb.js';sc.onload=()=>{if(THREE.GLTFLoader&&window.RAFAEL_GLB)carregarRafael();};document.body.appendChild(sc);}
+{const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
+  tambores.forEach(tb=>{const g=tamborEsculpido(P);if(!g)return;g.position.copy(tb.obj.position);g.rotation.copy(tb.obj.rotation);g.visible=tb.obj.visible;scene.remove(tb.obj);tb.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
 
 // =============================================================== entidades
@@ -442,13 +470,13 @@ for(const [z,side] of[[-60,1],[25,-1],[95,1]]){
   for(const c of[hole,cellAt(x+CELL,z),cellAt(x,z+CELL)])if(c)setCellVisible(c,false);
   const m=makeGulmar(1);scene.add(m);
   const e={sp:'gulmar',obj:m,home:V(x,0,z),pos:V(x+1.8,.12,z),state:'topo',t:R(5,15),food:42,alive:true,respawn:0,yaw:R(0,TAU)};gulmars.push(e);ents.push(e);
-  e.kids=[];for(let k=0;k<3;k++){const km=makeGulmar(.35);scene.add(km);e.kids.push(km);}
+  e.kids=[];for(let k=0;k<3;k++){const km=makeGulmar(.35);scene.add(km);const kid={sp:'gulmar',kid:true,obj:km,pos:V(x,.05,z),food:10,alive:true,respawn:0,mother:e};e.kids.push(kid);ents.push(kid);}
 }
 // bandos de Tambor-mordedoras nas margens
 const tambores=[];
 for(const [z,side] of[[-80,1],[-10,-1],[60,1],[120,-1]]){
   const home=V(cxAt(z)+side*(hwAt(z)+11),0,z);home.y=H(home.x,home.z);
-  for(let k=0;k<3;k++){const m=makeTambor();m.scale.setScalar(.78);scene.add(m);const p=home.clone().add(V(R(-6,6),0,R(-6,6)));const e={sp:'tambor',obj:m,home,pos:p,yaw:R(0,TAU),hp:30,alive:true,respawn:0,cool:0,tgt:p.clone(),step:R(0,6)};tambores.push(e);ents.push(e);}
+  for(let k=0;k<3;k++){const m=makeTambor();m.scale.setScalar(.78);scene.add(m);const p=home.clone().add(V(R(-6,6),0,R(-6,6)));const e={sp:'tambor',obj:m,home,pos:p,yaw:R(0,TAU),hp:30,alive:true,respawn:0,cool:0,tgt:p.clone(),step:R(0,6),atkT:0,spdNow:0,golpe:false};tambores.push(e);ents.push(e);}
 }
 // Asas-de-Espada no céu
 const asas=[];for(let k=0;k<7;k++){const m=makeAsa();scene.add(m);const e={sp:'asa',obj:m,c:V(cxAt(0),0,0),ph:R(0,TAU),r:R(10,25),h:R(6,14),zc:R(-120,120),sp2:R(.08,.16),alive:true};asas.push(e);ents.push(e);}
@@ -590,7 +618,7 @@ function headPos(){const f=V(Math.sin(pl.yaw),0,Math.cos(pl.yaw));return pl.pos.
 function doBite(){
   if(pl.biteT>0)return;pl.biteT=.55;pl.bite=.3;sfx('bite');
   const hp=headPos();let hit=null,hd=2.6;
-  for(const e of ents){if(!e.alive||e.fixed||e.sp==='asa'||e.sp==='chul'||(e.obj&&!e.obj.visible))continue;const p=entPos(e);const d=p.distanceTo(hp);const r=e.sp==='tambor'?3:e.sp==='cupula'?2.3:e.sp==='gulmar'?2.2:1.8;if(d<r&&d<hd){hd=d;hit=e;}}
+  for(const e of ents){if(!e.alive||e.fixed||e.sp==='asa'||e.sp==='chul'||(e.obj&&!e.obj.visible))continue;const p=entPos(e);const d=p.distanceTo(hp);const r=e.sp==='tambor'?3:e.sp==='cupula'?2.3:e.kid?1.5:e.sp==='gulmar'?2.2:1.8;if(d<r&&d<hd){hd=d;hit=e;}}
   if(hit){
     if(hit.sp==='tambor'){hit.hp-=15;sfx('crunch');hit.cool=1;toast(hit.hp<=0?'A Tambor-mordedora recua, ferida.':'Na água, a mordida de Rafael é a mais forte do pântano.',3);if(hit.hp<=0){hit.flee=8;hit.hp=30;}return;}
     if(hit.sp==='cupula'){hit.hp--;sfx('crunch');if(hit.hp>0){toast('A carapaça racha. Mais uma mordida.',2);return;}}
@@ -600,10 +628,11 @@ function doBite(){
   if(pl.mode==='agua'&&pl.pos.y>-1.6&&covered(hp.x,hp.z)){clearAround(hp.x,hp.z,1.6,25);sfx('crunch');once('rompe','Rafael rompe o tapete por baixo e abre uma fresta para respirar.',4);}
 }
 function eat(e){
-  e.alive=false;e.respawn=e.sp==='gulmar'?90:e.sp==='cupula'?60:30;if(e.obj)e.obj.visible=false;if(e.kids)e.kids.forEach(k=>k.visible=false);
+  e.alive=false;e.respawn=e.sp==='gulmar'?90:e.sp==='cupula'?60:30;if(e.obj)e.obj.visible=false;
   pl.fome=Math.min(100,pl.fome+e.food);sfx('crunch');
   const floracao=FASES[fase].id==='floracao';
   if(e.sp==='broad'&&floracao){pl.poison=Math.max(pl.poison,10);toast('Gosto de veneno. A presa estava fraca porque estava envenenada: uma armadilha de flores.',5);}
+  else if(e.sp==='gulmar'&&e.kid){toast('Um filhote de Gulmar. A mãe não estava perto o bastante.',4);}
   else if(e.sp==='gulmar'){if(rnd()<.35){pl.poison=Math.max(pl.poison,12);toast('A Gulmar guarda toxinas no fígado. Rafael mordeu o ponto errado.',5);}else toast('Uma Gulmar no alto do tapete: vulnerável. Refeição farta.',4);}
   else if(e.sp==='cupula')toast('Presa blindada esmagada. É para isso que serve o bico de ferro.',3);
   else once('come1','Cada mordida afia as bordas do bico, umas contra as outras.',3);
@@ -689,16 +718,17 @@ function updateCreatures(dt,t){
   carcG.visible=flor&&faseT>25;
   // Gulmares
   gulmars.forEach(gm=>{
-    if(!gm.alive){gm.respawn-=dt;if(gm.respawn<=0){gm.alive=true;gm.obj.visible=true;gm.kids.forEach(k=>k.visible=true);}return;}
+    gm.kids.forEach(k=>{if(!k.alive){k.respawn-=dt;if(k.respawn<=0){k.alive=true;k.obj.visible=true;}}});
+    if(!gm.alive){gm.respawn-=dt;if(gm.respawn<=0){gm.alive=true;gm.obj.visible=true;}return;}
     gm.t-=dt;
     if(flor){
       if(gm.state==='topo'){gm.pos.lerp(V(gm.home.x+1.8,.15,gm.home.z),dt);if(gm.t<=0){gm.state='desce';gm.t=12;}}
       else if(gm.state==='desce'){const fl=H(gm.home.x,gm.home.z)+.6;gm.pos.lerp(V(gm.home.x,fl,gm.home.z),dt*.8);if(gm.t<=0){gm.state='sobe';gm.t=8;}}
       else{gm.pos.lerp(V(gm.home.x+1.8,.15,gm.home.z),dt*.9);if(gm.t<=0){gm.state='topo';gm.t=R(15,25);}}
-      gm.kids.forEach((k,i)=>{k.visible=true;k.position.set(gm.home.x+2+Math.cos(i*2.1)*1.3,.12,gm.home.z+Math.sin(i*2.1)*1.3);});
+      gm.kids.forEach((k,i)=>{k.pos.set(gm.home.x+2+Math.cos(i*2.1)*1.3,.12,gm.home.z+Math.sin(i*2.1)*1.3);k.obj.position.copy(k.pos);});
     }else{
       gm.state='topo';const a=t*.05+gm.home.z;const tgt=V(gm.home.x+Math.cos(a)*5,.05,gm.home.z+Math.sin(a)*5);gm.pos.lerp(tgt,dt*.5);
-      gm.kids.forEach((k,i)=>{k.position.lerp(V(gm.pos.x+Math.cos(t*.3+i*2)*2,.04,gm.pos.z+Math.sin(t*.3+i*2)*2),dt*2);});
+      gm.kids.forEach((k,i)=>{k.pos.lerp(V(gm.pos.x+Math.cos(t*.3+i*2)*2,.04,gm.pos.z+Math.sin(t*.3+i*2)*2),dt*2);k.obj.position.copy(k.pos);});
     }
     gm.obj.position.copy(gm.pos);gm.obj.rotation.y=gm.yaw+Math.sin(t*.2)*.3;gm.obj.rotation.x=gm.state==='desce'?.6:gm.state==='sobe'?-.6:0;
     if(gm.pos.distanceTo(pl.pos)<12)once('gulmar','Uma Gulmar. As toxinas da água a protegem dos predadores. Da maioria deles.',5);
@@ -712,10 +742,24 @@ function updateCreatures(dt,t){
     else if(plLand&&dp<22){tgt=pl.pos;spd=3.4;if(!seen.tambor)once('tambor','Tambor-mordedoras. Uma sozinha raramente enfrentaria Rafael. Em bando, e em terra, elas levam vantagem.',6);}
     else if(tb.pos.distanceTo(tb.tgt)<1.5){tb.tgt=tb.home.clone().add(V(R(-12,12),0,R(-12,12)));}
     const dir=tgt.clone().sub(tb.pos).setY(0);const L=dir.length();
-    if(L>1.6){dir.normalize();const nx=tb.pos.x+dir.x*spd*dt,nz=tb.pos.z+dir.z*spd*dt;if(H(nx,nz)>-1.2){tb.pos.x=nx;tb.pos.z=nz;}tb.yaw=Math.atan2(dir.x,dir.z);tb.step+=dt*spd*2.5;}
-    if(plLand&&dp<3.2&&tb.cool<=0&&tb.flee<=0&&state==='jogo'){tb.cool=1.3;pl.vida-=7;pl.hurtT=.5;sfx('hurt');if(pl.vida<=0)die('Cercado em terra pelo bando de Tambor-mordedoras.');}
+    tb.spdNow=0;
+    const virar=w=>{const d=angDiff(tb.yaw,w);tb.yaw+=clamp(d,-3*dt,3*dt);};
+    if(L>1.6&&tb.atkT<=0){dir.normalize();const nx=tb.pos.x+dir.x*spd*dt,nz=tb.pos.z+dir.z*spd*dt;if(H(nx,nz)>-1.2){tb.pos.x=nx;tb.pos.z=nz;tb.spdNow=spd;}virar(Math.atan2(dir.x,dir.z));tb.step+=dt*spd*2.2;}
+    else if(L>.01&&tgt===pl.pos)virar(Math.atan2(dir.x,dir.z));
+    // o bote: o corpo avança, o pescoço estica e a mandíbula fecha no meio do movimento
+    tb.atkT=Math.max(0,tb.atkT-dt);
+    if(plLand&&dp<3.4&&tb.cool<=0&&tb.flee<=0&&state==='jogo'){tb.cool=1.4;tb.atkT=.6;tb.golpe=true;}
+    if(tb.golpe&&tb.atkT>0&&tb.atkT<.3){tb.golpe=false;if(plLand&&dp<4&&state==='jogo'){pl.vida-=7;pl.hurtT=.5;sfx('hurt');if(pl.vida<=0)die('Cercado em terra pelo bando de Tambor-mordedoras.');}}
     tb.pos.y=H(tb.pos.x,tb.pos.z)-.05;tb.obj.position.copy(tb.pos);tb.obj.rotation.y=tb.yaw;
-    tb.obj.userData.legs.forEach((l,i)=>{l.rotation.x=Math.sin(tb.step+(i===0||i===3?0:Math.PI))*.4;});
+    const u=tb.obj.userData;
+    if(u.pernas){
+      const amp=clamp(tb.spdNow/3.4,0,1),andando=tb.spdNow>.05;
+      u.pernas.forEach((pn,i)=>{const ph=(i===0||i===3)?0:Math.PI;pn.coxa.rotation.x=andando?Math.sin(tb.step+ph)*(.25+.3*amp):0;pn.canela.rotation.x=andando?Math.max(0,Math.cos(tb.step+ph))*(.35+.6*amp):0;});
+      const p=tb.atkT>0?1-tb.atkT/.6:0,lunge=tb.atkT>0?Math.sin(p*Math.PI):0;
+      u.head.position.set(u.H0.x,u.H0.y-lunge*.1,u.H0.z+lunge*.4);u.head.rotation.set(lunge*.25,(1-lunge)*Math.sin(t*.7+tb.step*.3)*.18,0);
+      u.jaw.rotation.x=tb.atkT>0?Math.sin(Math.min(1,p*1.7)*Math.PI)*.75:.04+.04*Math.sin(t*2+tb.step);
+      tb.obj.position.y+=andando?Math.abs(Math.sin(tb.step))*.05*amp:0;tb.obj.rotation.x=lunge*.12;
+    }else u.legs.forEach((l,i)=>{l.rotation.x=Math.sin(tb.step+(i===0||i===3?0:Math.PI))*.4;});
   });
   // Asas-de-Espada
   const storm=F==='furacao';
