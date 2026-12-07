@@ -8,6 +8,32 @@ local UIS = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 
 local player = Players.LocalPlayer
+
+-- diagnóstico: qualquer erro aparece na tela (o jogador não vê o console do Roblox no celular)
+local diagGui = Instance.new("ScreenGui")
+diagGui.Name = "KappaDiagnostico"
+diagGui.ResetOnSpawn = false
+diagGui.DisplayOrder = 100
+diagGui.Parent = player:WaitForChild("PlayerGui")
+local diag = Instance.new("TextLabel")
+diag.Size = UDim2.new(1, -20, 0, 0)
+diag.AutomaticSize = Enum.AutomaticSize.Y
+diag.Position = UDim2.new(0, 10, 1, -10)
+diag.AnchorPoint = Vector2.new(0, 1)
+diag.BackgroundColor3 = Color3.fromRGB(90, 20, 16)
+diag.TextColor3 = Color3.new(1, 1, 1)
+diag.Font = Enum.Font.Code
+diag.TextSize = 14
+diag.TextWrapped = true
+diag.TextXAlignment = Enum.TextXAlignment.Left
+diag.Visible = false
+diag.Parent = diagGui
+local function showErr(msg)
+	diag.Text = "Erro (v0.1.1): " .. tostring(msg)
+	diag.Visible = true
+end
+
+local function main()
 local camera = workspace.CurrentCamera
 local S = 3 -- studs por metro
 
@@ -1404,7 +1430,8 @@ end
 
 -- ================================================================ laço
 local tt = 0
-RunService.RenderStepped:Connect(function(dt)
+local loopFailed = false
+local function frameStep(dt)
 	dt = math.min(dt, 0.05)
 	tt = tt + dt
 	table.clear(moveParts)
@@ -1444,6 +1471,11 @@ RunService.RenderStepped:Connect(function(dt)
 		status.Text = table.concat(stt, " · ")
 	end
 	if #moveParts > 0 then workspace:BulkMoveTo(moveParts, moveCFs, Enum.BulkMoveMode.FireCFrameChanged) end
+end
+RunService.RenderStepped:Connect(function(dt)
+	if loopFailed then return end
+	local okF, errF = pcall(frameStep, dt)
+	if not okF then loopFailed = true showErr(errF) end
 end)
 
 -- espera o terreno do servidor
@@ -1452,6 +1484,19 @@ toastL.TextTransparency = 1
 toastT = 0
 cadN()
 task.spawn(function()
-	while not workspace:GetAttribute("TerrenoPronto") do task.wait(0.3) end
+	local t0 = os.clock()
+	while not workspace:GetAttribute("TerrenoPronto") do
+		local e = workspace:GetAttribute("TerrenoErro")
+		if e then showErr("servidor: " .. e) bPlay.Text = "Erro no terreno" return end
+		local pr = workspace:GetAttribute("TerrenoProgresso")
+		if pr then bPlay.Text = "Gerando o rio " .. math.floor(pr * 100) .. "%" end
+		if os.clock() - t0 > 40 and not diag.Visible then showErr("o terreno ainda não ficou pronto depois de 40 s (continuo esperando)") end
+		task.wait(0.3)
+	end
 	bPlay.Text = "Jogar"
 end)
+
+end
+
+local ok, err = xpcall(main, function(e) return tostring(e) .. "\n" .. debug.traceback() end)
+if not ok then showErr(err) end

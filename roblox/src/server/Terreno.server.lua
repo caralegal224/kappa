@@ -4,12 +4,10 @@
 
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
-local StarterPlayer = game:GetService("StarterPlayer")
 
-Players.CharacterAutoLoads = false
-StarterPlayer.DevTouchMovementMode = Enum.DevTouchMovementMode.Scriptable
-StarterPlayer.DevComputerMovementMode = Enum.DevComputerMovementMode.Scriptable
-StarterPlayer.EnableMouseLockOption = false
+-- As configurações do jogador (sem personagem padrão, controles por script) vão
+-- no próprio arquivo do jogo (tools/build.py). Aqui só tentamos reforçar, sem quebrar.
+pcall(function() Players.CharacterAutoLoads = false end)
 
 -- ---------------------------------------------------------------- geografia (igual ao cliente)
 local S = 3 -- studs por metro
@@ -40,6 +38,7 @@ local function H(x, z)
 	return -0.35 + math.min(3.2, (d - w) * 0.42) + n * (0.6 + math.min(1, (d - w) * 0.05))
 end
 
+local function gerar()
 -- ---------------------------------------------------------------- terreno
 local terrain = workspace.Terrain
 terrain:Clear()
@@ -82,6 +81,7 @@ for cx0 = VX0, VX1 - 4, CHUNK * 4 do
 	end
 	local region = Region3.new(Vector3.new(cx0, VY0, VZ0), Vector3.new(cx0 + nx * 4, VY0 + NY * 4, VZ1))
 	terrain:WriteVoxels(region, 4, mats, occs)
+	workspace:SetAttribute("TerrenoProgresso", (cx0 - VX0) / (VX1 - VX0))
 	task.wait()
 end
 
@@ -134,4 +134,11 @@ end
 cone(Vector3.new(-270, -10, 1000), 200, 280, Color3.fromRGB(60, 58, 58))
 cone(Vector3.new(200, -10, 900), 140, 170, Color3.fromRGB(72, 68, 67))
 
+end
+
+local ok, err = pcall(gerar)
+if not ok then
+	warn("Kappa: erro ao gerar o terreno: " .. tostring(err))
+	workspace:SetAttribute("TerrenoErro", tostring(err))
+end
 workspace:SetAttribute("TerrenoPronto", true)
