@@ -834,7 +834,7 @@ local function makeChulMesh(tpl)
 		animPart(m, coxa, pt[2])
 		m.pernas[#m.pernas + 1] = {coxa = coxa, canela = canela, S = pt[2], K = pt[3], locK = pt[3]:Inverse() * m.base[canela]}
 	end
-	m.theta, m.step = 0, 0
+	m.theta, m.step, m.jp = 0, 0, {}
 	return m
 end
 -- passada pesada, pescoço que leva o snorkel até a superfície, e o pastar (varre, acena e mastiga)
@@ -848,11 +848,16 @@ local function animarChul(m, t, dt, bed, pastando, andando)
 		m.offs[pn.coxa] = cS * m.anim[pn.coxa].loc
 		m.offs[pn.canela] = cS * (pn.S:Inverse() * pn.K) * CFrame.Angles(lift, 0, 0) * pn.locK
 	end
-	-- quanto o pescoço precisa baixar (ou subir) para a ponta do snorkel ficar na linha d'água
-	local L, phi = 8.7, math.atan2(4.4, 7.5)
-	local alvoY = -0.25 - bed - 4.6
-	local theta = phi - math.asin(clamp(alvoY / L, -0.95, 0.95))
-	m.theta = lerp(m.theta, theta, math.min(1, dt * 0.8))
+	-- o pescoço ergue a cabeça até os olhos saírem da água (o snorkel só fica submerso quando o rio é
+	-- fundo demais); ao pastar, a boca desce até a linha d'água para arrancar o tapete.
+	-- Controle por realimentação: mede onde a cabeça ficou no quadro anterior e corrige o ângulo.
+	local agua = (0.1 - bed) * S                       -- altura da superfície no espaço do modelo (studs)
+	local ref, alvo = m.eyeOff, 0.35 + 0.12 * math.sin(t * 0.25)
+	if pastando then ref, alvo = m.headOff, 0.02 end
+	if ref then
+		local erro = (ref.Position.Y - agua) / S - alvo
+		m.theta = clamp(m.theta + clamp(erro * 0.6, -0.5, 0.5) * dt, -0.95, 1.3)
+	end
 	local yaw = pastando and math.sin(t * 0.45) * 0.35 or math.sin(t * 0.2) * 0.12
 	local aceno = pastando and math.sin(t * 1.1) * 0.08 or 0
 	local parts = {0.6, 0.25, 0.15}
@@ -862,13 +867,47 @@ local function animarChul(m, t, dt, bed, pastando, andando)
 		local rel = (i == 1) and m.piv[1] or (m.piv[i - 1]:Inverse() * m.piv[i])
 		cf = cf * rel * CFrame.Angles(m.theta * parts[i] + aceno * 0.3, yaw / 3, 0)
 		m.offs[m.seg[i]] = cf * m.loc[i]
+		m.jp[i] = cf.Position / S
 	end
 	local hcf = cf * (m.piv[3]:Inverse() * m.piv[4]) * CFrame.Angles(-m.theta * 0.6 + aceno, yaw * 0.3, 0)
 	m.offs[m.seg[4]] = hcf * m.loc[4]
+	m.jp[4] = hcf.Position / S
+	m.cabA, m.cabB = (hcf * OFF(0, 0, -0.2)).Position / S, (hcf * OFF(0, 0.6, 1.7)).Position / S
+	m.eyeOff = hcf * OFF(0, 0.3, 0.75)
 	local jaw = pastando and math.max(0, math.sin(t * 3.5)) * 0.32 or 0.03 + 0.03 * math.sin(t)
 	m.offs[m.jaw] = hcf * (m.piv[4]:Inverse() * m.Jpiv) * CFrame.Angles(jaw, 0, 0) * m.locJ
 	m.headOff = hcf * OFF(0, -0.3, 1.2)   -- a boca, para abrir clareiras no tapete
 	return andando and math.abs(math.sin(m.step)) * 0.04 or 0
+end
+-- colisão da Chulnogroth: formas que seguem o corpo (casco, patas, cauda, pescoço animado e cabeça)
+local function sairElipsoide(p, c, r)
+	local q = (p - c) / r
+	local d = q.Magnitude
+	if d < 1 and d > 1e-4 then return c + (q / d) * r end
+	return p
+end
+local function sairCapsula(p, a, b, raio)
+	local ab = b - a
+	local l2 = ab:Dot(ab)
+	local h = l2 > 1e-6 and clamp((p - a):Dot(ab) / l2, 0, 1) or 0
+	local c = a + ab * h
+	local d = p - c
+	local mag = d.Magnitude
+	if mag < raio and mag > 1e-4 then return c + d / mag * raio end
+	return p
+end
+local CHUL_PERNAS_COL = {{V(-2.8, 0, 3.2), V(-2.55, 3.4, 3.1)}, {V(2.8, 0, 3.2), V(2.55, 3.4, 3.1)},
+	{V(-2.75, 0, -3.4), V(-2.5, 3.3, -3.3)}, {V(2.75, 0, -3.4), V(2.5, 3.3, -3.3)}}
+local function colideChul(m, ccf, pos, pr)
+	if not m.jp[4] then return pos end
+	local p = ccf:PointToObjectSpace(W(pos)) / S
+	p = sairElipsoide(p, V(0, 4.1, -0.1), V(3.9 + pr, 2.3 + pr, 5.5 + pr))
+	for _, pn in ipairs(CHUL_PERNAS_COL) do p = sairCapsula(p, pn[1], pn[2], 0.95 + pr) end
+	p = sairCapsula(p, V(0, 3.6, -4.9), V(0, 2.6, -7.3), 0.75 + pr)
+	local raios = {1.35, 1.15, 0.95}
+	for i = 1, 3 do p = sairCapsula(p, m.jp[i], m.jp[i + 1], raios[i] + pr) end
+	p = sairCapsula(p, m.cabA, m.cabB, 0.7 + pr)
+	return ccf:PointToWorldSpace(p * S) / S
 end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 local function animarTambor(tb, t)
@@ -1887,6 +1926,7 @@ local function updateCreatures(dt, t)
 		local ccf = CFrame.new(W(chul.pos + V(0, bob, 0))) * CFrame.Angles(0, ang, 0)
 		pose(chul.m, ccf)
 		chul.headPos = (ccf * chul.m.headOff).Position / S
+		chul.ccf = ccf
 	else
 	for i, l in ipairs(chul.m.legs) do
 		local ph = (i == 1 or i == 4) and 0 or math.pi
@@ -1908,9 +1948,13 @@ local function updateCreatures(dt, t)
 		clearAround(hp.X, hp.Z, 5, 40)
 	end
 	if (chul.pos - pl.pos).Magnitude < 14 then once("chul", "Uma Chulnogroth, a titã de Kappa. Ao pastar, ela abre o tapete, e salva quem está preso embaixo sem perceber.", 6) end
-	local off = pl.pos - chul.pos
-	off = V(off.X, 0, off.Z)
-	if off.Magnitude < 6 and off.Magnitude > 0.01 then pl.pos = pl.pos + off.Unit * dt * 4 end
+	if chul.m.mesh and chul.ccf then
+		pl.pos = colideChul(chul.m, chul.ccf, pl.pos, 0.45)
+	else
+		local off = pl.pos - chul.pos
+		off = V(off.X, 0, off.Z)
+		if off.Magnitude < 6 and off.Magnitude > 0.01 then pl.pos = pl.pos + off.Unit * dt * 4 end
+	end
 end
 
 -- ================================================================ mundo: fase, floração, clima

@@ -477,17 +477,37 @@ function chulEsculpida(P){
   for(let i=0;i<4;i++){const gr=new THREE.Group();gr.position.copy(PV[i]).sub(prevP);gr.add(mesh(nomes[i],PV[i]));parent.add(gr);seg.push(gr);parent=gr;prevP=PV[i];}
   const jaw=new THREE.Group();jaw.position.copy(J0).sub(PV[3]);jaw.add(mesh('Mandibula',J0));seg[3].add(jaw);
   const boca=new THREE.Object3D();boca.position.set(0,-.3,1.2);seg[3].add(boca);
+  const olho=new THREE.Object3D();olho.position.set(0,.3,.75);seg[3].add(olho);
+  const cabA=new THREE.Object3D();cabA.position.set(0,0,-.2);seg[3].add(cabA);const cabB=new THREE.Object3D();cabB.position.set(0,.6,1.7);seg[3].add(cabB);
   const pernas=[['FE',V(-2.55,3.6,3.1),V(-2.8,1.9,3.3)],['FD',V(2.55,3.6,3.1),V(2.8,1.9,3.3)],['TE',V(-2.5,3.5,-3.3),V(-2.75,1.85,-3.5)],['TD',V(2.5,3.5,-3.3),V(2.75,1.85,-3.5)]].map(([n,Sp,K])=>{
     const coxa=new THREE.Group();coxa.position.copy(Sp);coxa.add(mesh('Coxa'+n,Sp));g.add(coxa);
     const canela=new THREE.Group();canela.position.copy(K).sub(Sp);canela.add(mesh('Canela'+n,K));coxa.add(canela);return {coxa,canela};});
-  g.userData={esculpida:true,seg,jaw,boca,pernas,theta:0,step:0};return g;
+  g.userData={esculpida:true,seg,jaw,boca,olho,cabA,cabB,pernas,theta:0,step:0,iniciada:false};return g;
 }
 // passada pesada, pescoço que leva o snorkel até a superfície, e o pastar (varre, acena e mastiga)
+const _tmpV=new THREE.Vector3();
+// colisão da Chulnogroth: casco, patas, cauda, pescoço animado e cabeça (no espaço do modelo)
+function sairElipsoide(p,c,r){const q=new THREE.Vector3((p.x-c.x)/r.x,(p.y-c.y)/r.y,(p.z-c.z)/r.z),d=q.length();
+  if(d<1&&d>1e-4){q.divideScalar(d);p.set(c.x+q.x*r.x,c.y+q.y*r.y,c.z+q.z*r.z);}}
+function sairCapsula(p,a,b,raio){const ab=b.clone().sub(a),l2=ab.lengthSq(),h=l2>1e-6?clamp(p.clone().sub(a).dot(ab)/l2,0,1):0;
+  const c=a.clone().addScaledVector(ab,h),d=p.clone().sub(c),m=d.length();if(m<raio&&m>1e-4)p.copy(c).addScaledVector(d,raio/m);}
+const CHUL_PERNAS_COL=[[V(-2.8,0,3.2),V(-2.55,3.4,3.1)],[V(2.8,0,3.2),V(2.55,3.4,3.1)],[V(-2.75,0,-3.4),V(-2.5,3.3,-3.3)],[V(2.75,0,-3.4),V(2.5,3.3,-3.3)]];
+function colideChul(obj,pos,pr){const u=obj.userData;obj.updateMatrixWorld(true);
+  const loc=o=>obj.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+  const p=obj.worldToLocal(pos.clone());
+  sairElipsoide(p,V(0,4.1,-.1),V(3.9+pr,2.3+pr,5.5+pr));
+  CHUL_PERNAS_COL.forEach(([a,b])=>sairCapsula(p,a,b,.95+pr));
+  sairCapsula(p,V(0,3.6,-4.9),V(0,2.6,-7.3),.75+pr);
+  const jp=u.seg.map(loc);[1.35,1.15,.95].forEach((r,i)=>sairCapsula(p,jp[i],jp[i+1],r+pr));
+  sairCapsula(p,loc(u.cabA),loc(u.cabB),.7+pr);
+  pos.copy(obj.localToWorld(p));}
 function animarChul(obj,t,dt,bed,pastando){
   const u=obj.userData;u.step+=dt*1.4;
   u.pernas.forEach((pn,i)=>{const ph=(i===0||i===3)?0:Math.PI;pn.coxa.rotation.x=Math.sin(u.step+ph)*.16;pn.canela.rotation.x=Math.max(0,Math.cos(u.step+ph))*.22;});
-  const L=8.7,phi=Math.atan2(4.4,7.5),alvoY=-.25-bed-4.6;
-  const theta=phi-Math.asin(clamp(alvoY/L,-.95,.95));u.theta=lerp(u.theta,theta,Math.min(1,dt*.8));
+  // ergue a cabeça até os olhos saírem da água; ao pastar, a boca vai até a linha d'água (realimentação)
+  const ref=pastando?u.boca:u.olho,alvo=pastando?.02:.35+.12*Math.sin(t*.25);
+  if(u.iniciada){const erro=ref.getWorldPosition(_tmpV).y-alvo;u.theta=clamp(u.theta+clamp(erro*.6,-.5,.5)*dt,-.95,1.3);}
+  u.iniciada=true;
   const yaw=pastando?Math.sin(t*.45)*.35:Math.sin(t*.2)*.12,aceno=pastando?Math.sin(t*1.1)*.08:0;
   [.6,.25,.15].forEach((p,i)=>u.seg[i].rotation.set(u.theta*p+aceno*.3,yaw/3,0));
   u.seg[3].rotation.set(-u.theta*.6+aceno,yaw*.3,0);
@@ -839,7 +859,8 @@ function updateCreatures(dt,t){
   chul.clearT-=dt;if(chul.clearT<=0&&bloom>0){chul.clearT=.6;clearAround(hw.x,hw.z,5,40);}
   if(chul.obj.position.distanceTo(pl.pos)<14)once('chul','Uma Chulnogroth, a titã de Kappa. Ao pastar, ela abre o tapete, e salva quem está preso embaixo sem perceber.',6);
   // empurrão do corpo da titã
-  const off=pl.pos.clone().sub(chul.obj.position);off.y=0;if(off.length()<6){off.normalize();pl.pos.addScaledVector(off,dt*4);}
+  if(u.esculpida)colideChul(chul.obj,pl.pos,.45);
+  else{const off=pl.pos.clone().sub(chul.obj.position);off.y=0;if(off.length()<6){off.normalize();pl.pos.addScaledVector(off,dt*4);}}
 }
 
 // =============================================================== mundo: fase, chuva, água, câmera

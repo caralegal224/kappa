@@ -39,15 +39,22 @@ PATAS = {
 rA, rB, rC = Ruido(seed=31, scale=2.2), Ruido(seed=32, scale=0.9), Ruido(seed=33, scale=5.0)
 rng = np.random.default_rng(9)
 
-PELE = hexrgb("#8a6b64")
-PELE_ESCURA = hexrgb("#5c4846")
-PELE_CLARA = hexrgb("#a8928a")
+# paleta do dossiê: dorso salmão-alaranjado, faixa vermelha viva separando dorso e flancos,
+# flancos e ventre cinza-malva
+DORSO = hexrgb("#cc7a5b")
+DORSO_CLARO = hexrgb("#e09878")
+FLANCO = hexrgb("#76626a")
+FLANCO_ESC = hexrgb("#5e4c53")
+PELE = FLANCO
+PELE_ESCURA = FLANCO_ESC
+PELE_CLARA = hexrgb("#98848a")
 VERDOSO = hexrgb("#7d9083")
-FAIXA = hexrgb("#d24a30")
-VENTRE = hexrgb("#a38c7a")
-CASCO = hexrgb("#584540")
-CASCO_CLARO = hexrgb("#7e655c")
-MUSGO = hexrgb("#5b6e3a")
+FAIXA = hexrgb("#f2402a")
+VENTRE = hexrgb("#9a8786")
+CASCO = DORSO
+CASCO_CLARO = DORSO_CLARO
+SULCO = hexrgb("#9c5843")
+MUSGO = hexrgb("#6f8240")
 BICO = hexrgb("#a9b99f")
 BICO_ESCURO = hexrgb("#6e7d66")
 OLHO = hexrgb("#2b6fd2")
@@ -59,6 +66,18 @@ def seg_param(P, a, b):
     ab = b - a
     h = np.clip(((P - a) @ ab) / (ab @ ab), 0, 1)
     return h, np.linalg.norm(P - (a + h[..., None] * ab), axis=-1)
+
+
+def pele_tricolor(v, n, faixa=0.9, larg=1.0):
+    """Dorso salmão em cima, faixa vermelha no meio, flanco cinza-malva embaixo (pela normal)."""
+    dors = mistura(DORSO, DORSO_CLARO, 0.25 + 0.5 * rB(v * 1.5))
+    flan = mistura(FLANCO, FLANCO_ESC, 0.25 + 0.55 * rB(v * 1.7))
+    ny = n[:, 1] + 0.07 * rC(v * 1.3)
+    t = np.clip((ny - 0.12) / 0.22, 0, 1)                       # 0 = flanco, 1 = dorso
+    c = mistura(flan, dors, t)
+    w = np.clip(1 - np.abs(ny - 0.2) / (0.13 * larg), 0, 1)     # faixa vermelha, borda suave
+    c = mistura(c, FAIXA, faixa * w)
+    return np.where((ny < -0.45)[:, None], mistura(c, VENTRE, 0.5), c)
 
 
 # ============================================================================= corpo
@@ -95,17 +114,20 @@ def sdf_corpo(P):
 
 def cor_corpo(v, n):
     x, y, z = v[:, 0], v[:, 1], v[:, 2]
-    c = mistura(CASCO, CASCO_CLARO, 0.35 + 0.5 * rB(v))
-    c = np.where((rA(v * 1.4) > 0.3)[:, None], mistura(c, PELE_ESCURA, 0.55), c)
-    c = np.where((rC(v * 0.8) > 0.45)[:, None], mistura(c, CASCO_CLARO, 0.5), c)
+    c = mistura(CASCO, CASCO_CLARO, 0.25 + 0.55 * rB(v))
+    sulco = np.minimum(np.abs(np.sin(x * 1.15)), np.abs(np.sin(z * 0.95 + 0.4))) < 0.12
+    c = np.where((sulco & (y > 4.9))[:, None], mistura(c, SULCO, 0.3 + 0.2 * rB(v * 3)), c)       # sulcos das placas
+    c = np.where((rA(v * 1.4) > 0.45)[:, None], mistura(c, SULCO, 0.3), c)       # manchas de desgaste
     for (mx, my, mz, r) in MUSGOS:
         dist = np.linalg.norm(v - np.array([mx, my, mz]), axis=1)
-        c = np.where(((dist < r * 1.5) & (rC(v * 2) > -0.3))[:, None], mistura(c, MUSGO, 0.8), c)
-    borda = (y > 3.9 + 0.06 * rC(v)) & (y < 4.08 + 0.06 * rC(v)) & (n[:, 1] < 0.5)
-    c = np.where(borda[:, None], mistura(c, FAIXA, 0.85), c)
+        c = np.where(((dist < r * 1.4) & (rC(v * 2) > -0.2))[:, None], mistura(c, MUSGO, 0.6), c)
+    # borda da carapaça: faixa vermelha larga e viva, como no dossiê
+    borda = (y > 3.75 + 0.08 * rC(v)) & (y < 4.25 + 0.08 * rC(v)) & (n[:, 1] < 0.6)
+    c = np.where(borda[:, None], mistura(c, FAIXA, 0.9), c)
+    abaixo = (y <= 3.75 + 0.08 * rC(v)) & (n[:, 1] < 0.6)
+    c = np.where(abaixo[:, None], mistura(FLANCO, FLANCO_ESC, 0.3 + 0.5 * rB(v * 1.5)), c)
     pele = (y < 3.6) | (z > 4.4) | (z < -5.0)
-    cp = mistura(PELE, PELE_ESCURA, 0.3 + 0.45 * rB(v * 1.5))
-    cp = np.where((n[:, 1] < -0.4)[:, None], mistura(cp, VENTRE, 0.7), cp)
+    cp = pele_tricolor(v, n)
     return np.where(pele[:, None], cp, c)
 
 
@@ -129,17 +151,11 @@ def sdf_pescoco(i):
 def cor_pescoco(i):
     a, b = CADEIA[i]
     def f(v, n):
-        c = mistura(PELE, PELE_CLARA, 0.3 + 0.5 * rB(v * 1.5))
+        c = pele_tricolor(v, n, 0.92, 1.3)
         h, _ = seg_param(v, a, b)
         s = h * np.linalg.norm(b - a)
-        anel = np.abs(np.sin(s * 4.2 + i * 1.3)) < 0.25
-        c = np.where(anel[:, None], mistura(c, PELE_ESCURA, 0.45), c)
-        c = np.where((np.abs(v[:, 0]) > 0.45 * (RAIOS[i][0] + RAIOS[i][1]) * 0.5)[:, None] & (rA(v * 2) > 0.1)[:, None],
-                     mistura(c, VERDOSO, 0.45), c)
-        lateral = (np.abs(n[:, 1] - 0.05 * rC(v)) < 0.1) & (np.abs(n[:, 0]) > 0.75)   # linha vermelha fina na lateral
-        c = np.where(lateral[:, None], mistura(c, FAIXA, 0.8), c)
-        c = np.where((n[:, 1] < -0.45)[:, None], mistura(c, VENTRE, 0.6), c)
-        return c
+        anel = np.abs(np.sin(s * 4.2 + i * 1.3)) < 0.18
+        return np.where(anel[:, None], mistura(c, FLANCO_ESC, 0.25), c)    # vincos dos anéis, sutis
     return f
 
 
@@ -169,11 +185,8 @@ def sdf_cabeca(P):
 
 def cor_cabeca(v, n):
     loc = v - H
-    c = mistura(PELE, PELE_CLARA, 0.3 + 0.5 * rB(v * 2))
-    c = np.where((rA(v * 2.5) > 0.35)[:, None], mistura(c, VERDOSO, 0.5), c)
-    c = np.where((loc[:, 2] > 1.4)[:, None], mistura(c, PELE_ESCURA, np.clip((loc[:, 2] - 1.4) * 0.8, 0, 0.7)), c)   # snorkel escurece
-    lateral = (np.abs(n[:, 1]) < 0.1) & (np.abs(n[:, 0]) > 0.75) & (loc[:, 2] < 0.6)
-    c = np.where(lateral[:, None], mistura(c, FAIXA, 0.7), c)
+    c = pele_tricolor(v, n, 0.85)
+    c = np.where((loc[:, 2] > 1.4)[:, None], mistura(c, FLANCO, np.clip((loc[:, 2] - 1.4) * 0.8, 0, 0.6)), c)   # ponta do snorkel acinzentada
     for o in OLHOS:
         dist = np.linalg.norm(v - o, axis=1)
         c = np.where((dist < 0.105)[:, None], OLHO, c)
@@ -220,8 +233,8 @@ def sdf_canela(K, F):
 
 def cor_perna(F=None):
     def f(v, n):
-        c = mistura(PELE, PELE_ESCURA, 0.3 + 0.5 * rB(v * 1.6))
-        c = np.where((rA(v * 1.8) > 0.4)[:, None], mistura(c, VERDOSO, 0.35), c)
+        c = mistura(PELE_CLARA, FLANCO, 0.35 + 0.5 * rB(v * 1.6))
+        c = np.where((rA(v * 1.8) > 0.45)[:, None], mistura(c, FLANCO_ESC, 0.35), c)
         if F is not None:
             for k in range(5):
                 a = (k - 2) * 0.42

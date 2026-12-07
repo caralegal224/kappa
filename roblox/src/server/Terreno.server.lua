@@ -160,7 +160,7 @@ local MODELOS = {
 	{id = 76918764464092, tipo = "rafael"},
 	{id = 98128301260449, tipo = "tambor"},
 	{id = 74270913077560, tipo = "gulmar"},
-	{id = 98663478354524, tipo = "chul"},
+	{id = 131373536126000, tipo = "chul"},
 	{id = 5044238410, tipo = "folha_leve"}, -- vitória-régia leve (Creator Store) para o tapete da floração
 }
 local VISUAL = {"BasePart", "Model", "Folder", "SurfaceAppearance", "Decal", "Texture", "SpecialMesh", "Attachment", "WeldConstraint", "Weld", "MaterialVariant"}
