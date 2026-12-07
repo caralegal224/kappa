@@ -29,3 +29,16 @@ UNIVERSE_ID=6773986178 PLACE_ID=111394104461480 ROBLOX_API_KEY=<chave> tools/pub
 
 O terreno é gerado pelo servidor (`src/server/Terreno.server.lua`); todo o resto roda no cliente
 (`src/client/Kappa.client.lua`). A chave de API nunca vai para o repositório.
+
+## Modelos da Creator Store (Roblox)
+
+O servidor carrega modelos de cenário pelo ID (`MODELOS` em `roblox/src/server/Terreno.server.lua`).
+O dono do jogo precisa ter "obtido" cada modelo na loja. Por segurança, **tudo o que não é visual
+(scripts, sons etc.) é apagado** antes de o modelo entrar no jogo. Se algum falhar, o jogo usa as
+plantas feitas por código e mostra um aviso na tela.
+
+| ID | Modelo | Uso |
+|---|---|---|
+| 13261235137 | Cattail | taboas lenhosas |
+| 108910389501197 | Cattail (vinha com 2 scripts e 1 áudio, removidos) | taboas lenhosas |
+| 2579936254 | Reeds (pesado: 7.236 triângulos) | touceiras de juncos, em menor número |

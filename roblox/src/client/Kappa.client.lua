@@ -344,18 +344,59 @@ local function staticPart(kind, size, color, cf, material)
 end
 local function at(x, y, z) return CFrame.new(x * S, y * S, z * S) end
 local fixedEnts = {}
--- juncos e taboas lenhosas
+-- juncos e taboas lenhosas: os lugares são sorteados agora; as plantas são montadas
+-- quando o servidor avisar se os modelos da Creator Store carregaram
+local juncoSpots = {}
 for i = 1, 380 do
 	local z = R(ZMIN + 4, ZMAX - 4)
 	local side = (rnd() < 0.5) and -1 or 1
 	local x = cxAt(z) + side * (hwAt(z) + R(-2.5, 9))
+	local tall, lean, yaw, pick = R(3.5, 7.5), R(-0.12, 0.12), R(0, TAU), rnd()
 	if x > XMIN + 2 and x < XMAX - 2 then
-		local h, tall, lean = H(x, z), R(3.5, 7.5), R(-0.12, 0.12)
-		local base = at(x, h, z) * CFrame.Angles(lean, R(0, TAU), lean)
-		staticPart("cyl", V(tall, 0.2, 0.2), Color3.fromRGB(107, 98, 52), base * CFrame.new(0, tall * S / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Wood)
-		staticPart("cyl", V(1.1, 0.44, 0.44), Color3.fromRGB(90, 58, 32), base * CFrame.new(0, (tall - 0.2) * S, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Fabric)
+		juncoSpots[#juncoSpots + 1] = {x = x, z = z, h = H(x, z), tall = tall, lean = lean, yaw = yaw, pick = pick, i = i}
 	end
 end
+local function juncoPrimitivo(sp)
+	local base = at(sp.x, sp.h, sp.z) * CFrame.Angles(sp.lean, sp.yaw, sp.lean)
+	staticPart("cyl", V(sp.tall, 0.2, 0.2), Color3.fromRGB(107, 98, 52), base * CFrame.new(0, sp.tall * S / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Wood)
+	staticPart("cyl", V(1.1, 0.44, 0.44), Color3.fromRGB(90, 58, 32), base * CFrame.new(0, (sp.tall - 0.2) * S, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Fabric)
+end
+-- coloca uma cópia do modelo com a base no chão e a altura pedida (em metros)
+local function plantarModelo(template, x, groundY, z, alturaM, yaw, lean)
+	local m = template:Clone()
+	local _, size = m:GetBoundingBox()
+	if size.Y > 0.01 then pcall(function() m:ScaleTo(m:GetScale() * (alturaM * S) / size.Y) end) end
+	m:PivotTo(CFrame.new(x * S, groundY * S, z * S) * CFrame.Angles(lean, yaw, lean))
+	local cf, sz = m:GetBoundingBox()
+	local bottom = cf.Position.Y - sz.Y / 2
+	m:PivotTo(m:GetPivot() + Vector3.new(0, groundY * S - bottom - 0.2, 0))
+	m.Parent = plantFolder
+	return m
+end
+task.spawn(function()
+	local t0 = os.clock()
+	while workspace:GetAttribute("ModelosProntos") == nil and os.clock() - t0 < 60 do task.wait(0.5) end
+	local pasta = game:GetService("ReplicatedStorage"):FindFirstChild("ModelosKappa")
+	local taboas, juncos = {}, {}
+	if pasta then
+		for _, m in ipairs(pasta:GetChildren()) do
+			if m:GetAttribute("tipo") == "taboa" then taboas[#taboas + 1] = m elseif m:GetAttribute("tipo") == "junco" then juncos[#juncos + 1] = m end
+		end
+	end
+	local erro = workspace:GetAttribute("ModelosErro")
+	if erro then showErr("Aviso (modelos da loja): " .. erro) end
+	for n, sp in ipairs(juncoSpots) do
+		local ok = false
+		-- touceiras de juncos (pesadas): só uma a cada 8 lugares, na beira da água
+		if #juncos > 0 and sp.i % 8 == 0 and sp.h < 0.6 then
+			ok = pcall(plantarModelo, juncos[(sp.i % #juncos) + 1], sp.x, sp.h, sp.z, sp.tall * 0.7, sp.yaw, 0)
+		elseif #taboas > 0 then
+			ok = pcall(plantarModelo, taboas[math.floor(sp.pick * #taboas) + 1], sp.x, sp.h, sp.z, sp.tall, sp.yaw, sp.lean)
+		end
+		if not ok then juncoPrimitivo(sp) end
+		if n % 40 == 0 then task.wait() end
+	end
+end)
 -- Lírios-Lança perto das margens
 for i = 1, 200 do
 	local z = R(ZMIN + 5, ZMAX - 5)

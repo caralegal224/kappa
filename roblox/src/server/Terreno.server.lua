@@ -142,3 +142,46 @@ if not ok then
 	workspace:SetAttribute("TerrenoErro", tostring(err))
 end
 workspace:SetAttribute("TerrenoPronto", true)
+
+-- ---------------------------------------------------------------- modelos da Creator Store
+-- Carregados pelo ID (o dono do jogo precisa tê-los "obtido" na loja).
+-- Por segurança, só fica o que é visual: scripts, sons e qualquer outra coisa são apagados
+-- antes de o modelo entrar no jogo.
+local InsertService = game:GetService("InsertService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MODELOS = {
+	{id = 13261235137, tipo = "taboa"},
+	{id = 108910389501197, tipo = "taboa"},
+	{id = 2579936254, tipo = "junco"},
+}
+local VISUAL = {"BasePart", "Model", "Folder", "SurfaceAppearance", "Decal", "Texture", "SpecialMesh", "Attachment", "WeldConstraint", "Weld", "MaterialVariant"}
+local function visual(o)
+	for _, c in ipairs(VISUAL) do if o:IsA(c) then return true end end
+	return false
+end
+local pasta = Instance.new("Folder")
+pasta.Name = "ModelosKappa"
+local erros = {}
+for _, info in ipairs(MODELOS) do
+	local ok, res = pcall(function() return InsertService:LoadAsset(info.id) end)
+	if ok and res then
+		local removidos = 0
+		for _, d in ipairs(res:GetDescendants()) do
+			if not visual(d) then d:Destroy() removidos = removidos + 1 end
+		end
+		for _, d in ipairs(res:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+			end
+		end
+		res.Name = info.tipo .. "_" .. info.id
+		res:SetAttribute("tipo", info.tipo)
+		res:SetAttribute("removidos", removidos)
+		res.Parent = pasta
+	else
+		erros[#erros + 1] = info.id .. ": " .. tostring(res)
+	end
+end
+pasta.Parent = ReplicatedStorage
+if #erros > 0 then workspace:SetAttribute("ModelosErro", table.concat(erros, " | ")) end
+workspace:SetAttribute("ModelosProntos", true)
