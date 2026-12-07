@@ -76,6 +76,7 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Gulmar (pescoço e cabeça articulados; filhotes usam o mesmo modelo a 35%) | 74270913077560 | ~53 mil |
 | Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, mandíbula que mastiga, patas com joelho) | 131373536126000 | ~147 mil |
 | Thrells (quatro espécies na mesma escultura: cobre, ferroso, patinado e esmeralda; remos, patas e abdômen animados) | 130778471023748 | ~12 mil cada |
+| Broadthrell (escudo com três olhos, três pares de remos em onda, franjas, abdômen e cauda bifurcada) | 120417013973275 | ~29 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.

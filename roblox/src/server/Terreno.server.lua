@@ -162,7 +162,9 @@ local MODELOS = {
 	{id = 74270913077560, tipo = "gulmar"},
 	{id = 131373536126000, tipo = "chul"},
 	{id = 130778471023748, tipo = "threll"},
+	{id = 120417013973275, tipo = "broad"},
 	{id = 5044238410, tipo = "folha_leve"}, -- vitória-régia leve (Creator Store) para o tapete da floração
+	{id = 13913287259, tipo = "arvore", arvores = true}, -- "Forest Trees": juncos e taboas lenhosos, como pinheiros
 }
 local VISUAL = {"BasePart", "Model", "Folder", "SurfaceAppearance", "Decal", "Texture", "SpecialMesh", "Attachment", "WeldConstraint", "Weld", "MaterialVariant"}
 local function visual(o)
@@ -184,7 +186,31 @@ for _, info in ipairs(MODELOS) do
 				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
 			end
 		end
-		if info.separar then
+		if info.arvores then
+			-- desce pelos contêineres de um filho só; cada filho (modelo ou peça) vira uma árvore
+			local raiz = res
+			while true do
+				local filhos = raiz:GetChildren()
+				if #filhos == 1 and (filhos[1]:IsA("Model") or filhos[1]:IsA("Folder")) then raiz = filhos[1] else break end
+			end
+			local n = 0
+			for _, c in ipairs(raiz:GetChildren()) do
+				if n >= 24 then break end
+				if c:IsA("Model") or c:IsA("BasePart") or c:IsA("Folder") then
+					local temParte = c:IsA("BasePart") or c:FindFirstChildWhichIsA("BasePart", true) ~= nil
+					if temParte then
+						n = n + 1
+						local m = Instance.new("Model")
+						m.Name = info.tipo .. "_" .. n
+						local copia = c:Clone()
+						copia.Parent = m
+						m:SetAttribute("tipo", info.tipo)
+						m.Parent = pasta
+					end
+				end
+			end
+			workspace:SetAttribute("ArvoresVariantes", n)
+		elseif info.separar then
 			local n = 0
 			for _, d in ipairs(res:GetDescendants()) do
 				if d:IsA("BasePart") then

@@ -79,6 +79,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ent .tag{font-size:12px;font-weight:800;color:var(--moss)}
 #err{position:fixed;left:8px;right:8px;bottom:8px;background:#5a1410;color:#fff;font:12px/1.4 monospace;padding:8px;border-radius:8px;z-index:99;white-space:pre-wrap}
 #load{position:fixed;inset:0;display:grid;place-items:center;font:600 18px Fraunces,Georgia,serif;background:var(--bg);z-index:50}
+body.obs #meters,body.obs #bBite{display:none}
+#obsTag{display:none;position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:8px 12px;font-size:14px;max-width:46vw}
+body.obs #obsTag{display:block}
 @media(max-width:600px){#meters{padding:6px 8px;gap:3px}.m{font-size:12px;grid-template-columns:4.2em 1fr}#phase{top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 150px);min-width:130px;padding:4px 10px}#phase b{font-size:13px}#toast{bottom:calc(205px + env(safe-area-inset-bottom));font-size:15px}.pill{padding:0 10px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){#toast,#flash,.bar i{transition:none}}
 </style>
@@ -97,6 +100,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="m" id="rc"><span>Calor</span><div class="bar" id="mc"><i></i></div></div>
     <div id="status"></div>
   </div>
+  <div id="obsTag"><b>Modo observador</b><br>Sem fome, sem frio, sem perigo. Explore à vontade.</div>
   <div id="phase"><b id="phName">Rio aberto</b><div class="bar"><i id="phBar"></i></div></div>
   <div id="topr"><button class="pill" id="bCad">Caderno 1/10</button><button class="pill" id="bMenu" aria-label="Pausa">II</button></div>
   <div id="toast"></div>
@@ -117,15 +121,15 @@ button{font:inherit;color:inherit;cursor:pointer}
     <h1>Kappa</h1>
     <h2>O Mundo das Tartarugas · A Saga de Rafael</h2>
     <p>Bacia do Mybos, Litocariano. Uma curva de rio de água escura, turva e viva. Você é Rafael, um Ossipteroth ainda não adulto: o predador que esmaga presas blindadas. Sobreviva ao ciclo do rio e registre a vida do pântano no caderno de campo.</p>
-    <div class="row"><button class="btn big hide" id="bCont">Continuar</button><button class="btn big" id="bPlay">Jogar</button><button class="btn ghost" id="bCad2">Caderno de campo</button></div>
-    <div class="keys">Celular: joystick para nadar, arraste a tela para olhar. Teclado: W A S D, Espaço sobe, Shift desce, E morde, F foto, C caderno, Esc pausa. Protótipo v0.2. O jogo salva sozinho neste navegador.</div>
+    <div class="row"><button class="btn big hide" id="bCont">Continuar</button><button class="btn big" id="bPlay">Jogar</button><button class="btn ghost" id="bObs">Explorar livremente</button><button class="btn ghost" id="bCad2">Caderno de campo</button></div>
+    <div class="keys">Celular: joystick para nadar, arraste a tela para olhar. Teclado: W A S D, Espaço sobe, Shift desce, E morde, F foto, C caderno, Esc pausa. "Explorar livremente" (ou Pausa, Modo observador) deixa você passear por terra, água e ar sem ser atacado nem sentir fome. Protótipo v0.3. O jogo salva sozinho neste navegador.</div>
   </div>
 </div>
 
 <div id="pause" class="over hide"><div class="box">
   <h2 class="t">Pausa</h2>
   <p id="pInfo"></p>
-  <div class="row"><button class="btn big" id="pGo">Continuar</button><button class="btn ghost" id="pNext">Avançar fase (teste)</button><button class="btn ghost" id="pRestart">Recomeçar</button><button class="btn ghost" id="pTitle">Tela inicial</button></div>
+  <div class="row"><button class="btn big" id="pGo">Continuar</button><button class="btn ghost" id="pObs">Modo observador</button><button class="btn ghost" id="pNext">Avançar fase</button><button class="btn ghost" id="pRestart">Recomeçar</button><button class="btn ghost" id="pTitle">Tela inicial</button></div>
 </div></div>
 
 <div id="dead" class="over hide"><div class="box">
@@ -253,6 +257,27 @@ function instanced(geo,mat,list){const m=new THREE.InstancedMesh(geo,mat,list.le
   instanced(new THREE.CylinderGeometry(.09,.14,1,5),M(0x6b6234),stems);
   instanced(new THREE.CylinderGeometry(.22,.22,1.1,6),M(0x5a3a20),heads);
 }
+// --- taboal lenhoso (Episódio VII): juncos e taboas que viraram árvores, como pinheiros.
+// Floresta densa num trecho do rio (z de 30 a 145) e árvores esparsas no resto das margens.
+{
+  const troncos=[],folhas=[],cabecas=[];
+  const lugar=(z0,z1,d0,d1)=>{for(let k=0;k<12;k++){const z=R(z0,z1),x=cxAt(z)+(rnd()<.5?-1:1)*(hwAt(z)+R(d0,d1));if(x>XMIN+3&&x<XMAX-3&&H(x,z)>.3)return [x,z];}return null;};
+  for(let k=0;k<150;k++){
+    const p=k<115?lugar(30,145,8,50):lugar(ZMIN+8,ZMAX-8,10,45);if(!p)continue;const [x,z]=p;
+    const g=Math.min(H(x,z),H(x+.8,z),H(x-.8,z),H(x,z+.8),H(x,z-.8))-.1,alt=R(7,12.5),lx=R(-.05,.05),lz=R(-.05,.05);
+    troncos.push([x,g+alt/2,z,0,lx,lz,R(.8,1.25),alt]);
+    const topo=(f)=>[x+lz*alt*f*-1+lx*0,g+alt*f,z+lx*alt*f];
+    for(let tier=0;tier<3;tier++){const f=.55+tier*.17,n=5-tier;
+      for(let j=0;j<n;j++){const a=j/n*TAU+R(-.3,.3)+tier,[tx,ty,tz]=topo(f),Lf=R(2.2,3.4)*(1-tier*.22);
+        folhas.push([tx+Math.sin(a)*Lf*.45,ty+Lf*.25,tz+Math.cos(a)*Lf*.45,a,.95,0,1,Lf]);}}
+    for(let j=0;j<3;j++){const [tx,ty,tz]=topo(R(.6,.95)),a=R(0,TAU);cabecas.push([tx+Math.sin(a)*.5,ty,tz+Math.cos(a)*.5,a,R(-.4,.4),0,1,1]);}
+  }
+  if(troncos.length){
+    instanced(new THREE.CylinderGeometry(.16,.3,1,7),M(0xb4a47a),troncos);
+    dummy.rotation.order='YXZ';const fg=new THREE.BoxGeometry(.32,1,.04);instanced(fg,M(0x6f8a3a),folhas);dummy.rotation.order='XYZ';
+    instanced(new THREE.CylinderGeometry(.17,.17,.9,6),M(0x6a2c22),cabecas);
+  }
+}
 // --- Lírios-Lança (pontas e folhas perto das margens)
 const lirioPts=[];
 {
@@ -367,6 +392,25 @@ function makeThrell(col){
   const b=new THREE.Mesh(new THREE.SphereGeometry(1,8,5),mat);b.scale.set(.14,.06,.22);g.add(b);
   const t=new THREE.Mesh(new THREE.ConeGeometry(.05,.3,4),mat);t.rotation.x=-Math.PI/2;t.position.z=-.32;g.add(t);return g;
 }
+// Broadthrell esculpido: três pares de remos em onda, franjas, abdômen em dois segmentos
+function broadEsculpido(P){
+  const need=['Escudo','Remo1E','Remo1D','Remo2E','Remo2D','Remo3E','Remo3D','FranjaE','FranjaD','Abdomen1','Abdomen2'];if(!need.every(n=>P[n]))return null;
+  if(!matThrellBrilho)matThrellBrilho=new THREE.MeshPhongMaterial({vertexColors:true,shininess:90,specular:0x8a8a8a});
+  const mesh=(n,piv,brilho)=>{const m=new THREE.Mesh(P[n].g,brilho?matThrellBrilho:P[n].mat);if(piv)m.position.sub(piv);return m;};
+  const g=new THREE.Group();g.rotation.order='YXZ';g.add(mesh('Escudo',null,true));
+  const junta=(n,piv,pai)=>{const gr=new THREE.Group();gr.position.copy(piv);gr.add(mesh(n,piv));pai.add(gr);return gr;};
+  const remos=[];[.08,-.07,-.21].forEach((z,k)=>[-1,1].forEach(sx=>remos.push([junta('Remo'+(k+1)+(sx<0?'E':'D'),V(sx*.13,-.06,z),g),sx,k+1])));
+  const franjas=[-1,1].map(sx=>[junta(sx<0?'FranjaE':'FranjaD',V(sx*.07,-.1,.02),g),sx]);
+  const a1=junta('Abdomen1',V(0,-.01,-.26),g);
+  const a2=new THREE.Group();a2.position.set(0,0,-.24);a2.add(mesh('Abdomen2',V(0,-.01,-.5)));a1.add(a2);
+  g.userData={esculpido:true,remos,franjas,a1,a2};return g;
+}
+function animarBroad(obj,t,ph,k,env){const u=obj.userData;let w=t*(5+3*k)+ph,esp=0;
+  if(env){esp=Math.pow(Math.max(0,Math.sin(t*.9+ph*3)),6);w+=Math.sin(t*2.3+ph)*1.5;}
+  u.remos.forEach(([r,sx,kk])=>{const f=w-kk*.9;r.rotation.set(0,sx*(Math.sin(f)*.42+esp*.5),sx*(Math.cos(f)*.28-esp*.3));});
+  u.franjas.forEach(([r,sx])=>r.rotation.set(Math.sin(w*2.2+sx)*.35,0,sx*Math.sin(w*2.2)*.12));
+  const curva=env?(-.25-esp*.5):0;
+  u.a1.rotation.set(Math.sin(w*.5)*.12+curva*.4,Math.sin(w*.25)*.08,0);u.a2.rotation.set(Math.sin(w*.5-1)*.25+curva,Math.sin(w*.25-.8)*.15,0);}
 function makeBroad(){
   const g=new THREE.Group();
   const b=new THREE.Mesh(new THREE.SphereGeometry(1,10,6),P(0x2fb3a8,{shininess:100}));b.scale.set(.36,.12,.46);g.add(b);
@@ -543,6 +587,8 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
   if(g){g.position.copy(chul.obj.position);g.rotation.copy(chul.obj.rotation);scene.remove(chul.obj);chul.obj=g;scene.add(g);}}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='threll_glb.js';sc.onload=()=>lerGlb(window.THRELL_GLB,gl=>{try{const P=pecasGlb(gl);
   schools.forEach((s,si)=>{const esp=THRELL_ESP[si%4];s.fish.forEach(f=>{const g=threllEsculpido(P,esp);if(!g)return;g.position.copy(f.obj.position);g.visible=f.obj.visible;scene.remove(f.obj);f.obj=g;scene.add(g);});});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
+{const sc=document.createElement('script');sc.src='broad_glb.js';sc.onload=()=>lerGlb(window.BROAD_GLB,gl=>{try{const P=pecasGlb(gl);
+  broads.forEach(b=>{const g=broadEsculpido(P);if(!g)return;g.position.copy(b.obj.position);g.visible=b.obj.visible;scene.remove(b.obj);b.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
   tambores.forEach(tb=>{const g=tamborEsculpido(P);if(!g)return;g.position.copy(tb.obj.position);g.rotation.copy(tb.obj.rotation);g.visible=tb.obj.visible;scene.remove(tb.obj);tb.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
@@ -653,7 +699,7 @@ $('bBite').addEventListener('pointerdown',e=>{e.preventDefault();input.bite=true
 // arrastar a tela gira a câmera
 let camYawOff=0,camPitch=.32,dragId=null,dragLast=null,dragIdle=0;
 canvas.addEventListener('pointerdown',e=>{if(dragId!==null)return;dragId=e.pointerId;dragLast={x:e.clientX,y:e.clientY};});
-window.addEventListener('pointermove',e=>{if(e.pointerId!==dragId)return;const dx=e.clientX-dragLast.x,dy=e.clientY-dragLast.y;dragLast={x:e.clientX,y:e.clientY};camYawOff-=dx*.006;camPitch=clamp(camPitch+dy*.004,-.35,1.1);dragIdle=0;});
+window.addEventListener('pointermove',e=>{if(e.pointerId!==dragId)return;const dx=e.clientX-dragLast.x,dy=e.clientY-dragLast.y;dragLast={x:e.clientX,y:e.clientY};camYawOff-=dx*.006;camPitch=clamp(camPitch+dy*.004,obs.on&&state==='jogo'?-1.1:-.35,1.1);dragIdle=0;});
 const dragEnd=e=>{if(e.pointerId===dragId)dragId=null;};window.addEventListener('pointerup',dragEnd);window.addEventListener('pointercancel',dragEnd);
 window.addEventListener('keydown',e=>{input.keys[e.code]=true;
   if(e.code==='KeyE'&&state==='jogo')input.bite=true;
@@ -665,9 +711,29 @@ window.addEventListener('keyup',e=>{input.keys[e.code]=false;});
 
 // =============================================================== estados
 let state='titulo',prevState='jogo';
-function runAtual(){return pl.dead?null:{x:pl.pos.x,y:pl.pos.y,z:pl.pos.z,yaw:pl.yaw,vida:pl.vida,fome:pl.fome,ar:pl.ar,calor:pl.calor,poison:pl.poison,fase,faseT};}
+function runAtual(){const pp=obs.on&&obs.plSave?obs.plSave:pl.pos;return pl.dead?null:{x:pp.x,y:pp.y,z:pp.z,yaw:pl.yaw,vida:pl.vida,fome:pl.fome,ar:pl.ar,calor:pl.calor,poison:pl.poison,fase,faseT};}
 function updTitle(){$('bCont').classList.toggle('hide',!savedRun);$('bPlay').textContent=savedRun?'Novo jogo':'Jogar';$('bPlay').classList.toggle('ghost',!!savedRun);}
+// modo observador: um naturalista invisível que passeia por terra, água e ar. O Rafael fica
+// guardado fora do mapa (ninguém o ataca nem foge dele) e volta ao mesmo lugar ao sair do modo.
+const obs={on:false,pos:V(),yaw:0,plSave:null};
+function obsSet(on){
+  if(on===obs.on)return;
+  if(on){obs.plSave=pl.pos.clone();obs.pos.copy(pl.pos).add(V(0,1.6,0));obs.yaw=pl.yaw;pl.pos.set(0,-500,ZMIN-400);camYawOff=0;camPitch=0;
+    toast('Modo observador: joystick para andar, arraste para olhar, Subir e Descer para voar ou mergulhar.',6);}
+  else{pl.pos.copy(obs.plSave);obs.plSave=null;camYawOff=0;camPitch=.32;}
+  obs.on=on;document.body.classList.toggle('obs',on);$('pObs').textContent=on?'Voltar a ser Rafael':'Modo observador';
+}
+function updateObs(dt){
+  const kb=input.keys;let ix=input.x+(kb.KeyD||kb.ArrowRight?1:0)-(kb.KeyA||kb.ArrowLeft?1:0),iy=input.y+(kb.KeyW||kb.ArrowUp?1:0)-(kb.KeyS||kb.ArrowDown?1:0);
+  ix=clamp(ix,-1,1);iy=clamp(iy,-1,1);const up=input.up||kb.Space?1:0,down=input.down||kb.ShiftLeft||kb.ShiftRight?1:0;
+  input.bite=false;
+  obs.yaw+=camYawOff;camYawOff=0;obs.yaw-=ix*dt*1.4;
+  const fwd=V(Math.sin(obs.yaw),0,Math.cos(obs.yaw)),sp=obs.pos.y>2?11:7;
+  obs.pos.x=clamp(obs.pos.x+fwd.x*iy*sp*dt,XMIN+2,XMAX-2);obs.pos.z=clamp(obs.pos.z+fwd.z*iy*sp*dt,ZMIN+2,ZMAX-2);
+  obs.pos.y=clamp(obs.pos.y+(up-down)*4.5*dt,H(obs.pos.x,obs.pos.z)+.5,45);
+}
 function startGame(fresh,continuar){
+  obsSet(false);
   audioInit();if(AC&&AC.state==='suspended')AC.resume();
   if(fresh){Object.assign(pl,{pos:V(cxAt(-110),-1.6,-110),yaw:0,vida:100,fome:85,ar:100,calor:70,mode:'agua',poison:0,dead:false});bloom=0;padMesh.count=0;cells.forEach(c=>{if(c.cleared>0){c.cleared=0;setCellVisible(c,true);}});setFase(0);
     const r=continuar&&savedRun;if(r){pl.pos.set(clamp(r.x,XMIN+3,XMAX-3),r.y,clamp(r.z,ZMIN+3,ZMAX-3));Object.assign(pl,{yaw:r.yaw,vida:Math.max(10,r.vida),fome:r.fome,ar:r.ar,calor:r.calor,poison:r.poison||0});setFase(r.fase||0);faseT=r.faseT||0;toast('Partida retomada. '+FASES[fase].msg,6);}}
@@ -677,7 +743,7 @@ function pause(on){if(on){state='pausa';$('pause').classList.remove('hide');$('p
 function openCad(){prevState=state;renderCad();$('cad').classList.remove('hide');state='caderno';}
 function closeCad(){$('cad').classList.add('hide');state=prevState==='titulo'?'titulo':'jogo';}
 function die(why){if(pl.dead)return;pl.dead=true;saveRun(null);updTitle();state='morto';$('dWhy').textContent=why;$('dead').classList.remove('hide');$('hud').classList.add('hide');}
-$('bPlay').onclick=()=>startGame(true,false);$('bCont').onclick=()=>startGame(true,true);
+$('bPlay').onclick=()=>startGame(true,false);$('bObs').onclick=()=>{startGame(true,!!savedRun);obsSet(true);};$('pObs').onclick=()=>{obsSet(!obs.on);pause(false);};$('bCont').onclick=()=>startGame(true,true);
 let confirmaAte=0;
 $('cadReset').onclick=()=>{const b=$('cadReset');if(performance.now()<confirmaAte){confirmaAte=0;for(const k in caderno)delete caderno[k];caderno.rafael=true;saveCad();renderCad();b.textContent='Caderno apagado';setTimeout(()=>b.textContent='Apagar caderno',2000);}
   else{confirmaAte=performance.now()+4000;b.textContent='Toque de novo para apagar';setTimeout(()=>{if(performance.now()>=confirmaAte)b.textContent='Apagar caderno';},4000);}};
@@ -691,7 +757,7 @@ $('pRestart').onclick=()=>startGame(true,false);$('pTitle').onclick=()=>{saveRun
 $('dGo').onclick=()=>startGame(true,false);$('dTitle').onclick=()=>{$('dead').classList.add('hide');$('title').classList.remove('hide');state='titulo';};
 
 // =============================================================== foto
-function photoMode(on){if(on){camYawOff=0;camPitch=.32;state='foto';$('hud').classList.add('hide');$('photoUI').classList.remove('hide');}else{state='jogo';$('photoUI').classList.add('hide');$('hud').classList.remove('hide');}}
+function photoMode(on){if(on){camYawOff=0;camPitch=obs.on?.32+camPitch:.32;state='foto';$('hud').classList.add('hide');$('photoUI').classList.remove('hide');}else{if(obs.on){obs.yaw+=camYawOff;camYawOff=0;camPitch=clamp(camPitch-.32,-1.1,1.1);}state='jogo';$('photoUI').classList.add('hide');$('hud').classList.remove('hide');}}
 $('bPhoto').onclick=()=>photoMode(true);$('bShotX').onclick=()=>photoMode(false);$('bShot').onclick=()=>takePhoto();
 const RAIO={threll:.35,broad:.7,cupula:1,gulmar:1.1,tambor:1.4,asa:1.3,chul:8,soberana:5,lirio:1.6};
 function entPos(e){if(e.sp==='chul')return camera.position.y>0&&e.headPos?e.headPos.clone():e.obj.position.clone().add(V(0,4.5,0));return e.fixed?e.pos:e.obj?e.obj.getWorldPosition(new THREE.Vector3()):e.pos;}
@@ -816,7 +882,10 @@ function updateCreatures(dt,t){
     b.ph+=dt*(flor?4:6);
     if(flor){dir.x+=Math.sin(b.ph*1.7)*.9;dir.z+=Math.cos(b.ph*1.3)*.9;}
     b.pos.addScaledVector(dir,spd*dt);const gh=H(b.pos.x,b.pos.z);if(gh>-1.3){b.pos.x=lerp(b.pos.x,cxAt(b.pos.z),.1);}b.pos.y=clamp(b.pos.y+(flor?Math.sin(b.ph)*dt:0),gh+.5,-.5);
-    b.obj.position.copy(b.pos);b.obj.rotation.y=Math.atan2(dir.x,dir.z);b.obj.rotation.z=flor?Math.sin(b.ph*2)*.8:Math.sin(b.ph)*.1;
+    if(b.obj.userData.esculpido){const alvo=Math.atan2(dir.x,dir.z),y0=b.yawS??alvo,dy=((alvo-y0+Math.PI)%TAU+TAU)%TAU-Math.PI;b.yawS=y0+dy*Math.min(1,dt*(flor?3:5));
+      b.obj.position.copy(b.pos);b.obj.rotation.set(flor?Math.sin(b.ph*.7)*.5:-dir.y*.5,b.yawS,flor?Math.sin(b.ph*2)*.8:Math.sin(b.ph)*.1);
+      if(b.pos.distanceTo(camera.position)<60)animarBroad(b.obj,t,b.ph,spd/3.2,flor);}
+    else{b.obj.position.copy(b.pos);b.obj.rotation.y=Math.atan2(dir.x,dir.z);b.obj.rotation.z=flor?Math.sin(b.ph*2)*.8:Math.sin(b.ph)*.1;}
   });
   // Cúpulas
   cupulas.forEach(c=>{
@@ -930,10 +999,14 @@ function updateWorld(dt,t){
 }
 function updateCamera(dt,t){
   if(state==='foto'||state==='cartao'){   // câmera do naturalista, na altura da cabeça
-    const hp=headPos().add(V(0,.7,0)),yaw=pl.yaw+camYawOff,pt=clamp(.32-camPitch,-.9,.9);
-    camera.position.copy(hp);if(pl.mode==='agua'&&pl.pos.y<-.9)camera.position.y=Math.min(camera.position.y,-.45);
+    const hp=obs.on?obs.pos.clone():headPos().add(V(0,.7,0)),yaw=(obs.on?obs.yaw:pl.yaw)+camYawOff,pt=clamp(.32-camPitch,-.9,.9);
+    camera.position.copy(hp);if(!obs.on&&pl.mode==='agua'&&pl.pos.y<-.9)camera.position.y=Math.min(camera.position.y,-.45);
+    if(obs.on&&Math.abs(camera.position.y)<.25)camera.position.y=camera.position.y<0?-.25:.25;
     camera.lookAt(hp.x+Math.sin(yaw)*Math.cos(pt)*10,hp.y+Math.sin(pt)*10,hp.z+Math.cos(yaw)*Math.cos(pt)*10);rafael.visible=false;return;
   }
+  if(obs.on){rafael.visible=false;const pt=clamp(-camPitch,-1.1,1.1);
+    const cp=obs.pos.clone();if(Math.abs(cp.y)<.25)cp.y=cp.y<0?-.25:.25;camera.position.copy(cp);
+    camera.lookAt(cp.x+Math.sin(obs.yaw)*Math.cos(pt)*10,cp.y+Math.sin(pt)*10,cp.z+Math.cos(obs.yaw)*Math.cos(pt)*10);return;}
   rafael.visible=true;
   dragIdle+=dt;if(dragId===null&&dragIdle>2.5){camYawOff=lerp(camYawOff,0,dt*1.2);}
   const yaw=pl.yaw+Math.PI+camYawOff,dist=state==='foto'?6:8.5;
@@ -958,18 +1031,18 @@ let last=performance.now(),tt=0;
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;tt+=dt;
   try{
-    if(state==='jogo')updatePlayer(dt);
+    if(state==='jogo'){if(obs.on)updateObs(dt);else updatePlayer(dt);}
     if(state!=='pausa'&&state!=='caderno'){updateCreatures(dt,tt);updateWorld(dt,tt);}
     if(state==='titulo'||state==='caderno'&&prevState==='titulo'){const a=tt*.05;camera.position.set(cxAt(-40)+Math.sin(a)*30,7,-40+Math.cos(a)*30);camera.lookAt(cxAt(-40),-1,-40);}
     else updateCamera(dt,tt);
     if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('on');}
-    if(state==='jogo')updateHud();
+    if(state==='jogo'&&!obs.on)updateHud();
     renderer.render(scene,camera);
   }catch(err){showErr(err.message);console.error(err);return;}
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,schools,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};

@@ -377,14 +377,15 @@ task.spawn(function()
 	local t0 = os.clock()
 	while workspace:GetAttribute("ModelosProntos") == nil and os.clock() - t0 < 60 do task.wait(0.5) end
 	local pasta = game:GetService("ReplicatedStorage"):FindFirstChild("ModelosKappa")
-	local taboas, juncos, rochas, folhas = {}, {}, {}, {}
+	local taboas, juncos, rochas, folhas, arvores = {}, {}, {}, {}, {}
 	if pasta then
 		for _, m in ipairs(pasta:GetChildren()) do
 			local tp = m:GetAttribute("tipo")
 			if tp == "taboa" then taboas[#taboas + 1] = m
 			elseif tp == "junco" then juncos[#juncos + 1] = m
 			elseif tp == "rocha" then rochas[#rochas + 1] = m
-			elseif tp == "folha" then folhas[#folhas + 1] = m end
+			elseif tp == "folha" then folhas[#folhas + 1] = m
+			elseif tp == "arvore" then arvores[#arvores + 1] = m end
 		end
 	end
 	local erro = workspace:GetAttribute("ModelosErro")
@@ -423,6 +424,49 @@ task.spawn(function()
 				pcall(plantarModelo, rochas[math.floor(rnd() * #rochas) + 1], x, gmin + 0.15, z, alt, R(0, TAU), R(-0.15, 0.15))
 			end
 			if k % 6 == 0 then task.wait() end
+		end
+	end
+	-- o taboal lenhoso (Episódio VII): juncos e taboas que viraram árvores, como pinheiros.
+	-- Uma floresta densa num trecho do rio e árvores esparsas no resto das margens.
+	if #arvores > 0 then
+		local soltas, manchas = {}, {}
+		for _, a in ipairs(arvores) do
+			local _, sz = a:GetBoundingBox()
+			if math.max(sz.X, sz.Z) > sz.Y * 2.5 then manchas[#manchas + 1] = a else soltas[#soltas + 1] = a end
+		end
+		local function lugarEmTerra(zmin, zmax, dmin, dmax)
+			for _ = 1, 12 do
+				local z = R(zmin, zmax)
+				local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * (hwAt(z) + R(dmin, dmax))
+				if x > XMIN + 3 and x < XMAX - 3 and H(x, z) > 0.3 then return x, z end
+			end
+			return nil
+		end
+		if #soltas > 0 then
+			for k = 1, 150 do
+				local denso = k <= 115
+				local x, z
+				if denso then x, z = lugarEmTerra(30, 145, 8, 50) else x, z = lugarEmTerra(ZMIN + 8, ZMAX - 8, 10, 45) end
+				if x then
+					pcall(plantarModelo, soltas[math.floor(rnd() * #soltas) + 1], x, math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.1, z, R(7, 12.5), R(0, TAU), R(-0.06, 0.06))
+				end
+				if k % 8 == 0 then task.wait() end
+			end
+		end
+		for k = 1, math.min(6, #manchas * 3) do   -- o pacote veio como manchas de floresta prontas
+			local x, z = lugarEmTerra(30, 145, 15, 40)
+			if x then
+				pcall(function()
+					local m = manchas[(k - 1) % #manchas + 1]:Clone()
+					local _, sz = m:GetBoundingBox()
+					m:ScaleTo(m:GetScale() * (30 * S) / math.max(sz.X, sz.Z))
+					m:PivotTo(CFrame.new(x * S, H(x, z) * S, z * S) * CFrame.Angles(0, R(0, TAU), 0))
+					local cf, sz2 = m:GetBoundingBox()
+					m:PivotTo(m:GetPivot() + Vector3.new(0, H(x, z) * S - (cf.Position.Y - sz2.Y / 2) - 0.3, 0))
+					m.Parent = plantFolder
+				end)
+			end
+			task.wait()
 		end
 	end
 	-- vitórias-régias flutuando junto às margens, onde a água é mais calma
@@ -948,6 +992,60 @@ local function animarThrell(m, t, ph, k)
 	m.offs[m.A1] = cfA1 * m.locA1
 	m.offs[m.A2] = cfA1 * m.relA * CFrame.Angles(0, a2, 0) * m.locA2
 end
+-- ---------------------------------------------------------------- Broadthrell esculpido
+local BROAD_C = {Escudo = V(-0.0006, 0.0481, 0.1535),
+	Remo1E = V(-0.2982, -0.0722, 0.0171), Remo1D = V(0.3043, -0.0715, 0.0146), Remo2E = V(-0.2784, -0.0705, -0.1323),
+	Remo2D = V(0.2789, -0.0716, -0.1281), Remo3E = V(-0.2533, -0.0715, -0.2588), Remo3D = V(0.2540, -0.0707, -0.2494),
+	FranjaE = V(-0.0947, -0.1187, -0.0085), FranjaD = V(0.0982, -0.1213, -0.0068),
+	Abdomen1 = V(-0.0002, -0.0097, -0.3689), Abdomen2 = V(0.0109, -0.0104, -0.7402)}
+local function makeBroadMesh(tpl)
+	local m, idx = buildRig(tpl, BROAD_C, "Escudo", "Abdomen2", "BroadthrellEsculpido")
+	m.remos = {}
+	for k, z in ipairs({0.08, -0.07, -0.21}) do
+		for _, sx in ipairs({-1, 1}) do
+			local i = idx["Remo" .. k .. (sx < 0 and "E" or "D")]
+			animPart(m, i, OFF(sx * 0.13, -0.06, z))
+			m.remos[#m.remos + 1] = {i, sx, k}
+		end
+	end
+	m.franjas = {}
+	for _, sx in ipairs({-1, 1}) do
+		local i = idx[sx < 0 and "FranjaE" or "FranjaD"]
+		animPart(m, i, OFF(sx * 0.07, -0.1, 0.02))
+		m.franjas[#m.franjas + 1] = {i, sx}
+	end
+	m.A1, m.A2 = idx.Abdomen1, idx.Abdomen2
+	m.pA1, m.pA2 = OFF(0, -0.01, -0.26), OFF(0, -0.01, -0.5)
+	m.locA1 = m.pA1:Inverse() * m.base[m.A1]
+	m.locA2 = m.pA2:Inverse() * m.base[m.A2]
+	m.relA = m.pA1:Inverse() * m.pA2
+	m.parts[idx.Escudo].Reflectance = 0.15
+	return m
+end
+-- nado do Broadthrell: remos em onda (de trás para a frente), franjas batendo e o abdômen ondulando.
+-- Envenenado na floração: espasmos, o abdômen se curva e o ritmo fica irregular.
+local function animarBroad(m, t, ph, k, envenenado)
+	local w = t * (5 + 3 * k) + ph
+	local espasmo = 0
+	if envenenado then
+		espasmo = math.max(0, math.sin(t * 0.9 + ph * 3)) ^ 6
+		w = w + math.sin(t * 2.3 + ph) * 1.5
+	end
+	for _, r in ipairs(m.remos) do
+		local i, sx, kk = r[1], r[2], r[3]
+		local f = w - kk * 0.9
+		setAnim(m, i, CFrame.Angles(0, sx * (math.sin(f) * 0.42 + espasmo * 0.5), sx * (math.cos(f) * 0.28 - espasmo * 0.3)))
+	end
+	for _, r in ipairs(m.franjas) do
+		setAnim(m, r[1], CFrame.Angles(math.sin(w * 2.2 + r[2]) * 0.35, 0, r[2] * math.sin(w * 2.2) * 0.12))
+	end
+	local curva = envenenado and (-0.25 - espasmo * 0.5) or 0
+	local a1 = math.sin(w * 0.5) * 0.12 + curva * 0.4
+	local a2 = math.sin(w * 0.5 - 1.0) * 0.25 + curva
+	local cfA1 = m.pA1 * CFrame.Angles(a1, math.sin(w * 0.25) * 0.08, 0)
+	m.offs[m.A1] = cfA1 * m.locA1
+	m.offs[m.A2] = cfA1 * m.relA * CFrame.Angles(a2, math.sin(w * 0.25 - 0.8) * 0.15, 0) * m.locA2
+end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 local function animarTambor(tb, t)
 	local m = tb.m
@@ -1029,6 +1127,19 @@ task.spawn(function()
 				end
 			end)
 			if not okT2 then showErr("Aviso (modelo dos Thrells): " .. tostring(errT2)) end
+		end
+		if tpl:GetAttribute("tipo") == "broad" then
+			local okB, errB = pcall(function()
+				for _, b in ipairs(broads) do
+					local novo = makeBroadMesh(tpl)
+					local vis = b.m.visible
+					setVisible(b.m, false)
+					b.m.model:Destroy()
+					b.m = novo
+					if not vis then setVisible(novo, false) end
+				end
+			end)
+			if not okB then showErr("Aviso (modelo do Broadthrell): " .. tostring(errB)) end
 		end
 		if tpl:GetAttribute("tipo") == "chul" then
 			local okC, novoC = pcall(makeChulMesh, tpl)
@@ -1167,6 +1278,10 @@ local bBite = corner(button(hud, "Morder", UDim2.fromOffset(88, 88), UDim2.new(1
 local bUp = corner(button(hud, "Subir", UDim2.fromOffset(64, 64), UDim2.new(1, -184, 1, -170)), 32)
 local bDown = corner(button(hud, "Descer", UDim2.fromOffset(64, 64), UDim2.new(1, -184, 1, -96)), 32)
 local bPhoto = corner(button(hud, "Foto", UDim2.fromOffset(64, 64), UDim2.new(1, -92, 1, -236)), 32)
+local obsTag = corner(frame(hud, UDim2.fromOffset(230, 58), UDim2.fromOffset(10, 10)))
+local obsTagL = label(obsTag, "Modo observador\nSem fome, sem frio, sem perigo.", UDim2.new(1, -16, 1, 0), UDim2.fromOffset(8, 0), Enum.Font.SourceSansBold, 16)
+obsTagL.TextXAlignment = Enum.TextXAlignment.Left
+obsTag.Visible = false
 -- telas
 local function overlay()
 	local o = frame(gui, UDim2.fromScale(1, 1), UDim2.new(), Color3.fromRGB(8, 16, 12), 0.35)
@@ -1184,11 +1299,12 @@ local bPlay = corner(button(titleO, "Carregando o pântano…", UDim2.fromOffset
 bPlay.TextColor3 = Color3.fromRGB(16, 34, 26)
 bPlay.TextSize = 20
 local bCad2 = corner(button(titleO, "Caderno de campo", UDim2.fromOffset(200, 54), UDim2.new(0.05, 230, 0.12, 250)), 27)
+local bObs = corner(button(titleO, "Explorar livremente", UDim2.fromOffset(200, 54), UDim2.new(0.05, 440, 0.12, 250)), 27)
 local bCont = corner(button(titleO, "Continuar", UDim2.fromOffset(220, 54), UDim2.new(0.05, 0, 0.12, 250), MOSS), 27)
 bCont.TextColor3 = Color3.fromRGB(16, 34, 26)
 bCont.TextSize = 20
 bCont.Visible = false
-local keysL = label(titleO, "Joystick para nadar, arraste a tela para olhar. Teclado: WASD, Espaço sobe, Shift desce, E morde, F foto. Protótipo v0.2. O jogo salva sozinho.", UDim2.new(0.9, 0, 0, 40), UDim2.new(0.05, 0, 0.12, 316), Enum.Font.SourceSans, 15, Color3.fromRGB(169, 184, 160))
+local keysL = label(titleO, "Joystick para nadar, arraste a tela para olhar. Teclado: WASD, Espaço sobe, Shift desce, E morde, F foto. 'Explorar livremente' passeia por terra, água e ar sem perigo. Protótipo v0.3. O jogo salva sozinho.", UDim2.new(0.9, 0, 0, 40), UDim2.new(0.05, 0, 0.12, 316), Enum.Font.SourceSans, 15, Color3.fromRGB(169, 184, 160))
 keysL.TextXAlignment = Enum.TextXAlignment.Left
 
 local pauseO = overlay()
@@ -1197,10 +1313,12 @@ label(pBox, "Pausa", UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 10), Enum.Font.
 local pInfo = label(pBox, "", UDim2.new(1, -30, 0, 40), UDim2.fromOffset(15, 50), Enum.Font.SourceSans, 16)
 local pGo = corner(button(pBox, "Continuar", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 96), MOSS), 22)
 pGo.TextColor3 = Color3.fromRGB(16, 34, 26)
-local pNext = corner(button(pBox, "Avançar fase (teste)", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 148)), 22)
-local pRestart = corner(button(pBox, "Recomeçar", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 200)), 22)
-local pTitle = corner(button(pBox, "Tela inicial", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 250)), 22)
-pBox.Size = UDim2.fromOffset(340, 310)
+local pObs = corner(button(pBox, "Modo observador", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 148)), 22)
+local pNext = corner(button(pBox, "Avançar fase", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 200)), 22)
+local pRestart = corner(button(pBox, "Recomeçar", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 252)), 22)
+local pTitle = corner(button(pBox, "Tela inicial", UDim2.new(1, -40, 0, 44), UDim2.fromOffset(20, 304)), 22)
+pBox.Size = UDim2.fromOffset(340, 362)
+pBox.Position = UDim2.new(0.5, -170, 0.5, -181)
 
 local deadO = overlay()
 local dBox = corner(frame(deadO, UDim2.fromOffset(360, 260), UDim2.new(0.5, -180, 0.5, -130), PANEL, 0.1), 16)
@@ -1352,9 +1470,17 @@ local function play(s) s:Play() end
 local state = "titulo"
 local prevState = "jogo"
 local DEFAULT_MIN, DEFAULT_MAX = 22, 70
+-- modo observador: um naturalista invisível que passeia por terra, água e ar, em primeira pessoa.
+-- O Rafael fica guardado fora do mapa (ninguém o ataca nem foge dele) e volta ao mesmo lugar.
+local obs = {on = false, pos = V(0, 0, 0), plSave = nil}
 local function setCameraNormal()
-	player.CameraMinZoomDistance = DEFAULT_MIN
-	player.CameraMaxZoomDistance = DEFAULT_MAX
+	if obs.on then
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = 0.5
+	else
+		player.CameraMinZoomDistance = DEFAULT_MIN
+		player.CameraMaxZoomDistance = DEFAULT_MAX
+	end
 	camera.CameraType = Enum.CameraType.Custom
 	camera.CameraSubject = foco
 end
@@ -1367,9 +1493,54 @@ end
 -- salvamento automático: o servidor guarda o caderno e a partida em andamento
 local remotes = nil
 local savedRun = nil
+local function obsSet(on)
+	if on == obs.on then return end
+	obs.on = on
+	if on then
+		obs.plSave = pl.pos
+		obs.pos = pl.pos + V(0, 1.6, 0)
+		pl.pos = V(0, -500, ZMIN - 400)
+		setVisible(rafael, false)
+		toast("Modo observador: joystick para andar, arraste para olhar, Subir e Descer para voar ou mergulhar.", 6)
+	else
+		if obs.plSave then pl.pos = obs.plSave end
+		obs.plSave = nil
+		setVisible(rafael, true)
+	end
+	meters.Visible, status.Visible, bBite.Visible = not on, not on, not on
+	obsTag.Visible = on
+	pObs.Text = on and "Voltar a ser Rafael" or "Modo observador"
+	setCameraNormal()
+end
+local function updateObs(dt)
+	local kx, ky = 0, 0
+	if UIS:IsKeyDown(Enum.KeyCode.D) or UIS:IsKeyDown(Enum.KeyCode.Right) then kx = kx + 1 end
+	if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then kx = kx - 1 end
+	if UIS:IsKeyDown(Enum.KeyCode.W) or UIS:IsKeyDown(Enum.KeyCode.Up) then ky = ky + 1 end
+	if UIS:IsKeyDown(Enum.KeyCode.S) or UIS:IsKeyDown(Enum.KeyCode.Down) then ky = ky - 1 end
+	local ix, iy = clamp(input.x + kx, -1, 1), clamp(input.y + ky, -1, 1)
+	local up = (input.up == 1 or UIS:IsKeyDown(Enum.KeyCode.Space)) and 1 or 0
+	local down = (input.down == 1 or UIS:IsKeyDown(Enum.KeyCode.LeftShift)) and 1 or 0
+	input.bite = false
+	local look, right = camera.CFrame.LookVector, camera.CFrame.RightVector
+	local fl, rt = V(look.X, 0, look.Z), V(right.X, 0, right.Z)
+	if fl.Magnitude > 0.01 then fl = fl.Unit end
+	if rt.Magnitude > 0.01 then rt = rt.Unit end
+	local mv = fl * iy + rt * ix
+	if mv.Magnitude > 1 then mv = mv.Unit end
+	local sp = (obs.pos.Y > 2) and 11 or 7
+	local p = obs.pos + mv * sp * dt
+	local x, z = clamp(p.X, XMIN + 2, XMAX - 2), clamp(p.Z, ZMIN + 2, ZMAX - 2)
+	local y = clamp(p.Y + (up - down) * 4.5 * dt, H(x, z) + 0.5, 45)
+	obs.pos = V(x, y, z)
+	local fy = y
+	if math.abs(fy) < 0.25 then fy = (fy < 0) and -0.25 or 0.25 end   -- nunca exatamente na linha d'água
+	foco.CFrame = CFrame.new(W(V(x, fy, z)))
+end
 local function runAtual()
 	if pl.dead then return nil end
-	return {x = pl.pos.X, y = pl.pos.Y, z = pl.pos.Z, yaw = pl.yaw, vida = pl.vida, fome = pl.fome, ar = pl.ar, calor = pl.calor, fase = fase, faseT = faseT, poison = pl.poison}
+	local pp = (obs.on and obs.plSave) or pl.pos
+	return {x = pp.X, y = pp.Y, z = pp.Z, yaw = pl.yaw, vida = pl.vida, fome = pl.fome, ar = pl.ar, calor = pl.calor, fase = fase, faseT = faseT, poison = pl.poison}
 end
 local function salvar(comPartida)
 	if not remotes then return end
@@ -1383,17 +1554,20 @@ local function atualizarTitulo()
 		bCont.Position = UDim2.new(0.05, 0, 0.12, 250)
 		bPlay.Position = UDim2.new(0.05, 0, 0.12, 314)
 		bCad2.Position = UDim2.new(0.05, 230, 0.12, 314)
+		bObs.Position = UDim2.new(0.05, 440, 0.12, 314)
 		keysL.Position = UDim2.new(0.05, 0, 0.12, 380)
 		if workspace:GetAttribute("TerrenoPronto") then bPlay.Text = "Novo jogo" end
 	else
 		bCont.Visible = false
 		bPlay.Position = UDim2.new(0.05, 0, 0.12, 250)
 		bCad2.Position = UDim2.new(0.05, 230, 0.12, 250)
+		bObs.Position = UDim2.new(0.05, 440, 0.12, 250)
 		keysL.Position = UDim2.new(0.05, 0, 0.12, 316)
 		if workspace:GetAttribute("TerrenoPronto") then bPlay.Text = "Jogar" end
 	end
 end
 local function startGame(continuar)
+	obsSet(false)
 	pl.pos = V(cxAt(-110), -1.6, -110)
 	pl.yaw, pl.vida, pl.fome, pl.ar, pl.calor, pl.poison, pl.dead = 0, 100, 85, 100, 70, 0, false
 	bloom, padCount = 0, 0
@@ -1443,6 +1617,12 @@ local function die(why)
 end
 bPlay.MouseButton1Click:Connect(function() if workspace:GetAttribute("TerrenoPronto") then startGame(false) end end)
 bCont.MouseButton1Click:Connect(function() if workspace:GetAttribute("TerrenoPronto") then startGame(true) end end)
+bObs.MouseButton1Click:Connect(function()
+	if workspace:GetAttribute("TerrenoPronto") then
+		startGame(savedRun ~= nil)
+		obsSet(true)
+	end
+end)
 local confirmaAte = 0
 cadReset.MouseButton1Click:Connect(function()
 	if os.clock() < confirmaAte then
@@ -1469,6 +1649,7 @@ end)
 bMenu.MouseButton1Click:Connect(function() pause(true) end)
 pGo.MouseButton1Click:Connect(function() pause(false) end)
 pNext.MouseButton1Click:Connect(function() setFase(fase + 1) pause(false) end)
+pObs.MouseButton1Click:Connect(function() pause(false) obsSet(not obs.on) end)
 pRestart.MouseButton1Click:Connect(function() startGame(false) end)
 local function toTitle()
 	if not pl.dead then
@@ -1506,7 +1687,7 @@ local function photoMode(on)
 		photoO.Visible = false
 		card.Visible = false
 		hud.Visible = true
-		setVisible(rafael, true)
+		if not obs.on then setVisible(rafael, true) end
 		setCameraNormal()
 	end
 end
@@ -1827,7 +2008,18 @@ local function updateCreatures(dt, t)
 			if flor then py = py + math.sin(b.ph) * dt end
 			b.pos = V(px, clamp(py, gh + 0.5, -0.5), p.Z)
 			local roll = flor and math.sin(b.ph * 2) * 0.8 or math.sin(b.ph) * 0.1
-			pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, math.atan2(dir.X, dir.Z), roll))
+			if b.m.mesh then
+				local alvo = math.atan2(dir.X, dir.Z)
+				local dy = ((alvo - (b.yawS or alvo) + math.pi) % TAU) - math.pi
+				b.yawS = (b.yawS or alvo) + dy * math.min(1, dt * (flor and 3 or 5))
+				local pitch = flor and math.sin(b.ph * 0.7) * 0.5 or -dir.Y * 0.5
+				if (W(b.pos) - camera.CFrame.Position).Magnitude < 60 * S then
+					animarBroad(b.m, t, b.ph, spd / 3.2, flor)
+				end
+				pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, b.yawS, 0) * CFrame.Angles(pitch, 0, roll))
+			else
+				pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, math.atan2(dir.X, dir.Z), roll))
+			end
 		end
 	end
 	for _, c in ipairs(cupulas) do
@@ -2120,7 +2312,9 @@ local function frameStep(dt)
 	table.clear(moveParts)
 	table.clear(moveCFs)
 	if state == "jogo" or state == "foto" then
-		if state == "jogo" then updatePlayer(dt) else updatePlayer(0) end
+		if obs.on then
+			updateObs(state == "jogo" and dt or 0)
+		elseif state == "jogo" then updatePlayer(dt) else updatePlayer(0) end
 	end
 	if state ~= "pausa" and state ~= "caderno" then
 		updateCreatures(dt, tt)
