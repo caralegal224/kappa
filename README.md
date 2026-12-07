@@ -53,3 +53,24 @@ plantas feitas por código e mostra um aviso na tela.
 - **Web:** o mesmo, guardado no navegador (`localStorage`).
 - Na tela inicial aparece **Continuar** quando há uma partida salva. Morrer apaga a partida, não o caderno.
 - O caderno tem o botão **Apagar caderno** (pede um segundo toque para confirmar).
+
+## Modelos 3D próprios (`modelos/`)
+
+As criaturas são **esculpidas por código** (`modelos/escultor.py`): formas simples fundidas com uniões
+suaves (campos de distância), superfície extraída com marching cubes, pintura por vértice seguindo as
+lâminas do Dossiê de Kappa e exportação em `.glb`, em peças separadas para animar
+(cabeça, mandíbula, nadadeiras, cauda).
+
+```bash
+python modelos/gerar_rafael.py                 # gera modelos/saida/rafael.glb
+modelos/enviar.sh modelos/saida/rafael.glb "Kappa - Rafael (Ossipteroth)"   # envia à conta (precisa de asset:write)
+```
+
+Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
+
+| Modelo | ID no Roblox | Triângulos |
+|---|---|---|
+| Rafael (Ossipteroth) | 76918764464092 | ~74 mil |
+
+No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho; na web, o mesmo
+arquivo é carregado com o `GLTFLoader`.

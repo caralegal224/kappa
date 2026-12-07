@@ -625,6 +625,83 @@ foco.Anchored, foco.CanCollide, foco.CanQuery, foco.CanTouch = true, false, fals
 foco.Transparency = 1
 foco.Size = Vector3.new(1, 1, 1)
 foco.Parent = world
+-- Rafael esculpido (modelo próprio enviado à conta). Medidas originais de cada peça, em metros,
+-- usadas para corrigir escala e orientação que o Roblox possa ter mudado na importação.
+local RAFAEL_CENTROS = {
+	Corpo = V(0.000, 0.284, 0.130), Cabeca = V(0.004, 0.339, 2.530), Mandibula = V(0.001, -0.048, 2.693),
+	NadadeiraFE = V(-1.743, -0.035, 0.907), NadadeiraFD = V(1.749, -0.038, 0.914),
+	NadadeiraTE = V(-1.512, -0.029, -1.003), NadadeiraTD = V(1.513, -0.030, -1.010), Cauda = V(0.002, 0.065, -2.225),
+}
+local function makeRafaelMesh(tpl)
+	local clone = tpl:Clone()
+	local found = {}
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") and RAFAEL_CENTROS[d.Name] then found[d.Name] = d end
+	end
+	for nome in pairs(RAFAEL_CENTROS) do
+		if not found[nome] then clone:Destroy() error("peça " .. nome .. " não encontrada no modelo") end
+	end
+	local c0 = found.Corpo.Position
+	local hv = found.Cabeca.Position - c0
+	local Rfix = CFrame.Angles(0, -math.atan2(hv.X, hv.Z), 0)
+	local k = hv.Magnitude / ((RAFAEL_CENTROS.Cabeca - RAFAEL_CENTROS.Corpo).Magnitude * S)
+	if not (k > 0.001 and k < 1000) then clone:Destroy() error("escala inválida") end
+	local m = {model = Instance.new("Model"), parts = {}, offs = {}, base = {}, anim = {}, cf = CFrame.new(), visible = true}
+	m.model.Name = "RafaelEsculpido"
+	local idx = {}
+	for nome, p in pairs(found) do
+		local rel = Rfix * (CFrame.new(-c0) * p.CFrame)
+		local off = CFrame.new(W(RAFAEL_CENTROS.Corpo) + rel.Position / k) * rel.Rotation
+		p.Size = p.Size / k
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Parent = m.model
+		m.parts[#m.parts + 1] = p
+		m.offs[#m.offs + 1] = off
+		m.base[#m.base + 1] = off
+		idx[nome] = #m.parts
+	end
+	clone:Destroy()
+	local head = OFF(0, 0.18, 2.2)
+	m.head = head
+	m.headParts = {idx.Cabeca}
+	animPart(m, idx.Cabeca, head)
+	m.jaw = idx.Mandibula
+	animPart(m, m.jaw, head * OFF(0, -0.12, 0.15))
+	m.fins = {}
+	for _, nome in ipairs({"NadadeiraFE", "NadadeiraFD", "NadadeiraTE", "NadadeiraTD"}) do
+		local i = idx[nome]
+		local sx = (m.offs[i].Position.X >= 0) and 1 or -1
+		local frente = string.sub(nome, -2, -2) == "F"
+		animPart(m, i, OFF(sx * 1.05, -0.02, frente and 0.85 or -1.05))
+		m.fins[#m.fins + 1] = {idx = i, claws = {}, sx = sx}
+	end
+	m.tail = idx.Cauda
+	animPart(m, m.tail, OFF(0, 0, -1.5))
+	m.model.Parent = world
+	return m
+end
+task.spawn(function()
+	local t0 = os.clock()
+	while workspace:GetAttribute("ModelosProntos") == nil and os.clock() - t0 < 60 do task.wait(0.5) end
+	local pasta = game:GetService("ReplicatedStorage"):FindFirstChild("ModelosKappa")
+	if not pasta then return end
+	for _, tpl in ipairs(pasta:GetChildren()) do
+		if tpl:GetAttribute("tipo") == "rafael" then
+			local okM, novo = pcall(makeRafaelMesh, tpl)
+			if okM and novo then
+				local antigo = rafael
+				local estavaVisivel = antigo.visible
+				setVisible(antigo, false)
+				antigo.model:Destroy()
+				if not estavaVisivel then setVisible(novo, false) end
+				rafael = novo
+			else
+				showErr("Aviso (modelo do Rafael): " .. tostring(novo))
+			end
+			break
+		end
+	end
+end)
 local pl = {pos = V(cxAt(-110), -1.6, -110), yaw = 0, vida = 100, fome = 85, ar = 100, calor = 70, mode = "agua", bite = 0, biteT = 0, poison = 0, hurtT = 0, anim = 0, dead = false}
 
 -- ================================================================ ciclo do rio

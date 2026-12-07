@@ -143,6 +143,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -397,7 +398,26 @@ function makeChul(){
 }
 
 // =============================================================== jogador
-const rafael=makeRafael();scene.add(rafael);
+let rafael=makeRafael();scene.add(rafael);
+// Rafael esculpido (o mesmo modelo enviado ao Roblox): troca o modelo de peças quando carregar
+function rafaelEsculpido(gltf){
+  gltf.scene.updateMatrixWorld(true);const byName={};gltf.scene.traverse(o=>{if(o.isMesh)byName[o.name]=o;});
+  const need=['Corpo','Cabeca','Mandibula','NadadeiraFE','NadadeiraFD','NadadeiraTE','NadadeiraTD','Cauda'];
+  if(!need.every(n=>byName[n]))return null;
+  const mat=new THREE.MeshLambertMaterial({vertexColors:true});
+  const take=n=>{const m=byName[n];const g=m.geometry.clone();g.applyMatrix4(m.matrixWorld);
+    const c=g.attributes.color;if(c){const div=c.array instanceof Uint8Array?255:c.array instanceof Uint16Array?65535:1;const rgb=new Float32Array(c.count*3);for(let i=0;i<c.count;i++)for(let k=0;k<3;k++)rgb[i*3+k]=Math.pow(c.array[i*c.itemSize+k]/div,1/2.2);g.setAttribute('color',new THREE.BufferAttribute(rgb,3));}
+    if(!g.attributes.normal)g.computeVertexNormals();return new THREE.Mesh(g,mat);};
+  const piv=(p,mesh)=>{const gr=new THREE.Group();gr.position.copy(p);mesh.position.sub(p);gr.add(mesh);return gr;};
+  const g=new THREE.Group();g.add(take('Corpo'));
+  const H0=V(0,.18,2.2),J0=V(0,.06,2.35);
+  const head=piv(H0,take('Cabeca'));g.add(head);
+  const jaw=new THREE.Group();jaw.position.set(0,-.12,.15);const jm=take('Mandibula');jm.position.sub(J0);jaw.add(jm);head.add(jaw);
+  const fl=[['NadadeiraFE',V(-1.05,-.02,.85)],['NadadeiraFD',V(1.05,-.02,.85)],['NadadeiraTE',V(-1.05,-.02,-1.05)],['NadadeiraTD',V(1.05,-.02,-1.05)]].map(([n,p])=>{const gr=piv(p,take(n));g.add(gr);return gr;});
+  const tail=piv(V(0,0,-1.5),take('Cauda'));g.add(tail);
+  g.userData={head,jaw,fl,tail};return g;
+}
+if(THREE.GLTFLoader)new THREE.GLTFLoader().load('rafael.glb',gl=>{try{const g=rafaelEsculpido(gl);if(g){g.position.copy(rafael.position);g.rotation.copy(rafael.rotation);g.visible=rafael.visible;scene.remove(rafael);rafael=g;scene.add(g);}}catch(e){console.warn(e);}},undefined,()=>{});
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
 
 // =============================================================== entidades

@@ -156,6 +156,8 @@ local MODELOS = {
 	{id = 13503798787, tipo = "folha"},
 	{id = 16879341926, tipo = "rocha", separar = true}, -- pacote: cada rocha vira uma variação
 	{id = 9812053720, tipo = "rocha"},
+	-- modelos próprios, gerados por modelos/gerar_*.py e enviados pela API Open Cloud
+	{id = 76918764464092, tipo = "rafael"},
 }
 local VISUAL = {"BasePart", "Model", "Folder", "SurfaceAppearance", "Decal", "Texture", "SpecialMesh", "Attachment", "WeldConstraint", "Weld", "MaterialVariant"}
 local function visual(o)
