@@ -417,7 +417,9 @@ function rafaelEsculpido(gltf){
   const tail=piv(V(0,0,-1.5),take('Cauda'));g.add(tail);
   g.userData={head,jaw,fl,tail};return g;
 }
-if(THREE.GLTFLoader)new THREE.GLTFLoader().load('rafael.glb',gl=>{try{const g=rafaelEsculpido(gl);if(g){g.position.copy(rafael.position);g.rotation.copy(rafael.rotation);g.visible=rafael.visible;scene.remove(rafael);rafael=g;scene.add(g);}}catch(e){console.warn(e);}},undefined,()=>{});
+function carregarRafael(){if(!THREE.GLTFLoader||!window.RAFAEL_GLB)return;const bin=atob(window.RAFAEL_GLB),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+new THREE.GLTFLoader().parse(buf.buffer,'',gl=>{try{const g=rafaelEsculpido(gl);if(g){g.position.copy(rafael.position);g.rotation.copy(rafael.rotation);g.visible=rafael.visible;scene.remove(rafael);rafael=g;scene.add(g);}}catch(e){console.warn(e);}},()=>{});}
+{const sc=document.createElement('script');sc.src='rafael_glb.js';sc.onload=carregarRafael;document.body.appendChild(sc);}
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
 
 // =============================================================== entidades

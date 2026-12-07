@@ -72,5 +72,5 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 |---|---|---|
 | Rafael (Ossipteroth) | 76918764464092 | ~74 mil |
 
-No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho; na web, o mesmo
-arquivo é carregado com o `GLTFLoader`.
+No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
+`.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.
