@@ -1,0 +1,261 @@
+"""Gera o modelo 3D da Chulnogroth (Palupondicollum nicoleii) em peças animáveis.
+
+Referências: lâminas do Dossiê de Kappa (Episódio VII): a primeira verdadeira titã de Kappa, 15 m e
+22 t. Carapaça baixa e longa; patas como colunas, de elefante; pescoço enorme, anelado, que se curva
+como uma tromba e afina até a cabeça; a cabeça termina num snorkel longo e pontudo (o "chifre"),
+com a boca em bico embaixo; olho azul pequeno; pele marrom-rosada enrugada, manchas esverdeadas e
+uma faixa vermelho-alaranjada na lateral do pescoço e na borda da carapaça.
+
+Unidades em metros, frente para +Z, Y para cima. Origem no chão, sob o centro do corpo.
+Peças: Corpo, Pescoco1..3 (em cadeia), Cabeca, Mandibula, e Coxa/Canela de cada pata.
+Rode:  python modelos/gerar_chulnogroth.py  ->  modelos/saida/chulnogroth.glb
+"""
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from escultor import (Ruido, capsule, ellipsoid, esculpir, exportar, flat, hexrgb, mistura, pintar,
+                      smax, smin, sphere, union)
+
+SAIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "saida")
+os.makedirs(SAIDA, exist_ok=True)
+
+# cadeia do pescoço: P0 (sai da carapaça) -> P1 -> P2 -> H (cabeça)
+P0 = np.array([0.0, 4.6, 4.5])
+P1 = np.array([0.0, 5.9, 6.5])
+P2 = np.array([0.0, 7.1, 8.1])
+H = np.array([0.0, 7.9, 9.4])
+J = H + np.array([0.0, -0.35, 0.7])   # pivô da mandíbula
+RAIOS = [(1.3, 1.08), (1.08, 0.9), (0.9, 0.74)]
+PATAS = {
+    "FE": (np.array([-2.55, 3.6, 3.1]), np.array([-2.8, 1.9, 3.3]), np.array([-2.8, 0.0, 3.2])),
+    "FD": (np.array([2.55, 3.6, 3.1]), np.array([2.8, 1.9, 3.3]), np.array([2.8, 0.0, 3.2])),
+    "TE": (np.array([-2.5, 3.5, -3.3]), np.array([-2.75, 1.85, -3.5]), np.array([-2.75, 0.0, -3.4])),
+    "TD": (np.array([2.5, 3.5, -3.3]), np.array([2.75, 1.85, -3.5]), np.array([2.75, 0.0, -3.4])),
+}
+
+rA, rB, rC = Ruido(seed=31, scale=2.2), Ruido(seed=32, scale=0.9), Ruido(seed=33, scale=5.0)
+rng = np.random.default_rng(9)
+
+PELE = hexrgb("#8a6b64")
+PELE_ESCURA = hexrgb("#5c4846")
+PELE_CLARA = hexrgb("#a8928a")
+VERDOSO = hexrgb("#7d9083")
+FAIXA = hexrgb("#d24a30")
+VENTRE = hexrgb("#a38c7a")
+CASCO = hexrgb("#584540")
+CASCO_CLARO = hexrgb("#7e655c")
+MUSGO = hexrgb("#5b6e3a")
+BICO = hexrgb("#a9b99f")
+BICO_ESCURO = hexrgb("#6e7d66")
+OLHO = hexrgb("#2b6fd2")
+UNHA = hexrgb("#d9cdb6")
+
+
+def seg_param(P, a, b):
+    """Posição ao longo do segmento a->b (0..1) e distância ao eixo."""
+    ab = b - a
+    h = np.clip(((P - a) @ ab) / (ab @ ab), 0, 1)
+    return h, np.linalg.norm(P - (a + h[..., None] * ab), axis=-1)
+
+
+# ============================================================================= corpo
+def topo(x, z):
+    yy = 1 - (x / 3.6) ** 2 - (z / 5.2) ** 2
+    return 4.3 + 2.0 * np.sqrt(np.clip(yy, 0, 1))
+
+
+MUSGOS = []
+while len(MUSGOS) < 15:
+    x, z = rng.uniform(-3, 3), rng.uniform(-4.5, 4)
+    if (x / 3.6) ** 2 + (z / 5.2) ** 2 < 0.8:
+        MUSGOS.append((x, topo(x, z) - 0.08, z, rng.uniform(0.25, 0.55)))
+
+
+def sdf_corpo(P):
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]
+    d = ellipsoid(P, (0, 4.3, 0), (3.6, 2.0, 5.2))                  # carapaça baixa e longa
+    d = smax(d, y - (4.3 + 2.0 * 0.92), 0.6)                         # topo achatado
+    d = smin(d, ellipsoid(P, (0, 3.95, -0.1), (3.85, 0.45, 5.45)), 0.35)  # borda
+    d = smin(d, ellipsoid(P, (0, 3.3, 0.1), (3.1, 1.35, 4.5)), 0.5)       # barriga
+    # placas da carapaça (sulcos rasos) e textura áspera
+    sulco = np.minimum(np.abs(np.sin(x * 1.15)), np.abs(np.sin(z * 0.95 + 0.4)))
+    d += 0.035 * (sulco < 0.1) * (y > 4.9)
+    for (mx, my, mz, r) in MUSGOS:                                  # tufos de musgo
+        d = smin(d, ellipsoid(P, (mx, my - r * 0.2, mz), (r * 1.3, r * 0.32, r * 1.3)), 0.12)
+    d = smin(d, capsule(P, P0 + (0, -0.2, -0.6), P0 + (0, 0.0, 0.4), 1.4, 1.32), 0.4)   # base do pescoço
+    d = smin(d, capsule(P, (0, 3.6, -4.9), (0, 2.6, -7.3), 0.85, 0.15), 0.4)           # cauda grossa
+    for (S0, K, F) in PATAS.values():
+        d = smin(d, sphere(P, S0, 1.0), 0.45)                       # ombros e quadris
+    d += 0.04 * rA(P) + 0.015 * rC(P)
+    return d
+
+
+def cor_corpo(v, n):
+    x, y, z = v[:, 0], v[:, 1], v[:, 2]
+    c = mistura(CASCO, CASCO_CLARO, 0.35 + 0.5 * rB(v))
+    c = np.where((rA(v * 1.4) > 0.3)[:, None], mistura(c, PELE_ESCURA, 0.55), c)
+    c = np.where((rC(v * 0.8) > 0.45)[:, None], mistura(c, CASCO_CLARO, 0.5), c)
+    for (mx, my, mz, r) in MUSGOS:
+        dist = np.linalg.norm(v - np.array([mx, my, mz]), axis=1)
+        c = np.where(((dist < r * 1.5) & (rC(v * 2) > -0.3))[:, None], mistura(c, MUSGO, 0.8), c)
+    borda = (y > 3.9 + 0.06 * rC(v)) & (y < 4.08 + 0.06 * rC(v)) & (n[:, 1] < 0.5)
+    c = np.where(borda[:, None], mistura(c, FAIXA, 0.85), c)
+    pele = (y < 3.6) | (z > 4.4) | (z < -5.0)
+    cp = mistura(PELE, PELE_ESCURA, 0.3 + 0.45 * rB(v * 1.5))
+    cp = np.where((n[:, 1] < -0.4)[:, None], mistura(cp, VENTRE, 0.7), cp)
+    return np.where(pele[:, None], cp, c)
+
+
+# ============================================================================= pescoço anelado (3 segmentos)
+CADEIA = [(P0, P1), (P1, P2), (P2, H)]
+
+
+def sdf_pescoco(i):
+    a, b = CADEIA[i]
+    ra, rb = RAIOS[i]
+    def f(P):
+        d = capsule(P, a - (b - a) * 0.08, b + (b - a) * 0.08, ra, rb)
+        h, _ = seg_param(P, a, b)
+        s = h * np.linalg.norm(b - a)
+        d += 0.022 * np.abs(np.sin(s * 4.2 + i * 1.3)) * (0.7 + 0.3 * rB(P * 2))   # anéis do pescoço
+        d += 0.025 * rA(P * 1.3) + 0.01 * rC(P)
+        return d
+    return f
+
+
+def cor_pescoco(i):
+    a, b = CADEIA[i]
+    def f(v, n):
+        c = mistura(PELE, PELE_CLARA, 0.3 + 0.5 * rB(v * 1.5))
+        h, _ = seg_param(v, a, b)
+        s = h * np.linalg.norm(b - a)
+        anel = np.abs(np.sin(s * 4.2 + i * 1.3)) < 0.25
+        c = np.where(anel[:, None], mistura(c, PELE_ESCURA, 0.45), c)
+        c = np.where((np.abs(v[:, 0]) > 0.45 * (RAIOS[i][0] + RAIOS[i][1]) * 0.5)[:, None] & (rA(v * 2) > 0.1)[:, None],
+                     mistura(c, VERDOSO, 0.45), c)
+        lateral = (np.abs(n[:, 1] - 0.05 * rC(v)) < 0.1) & (np.abs(n[:, 0]) > 0.75)   # linha vermelha fina na lateral
+        c = np.where(lateral[:, None], mistura(c, FAIXA, 0.8), c)
+        c = np.where((n[:, 1] < -0.45)[:, None], mistura(c, VENTRE, 0.6), c)
+        return c
+    return f
+
+
+# ============================================================================= cabeça com snorkel
+OLHOS = [H + np.array([sx * 0.56, 0.22, 0.75]) for sx in (-1, 1)]
+
+
+def sdf_cabeca(P):
+    d = union([
+        capsule(P, H + (0, -0.05, -0.25), H + (0, 0.05, 0.9), 0.78, 0.6),        # crânio alongado
+        capsule(P, H + (0, 0.2, 0.7), H + (0, 0.75, 2.0), 0.5, 0.24),             # snorkel que afina
+        capsule(P, H + (0, 0.75, 1.95), H + (0, 1.05, 2.55), 0.24, 0.06),          # ponta do "chifre"
+        ellipsoid(P, H + (0, -0.2, 0.95), (0.55, 0.4, 0.55)),                      # focinho sobre a boca
+    ], 0.3)
+    d = smin(d, capsule(P, H + (0, -0.45, 1.05), H + (0, -0.5, 1.45), 0.32, 0.12), 0.15)   # bico superior
+    d += 0.03 * np.abs(np.sin((P[..., 2] - H[2]) * 9)) * (P[..., 2] < H[2] + 0.6)          # rugas da nuca
+    for o in OLHOS:
+        d = smax(d, -sphere(P, o, 0.13), 0.04)
+        d = smin(d, sphere(P, o, 0.1), 0.01)
+        d = smin(d, capsule(P, o + (0, 0.12, -0.08), o + (0, 0.14, 0.12), 0.07, 0.05), 0.05)   # pálpebra
+    nar = H + np.array([0, 1.02, 2.5])                                   # narinas na ponta do snorkel
+    d = smax(d, -sphere(P, nar + (0.06, 0, 0), 0.045), 0.01)
+    d = smax(d, -sphere(P, nar + (-0.06, 0, 0), 0.045), 0.01)
+    d = smax(d, -flat(lambda q: capsule(q, J + (0, -0.05, -0.2), J + (0, -0.1, 0.8), 0.32, 0.12), P, J, (0.9, 0.55, 1)), 0.05)  # boca
+    return d + 0.02 * rA(P * 1.5) + 0.008 * rC(P)
+
+
+def cor_cabeca(v, n):
+    loc = v - H
+    c = mistura(PELE, PELE_CLARA, 0.3 + 0.5 * rB(v * 2))
+    c = np.where((rA(v * 2.5) > 0.35)[:, None], mistura(c, VERDOSO, 0.5), c)
+    c = np.where((loc[:, 2] > 1.4)[:, None], mistura(c, PELE_ESCURA, np.clip((loc[:, 2] - 1.4) * 0.8, 0, 0.7)), c)   # snorkel escurece
+    lateral = (np.abs(n[:, 1]) < 0.1) & (np.abs(n[:, 0]) > 0.75) & (loc[:, 2] < 0.6)
+    c = np.where(lateral[:, None], mistura(c, FAIXA, 0.7), c)
+    for o in OLHOS:
+        dist = np.linalg.norm(v - o, axis=1)
+        c = np.where((dist < 0.105)[:, None], OLHO, c)
+        c = np.where((dist < 0.105)[:, None] & (np.abs(np.abs(loc[:, 0]) - 0.655) < 0.02)[:, None], hexrgb("#0c1424"), c)
+    bico = (loc[:, 1] < -0.3) & (loc[:, 2] > 0.85)
+    return np.where(bico[:, None], mistura(BICO, BICO_ESCURO, 0.3 + 0.4 * rB(v * 4)), c)
+
+
+def sdf_mandibula(P):
+    d = flat(lambda q: capsule(q, J + (0, -0.08, -0.25), J + (0, -0.2, 0.75), 0.36, 0.13), P, J + (0, -0.15, 0.25), (0.88, 0.55, 1))
+    return d + 0.01 * rA(P * 2)
+
+
+def cor_mandibula(v, n):
+    loc = v - J
+    c = mistura(PELE_CLARA, VENTRE, 0.4)
+    return np.where((loc[:, 2] > 0.2)[:, None], mistura(BICO, BICO_ESCURO, 0.35), c)
+
+
+# ============================================================================= patas-coluna
+def sdf_coxa(S0, K):
+    def f(P):
+        d = capsule(P, S0, K, 1.0, 0.82)
+        d = smin(d, ellipsoid(P, S0 + (K - S0) * 0.35, (1.02, 1.1, 1.0)), 0.3)
+        h, _ = seg_param(P, S0, K)
+        d += 0.012 * np.abs(np.sin(h * np.linalg.norm(K - S0) * 6 + 2 * rB(P))) # dobras irregulares
+        return d + 0.03 * rA(P * 1.2)
+    return f
+
+
+def sdf_canela(K, F):
+    def f(P):
+        d = capsule(P, K, F + (0, 0.35, 0), 0.82, 0.86)                   # coluna, alarga na base
+        d = smin(d, ellipsoid(P, F + (0, 0.22, 0.05), (0.98, 0.34, 1.02)), 0.25)   # pé redondo
+        for k in range(5):                                                 # unhas, como de elefante
+            a = (k - 2) * 0.42
+            u = F + np.array([np.sin(a) * 0.9, 0.12, np.cos(a) * 0.9 + 0.05])
+            d = smin(d, ellipsoid(u, u, (0.16, 0.13, 0.12)) if False else ellipsoid(P, u, (0.17, 0.13, 0.13)), 0.05)
+        h, _ = seg_param(P, K, F)
+        d += 0.014 * np.abs(np.sin(h * np.linalg.norm(K - F) * 7 + 2.5 * rB(P))) * (h < 0.85)   # rugas da pele
+        return d + 0.03 * rA(P * 1.2)
+    return f
+
+
+def cor_perna(F=None):
+    def f(v, n):
+        c = mistura(PELE, PELE_ESCURA, 0.3 + 0.5 * rB(v * 1.6))
+        c = np.where((rA(v * 1.8) > 0.4)[:, None], mistura(c, VERDOSO, 0.35), c)
+        if F is not None:
+            for k in range(5):
+                a = (k - 2) * 0.42
+                u = F + np.array([np.sin(a) * 0.9, 0.12, np.cos(a) * 0.9 + 0.05])
+                c = np.where((np.linalg.norm(v - u, axis=1) < 0.2)[:, None], UNHA, c)
+        return c
+    return f
+
+
+def main():
+    partes = {}
+    print("corpo…")
+    partes["Corpo"] = pintar(esculpir(sdf_corpo, (-4.6, 1.4, -8.0), (4.6, 7.0, 6.1), 0.055, 32000), cor_corpo)
+    for i in range(3):
+        a, b = CADEIA[i]
+        lo, hi = np.minimum(a, b) - 1.5, np.maximum(a, b) + 1.5
+        print(f"pescoço {i + 1}…")
+        partes[f"Pescoco{i + 1}"] = pintar(esculpir(sdf_pescoco(i), lo, hi, 0.035, 11000), cor_pescoco(i))
+    print("cabeça…")
+    partes["Cabeca"] = pintar(esculpir(sdf_cabeca, H + (-1.0, -1.1, -1.2), H + (1.0, 1.4, 2.8), 0.022, 22000), cor_cabeca)
+    partes["Mandibula"] = pintar(esculpir(sdf_mandibula, J + (-0.6, -0.65, -0.7), J + (0.6, 0.2, 1.05), 0.02, 4000), cor_mandibula)
+    for nome, (S0, K, F) in PATAS.items():
+        print("pata", nome, "…")
+        lo, hi = np.minimum(S0, K) - 1.3, np.maximum(S0, K) + 1.3
+        partes["Coxa" + nome] = pintar(esculpir(sdf_coxa(S0, K), lo, hi, 0.04, 6000), cor_perna())
+        lo, hi = np.minimum(K, F) - np.array([1.3, 0.1, 1.3]), np.maximum(K, F) + np.array([1.3, 1.0, 1.4])
+        partes["Canela" + nome] = pintar(esculpir(sdf_canela(K, F), lo, hi, 0.035, 8000), cor_perna(F))
+    tris = exportar(partes, os.path.join(SAIDA, "chulnogroth.glb"))
+    print("OK -> modelos/saida/chulnogroth.glb", tris, "triângulos")
+    for nome, m in partes.items():
+        b = m.bounds
+        c = (b[0] + b[1]) / 2
+        print(f"  {nome:10s} centro=({c[0]:.3f},{c[1]:.3f},{c[2]:.3f}) tris={len(m.faces)}")
+
+
+if __name__ == "__main__":
+    main()

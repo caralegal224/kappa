@@ -74,6 +74,7 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Rafael (Ossipteroth) | 76918764464092 | ~74 mil |
 | Grande Tambor-mordedor (pernas em coxa + canela) | 98128301260449 | ~77 mil |
 | Gulmar (pescoço e cabeça articulados; filhotes usam o mesmo modelo a 35%) | 74270913077560 | ~53 mil |
+| Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, mandíbula que mastiga, patas com joelho) | 98663478354524 | ~147 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.

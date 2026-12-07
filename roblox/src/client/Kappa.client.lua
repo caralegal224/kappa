@@ -808,6 +808,68 @@ local function animarGulmar(m, t, modo, fase)
 	m.offs[m.head] = cH * m.locH
 	m.offs[m.jaw] = cH * (m.Hpiv:Inverse() * m.Jpiv) * CFrame.Angles(jaw, 0, 0) * m.locJ
 end
+-- Chulnogroth esculpida: pescoço em três segmentos (curva como uma tromba) e patas-coluna
+local CHUL_CENTROS = {
+	Corpo = V(0.005, 4.093, -0.648), Pescoco1 = V(-0.002, 5.133, 5.387), Pescoco2 = V(0.002, 6.418, 7.214), Pescoco3 = V(0.003, 7.420, 8.671),
+	Cabeca = V(-0.005, 8.043, 10.192), Mandibula = V(0.002, 7.439, 10.229),
+	CoxaFE = V(-2.609, 2.835, 3.161), CanelaFE = V(-2.801, 1.303, 3.245), CoxaFD = V(2.612, 2.839, 3.151), CanelaFD = V(2.800, 1.300, 3.242),
+	CoxaTE = V(-2.567, 2.768, -3.348), CanelaTE = V(-2.754, 1.285, -3.356), CoxaTD = V(2.560, 2.756, -3.353), CanelaTD = V(2.749, 1.282, -3.357),
+}
+local CHUL_PATAS = {
+	{"FE", OFF(-2.55, 3.6, 3.1), OFF(-2.8, 1.9, 3.3)}, {"FD", OFF(2.55, 3.6, 3.1), OFF(2.8, 1.9, 3.3)},
+	{"TE", OFF(-2.5, 3.5, -3.3), OFF(-2.75, 1.85, -3.5)}, {"TD", OFF(2.5, 3.5, -3.3), OFF(2.75, 1.85, -3.5)},
+}
+local function makeChulMesh(tpl)
+	local m, idx = buildRig(tpl, CHUL_CENTROS, "Corpo", "Cabeca", "ChulnogrothEsculpida")
+	m.piv = {OFF(0, 4.6, 4.5), OFF(0, 5.9, 6.5), OFF(0, 7.1, 8.1), OFF(0, 7.9, 9.4)}   -- P0, P1, P2, cabeça
+	m.Jpiv = OFF(0, 7.55, 10.1)
+	m.seg = {idx.Pescoco1, idx.Pescoco2, idx.Pescoco3, idx.Cabeca}
+	m.loc = {}
+	for i = 1, 4 do m.loc[i] = m.piv[i]:Inverse() * m.base[m.seg[i]] end
+	m.jaw = idx.Mandibula
+	m.locJ = m.Jpiv:Inverse() * m.base[m.jaw]
+	m.pernas = {}
+	for _, pt in ipairs(CHUL_PATAS) do
+		local coxa, canela = idx["Coxa" .. pt[1]], idx["Canela" .. pt[1]]
+		animPart(m, coxa, pt[2])
+		m.pernas[#m.pernas + 1] = {coxa = coxa, canela = canela, S = pt[2], K = pt[3], locK = pt[3]:Inverse() * m.base[canela]}
+	end
+	m.theta, m.step = 0, 0
+	return m
+end
+-- passada pesada, pescoço que leva o snorkel até a superfície, e o pastar (varre, acena e mastiga)
+local function animarChul(m, t, dt, bed, pastando, andando)
+	if andando then m.step = m.step + dt * 1.4 end
+	for i, pn in ipairs(m.pernas) do
+		local ph = (i == 1 or i == 4) and 0 or math.pi
+		local sw = andando and math.sin(m.step + ph) * 0.16 or 0
+		local lift = andando and math.max(0, math.cos(m.step + ph)) * 0.22 or 0
+		local cS = pn.S * CFrame.Angles(sw, 0, 0)
+		m.offs[pn.coxa] = cS * m.anim[pn.coxa].loc
+		m.offs[pn.canela] = cS * (pn.S:Inverse() * pn.K) * CFrame.Angles(lift, 0, 0) * pn.locK
+	end
+	-- quanto o pescoço precisa baixar (ou subir) para a ponta do snorkel ficar na linha d'água
+	local L, phi = 8.7, math.atan2(4.4, 7.5)
+	local alvoY = -0.25 - bed - 4.6
+	local theta = phi - math.asin(clamp(alvoY / L, -0.95, 0.95))
+	m.theta = lerp(m.theta, theta, math.min(1, dt * 0.8))
+	local yaw = pastando and math.sin(t * 0.45) * 0.35 or math.sin(t * 0.2) * 0.12
+	local aceno = pastando and math.sin(t * 1.1) * 0.08 or 0
+	local parts = {0.6, 0.25, 0.15}
+	local cf = CFrame.new()
+	local prev = CFrame.new()
+	for i = 1, 3 do
+		local rel = (i == 1) and m.piv[1] or (m.piv[i - 1]:Inverse() * m.piv[i])
+		cf = cf * rel * CFrame.Angles(m.theta * parts[i] + aceno * 0.3, yaw / 3, 0)
+		m.offs[m.seg[i]] = cf * m.loc[i]
+	end
+	local hcf = cf * (m.piv[3]:Inverse() * m.piv[4]) * CFrame.Angles(-m.theta * 0.6 + aceno, yaw * 0.3, 0)
+	m.offs[m.seg[4]] = hcf * m.loc[4]
+	local jaw = pastando and math.max(0, math.sin(t * 3.5)) * 0.32 or 0.03 + 0.03 * math.sin(t)
+	m.offs[m.jaw] = hcf * (m.piv[4]:Inverse() * m.Jpiv) * CFrame.Angles(jaw, 0, 0) * m.locJ
+	m.headOff = hcf * OFF(0, -0.3, 1.2)   -- a boca, para abrir clareiras no tapete
+	return andando and math.abs(math.sin(m.step)) * 0.04 or 0
+end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 local function animarTambor(tb, t)
 	local m = tb.m
@@ -872,6 +934,16 @@ task.spawn(function()
 				end
 			end)
 			if not okG then showErr("Aviso (modelo da Gulmar): " .. tostring(errG)) end
+		end
+		if tpl:GetAttribute("tipo") == "chul" then
+			local okC, novoC = pcall(makeChulMesh, tpl)
+			if okC and novoC then
+				setVisible(chul.m, false)
+				chul.m.model:Destroy()
+				chul.m = novoC
+			else
+				showErr("Aviso (modelo da Chulnogroth): " .. tostring(novoC))
+			end
 		end
 		if tpl:GetAttribute("tipo") == "folha_leve" then
 			-- o tapete da floração passa a usar a vitória-régia leve da Creator Store
@@ -1808,6 +1880,14 @@ local function updateCreatures(dt, t)
 	chul.pos = V(cx, bed - 0.4, cz)
 	local dz = 0.8 * chul.dir
 	local ang = math.atan2(cxAt(cz + dz) - cx, dz)
+	if chul.m.mesh then
+		local pastando = bloom > 0.2
+		chul.pos = V(cx, bed - 0.1, cz)
+		local bob = animarChul(chul.m, t, dt, bed, pastando, true)
+		local ccf = CFrame.new(W(chul.pos + V(0, bob, 0))) * CFrame.Angles(0, ang, 0)
+		pose(chul.m, ccf)
+		chul.headPos = (ccf * chul.m.headOff).Position / S
+	else
 	for i, l in ipairs(chul.m.legs) do
 		local ph = (i == 1 or i == 4) and 0 or math.pi
 		setAnim(chul.m, l, CFrame.Angles(math.sin(t * 1.2 + ph) * 0.18, 0, 0))
@@ -1819,8 +1899,9 @@ local function updateCreatures(dt, t)
 	for _, i in ipairs(chul.m.headParts) do setAnim(chul.m, i, nrot) end
 	local ccf = CFrame.new(W(chul.pos)) * CFrame.Angles(0, ang, 0)
 	pose(chul.m, ccf)
-	local hp = (ccf * chul.m.anim[chul.m.headParts[1]].pivot * nrot * chul.m.anim[chul.m.headParts[1]].loc).Position / S
-	chul.headPos = hp
+	chul.headPos = (ccf * chul.m.anim[chul.m.headParts[1]].pivot * nrot * chul.m.anim[chul.m.headParts[1]].loc).Position / S
+	end
+	local hp = chul.headPos
 	chul.clearT = chul.clearT - dt
 	if chul.clearT <= 0 and bloom > 0 then
 		chul.clearT = 0.6
@@ -1829,7 +1910,7 @@ local function updateCreatures(dt, t)
 	if (chul.pos - pl.pos).Magnitude < 14 then once("chul", "Uma Chulnogroth, a titã de Kappa. Ao pastar, ela abre o tapete, e salva quem está preso embaixo sem perceber.", 6) end
 	local off = pl.pos - chul.pos
 	off = V(off.X, 0, off.Z)
-	if off.Magnitude < 5.5 and off.Magnitude > 0.01 then pl.pos = pl.pos + off.Unit * dt * 4 end
+	if off.Magnitude < 6 and off.Magnitude > 0.01 then pl.pos = pl.pos + off.Unit * dt * 4 end
 end
 
 -- ================================================================ mundo: fase, floração, clima

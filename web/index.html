@@ -467,12 +467,41 @@ function animarGulmar(obj,t,modo,fase){
   else if(modo==='come'){pN=.75+Math.sin(t*3+fase)*.15;pH=.45+Math.max(0,Math.sin(t*3+fase))*.2;yN=Math.sin(t*.7+fase)*.2;jaw=Math.max(0,Math.sin(t*6+fase))*.6;}
   u.neck.rotation.set(pN,yN,0);u.head.rotation.set(pH,yN*.4,0);u.jaw.rotation.x=jaw;
 }
+// Chulnogroth esculpida: pescoço em três segmentos (curva como uma tromba) e patas-coluna
+function chulEsculpida(P){
+  const need=['Corpo','Pescoco1','Pescoco2','Pescoco3','Cabeca','Mandibula','CoxaFE','CanelaFE','CoxaFD','CanelaFD','CoxaTE','CanelaTE','CoxaTD','CanelaTD'];if(!need.every(n=>P[n]))return null;
+  const mesh=(n,piv)=>{const m=new THREE.Mesh(P[n].g,P[n].mat);if(piv)m.position.sub(piv);return m;};
+  const g=new THREE.Group();g.add(mesh('Corpo'));
+  const PV=[V(0,4.6,4.5),V(0,5.9,6.5),V(0,7.1,8.1),V(0,7.9,9.4)],J0=V(0,7.55,10.1);
+  const nomes=['Pescoco1','Pescoco2','Pescoco3','Cabeca'];let parent=g,prevP=V(0,0,0);const seg=[];
+  for(let i=0;i<4;i++){const gr=new THREE.Group();gr.position.copy(PV[i]).sub(prevP);gr.add(mesh(nomes[i],PV[i]));parent.add(gr);seg.push(gr);parent=gr;prevP=PV[i];}
+  const jaw=new THREE.Group();jaw.position.copy(J0).sub(PV[3]);jaw.add(mesh('Mandibula',J0));seg[3].add(jaw);
+  const boca=new THREE.Object3D();boca.position.set(0,-.3,1.2);seg[3].add(boca);
+  const pernas=[['FE',V(-2.55,3.6,3.1),V(-2.8,1.9,3.3)],['FD',V(2.55,3.6,3.1),V(2.8,1.9,3.3)],['TE',V(-2.5,3.5,-3.3),V(-2.75,1.85,-3.5)],['TD',V(2.5,3.5,-3.3),V(2.75,1.85,-3.5)]].map(([n,Sp,K])=>{
+    const coxa=new THREE.Group();coxa.position.copy(Sp);coxa.add(mesh('Coxa'+n,Sp));g.add(coxa);
+    const canela=new THREE.Group();canela.position.copy(K).sub(Sp);canela.add(mesh('Canela'+n,K));coxa.add(canela);return {coxa,canela};});
+  g.userData={esculpida:true,seg,jaw,boca,pernas,theta:0,step:0};return g;
+}
+// passada pesada, pescoço que leva o snorkel até a superfície, e o pastar (varre, acena e mastiga)
+function animarChul(obj,t,dt,bed,pastando){
+  const u=obj.userData;u.step+=dt*1.4;
+  u.pernas.forEach((pn,i)=>{const ph=(i===0||i===3)?0:Math.PI;pn.coxa.rotation.x=Math.sin(u.step+ph)*.16;pn.canela.rotation.x=Math.max(0,Math.cos(u.step+ph))*.22;});
+  const L=8.7,phi=Math.atan2(4.4,7.5),alvoY=-.25-bed-4.6;
+  const theta=phi-Math.asin(clamp(alvoY/L,-.95,.95));u.theta=lerp(u.theta,theta,Math.min(1,dt*.8));
+  const yaw=pastando?Math.sin(t*.45)*.35:Math.sin(t*.2)*.12,aceno=pastando?Math.sin(t*1.1)*.08:0;
+  [.6,.25,.15].forEach((p,i)=>u.seg[i].rotation.set(u.theta*p+aceno*.3,yaw/3,0));
+  u.seg[3].rotation.set(-u.theta*.6+aceno,yaw*.3,0);
+  u.jaw.rotation.x=pastando?Math.max(0,Math.sin(t*3.5))*.32:.03+.03*Math.sin(t);
+  return Math.abs(Math.sin(u.step))*.04;
+}
 function carregarRafael(){
 new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCodeAt(0)).buffer,'',gl=>{try{const g=rafaelEsculpido(gl);if(g){g.position.copy(rafael.position);g.rotation.copy(rafael.rotation);g.visible=rafael.visible;scene.remove(rafael);rafael=g;scene.add(g);}}catch(e){console.warn(e);}},()=>{});}
 {const sc=document.createElement('script');sc.src='rafael_glb.js';sc.onload=()=>{if(THREE.GLTFLoader&&window.RAFAEL_GLB)carregarRafael();};document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='gulmar_glb.js';sc.onload=()=>lerGlb(window.GULMAR_GLB,gl=>{try{const P=pecasGlb(gl);
   const troca=(holder,esc)=>{const g=gulmarEsculpida(P,esc);if(!g)return;g.position.copy(holder.obj.position);g.rotation.copy(holder.obj.rotation);g.visible=holder.obj.visible;scene.remove(holder.obj);holder.obj=g;scene.add(g);};
   gulmars.forEach(gm=>{troca(gm,1);gm.kids.forEach(k=>troca(k,.35));});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
+{const sc=document.createElement('script');sc.src='chul_glb.js';sc.onload=()=>lerGlb(window.CHUL_GLB,gl=>{try{const g=chulEsculpida(pecasGlb(gl));
+  if(g){g.position.copy(chul.obj.position);g.rotation.copy(chul.obj.rotation);scene.remove(chul.obj);chul.obj=g;scene.add(g);}}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
   tambores.forEach(tb=>{const g=tamborEsculpido(P);if(!g)return;g.position.copy(tb.obj.position);g.rotation.copy(tb.obj.rotation);g.visible=tb.obj.visible;scene.remove(tb.obj);tb.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
@@ -800,15 +829,17 @@ function updateCreatures(dt,t){
   // Chulnogroth
   chul.z+=chul.dir*dt*.9;if(chul.z>130)chul.dir=-1;if(chul.z<-130)chul.dir=1;
   const cz=chul.z,cx=cxAt(cz),bed=H(cx,cz);chul.pos.set(cx,bed,cz);
-  const dz=.8*chul.dir,ang=Math.atan2(cxAt(cz+dz)-cx,dz);chul.obj.position.set(cx,bed-.4,cz);chul.obj.rotation.y=ang;
-  const reach=clamp((-bed-6)*.12,-.25,.3),u=chul.obj.userData;
-  u.segs.forEach((s,i)=>{s.rotation.x=(i===0?-.15:-.02)+reach*.2+Math.sin(t*.6+i)*.02;});
-  u.legs.forEach((l,i)=>{l.rotation.x=Math.sin(t*1.2+(i===0||i===3?0:Math.PI))*.18;});
-  const hw=u.head.getWorldPosition(new THREE.Vector3());chul.headPos=hw;
+  const dz=.8*chul.dir,ang=Math.atan2(cxAt(cz+dz)-cx,dz);chul.obj.rotation.y=ang;
+  const u=chul.obj.userData;let hw;
+  if(u.esculpida){const bob=animarChul(chul.obj,t,dt,bed,bloom>.2);chul.obj.position.set(cx,bed-.1+bob,cz);chul.obj.updateMatrixWorld(true);hw=u.boca.getWorldPosition(new THREE.Vector3());}
+  else{chul.obj.position.set(cx,bed-.4,cz);const reach=clamp((-bed-6)*.12,-.25,.3);
+    u.segs.forEach((s,i)=>{s.rotation.x=(i===0?-.15:-.02)+reach*.2+Math.sin(t*.6+i)*.02;});
+    u.legs.forEach((l,i)=>{l.rotation.x=Math.sin(t*1.2+(i===0||i===3?0:Math.PI))*.18;});hw=u.head.getWorldPosition(new THREE.Vector3());}
+  chul.headPos=hw;
   chul.clearT-=dt;if(chul.clearT<=0&&bloom>0){chul.clearT=.6;clearAround(hw.x,hw.z,5,40);}
   if(chul.obj.position.distanceTo(pl.pos)<14)once('chul','Uma Chulnogroth, a titã de Kappa. Ao pastar, ela abre o tapete, e salva quem está preso embaixo sem perceber.',6);
   // empurrão do corpo da titã
-  const off=pl.pos.clone().sub(chul.obj.position);off.y=0;if(off.length()<5.5){off.normalize();pl.pos.addScaledVector(off,dt*4);}
+  const off=pl.pos.clone().sub(chul.obj.position);off.y=0;if(off.length()<6){off.normalize();pl.pos.addScaledVector(off,dt*4);}
 }
 
 // =============================================================== mundo: fase, chuva, água, câmera
