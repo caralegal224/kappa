@@ -117,8 +117,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     <h1>Kappa</h1>
     <h2>O Mundo das Tartarugas · A Saga de Rafael</h2>
     <p>Bacia do Mybos, Litocariano. Uma curva de rio de água escura, turva e viva. Você é Rafael, um Ossipteroth ainda não adulto: o predador que esmaga presas blindadas. Sobreviva ao ciclo do rio e registre a vida do pântano no caderno de campo.</p>
-    <div class="row"><button class="btn big" id="bPlay">Jogar</button><button class="btn ghost" id="bCad2">Caderno de campo</button></div>
-    <div class="keys">Celular: joystick para nadar, arraste a tela para olhar. Teclado: W A S D, Espaço sobe, Shift desce, E morde, F foto, C caderno, Esc pausa. Protótipo v0.1.</div>
+    <div class="row"><button class="btn big hide" id="bCont">Continuar</button><button class="btn big" id="bPlay">Jogar</button><button class="btn ghost" id="bCad2">Caderno de campo</button></div>
+    <div class="keys">Celular: joystick para nadar, arraste a tela para olhar. Teclado: W A S D, Espaço sobe, Shift desce, E morde, F foto, C caderno, Esc pausa. Protótipo v0.2. O jogo salva sozinho neste navegador.</div>
   </div>
 </div>
 
@@ -139,7 +139,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <h2 class="t">Caderno de campo</h2>
   <div id="cadCount" style="color:var(--muted)"></div>
   <div id="cadList"></div>
-  <div class="row" style="margin-top:14px"><button class="btn big" id="cadClose">Fechar</button></div>
+  <div class="row" style="margin-top:14px"><button class="btn big" id="cadClose">Fechar</button><button class="btn ghost" id="cadReset">Apagar caderno</button></div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -180,6 +180,8 @@ const ESPmap=Object.fromEntries(ESP.map(e=>[e.id,e]));
 let caderno={rafael:true};
 try{const s=JSON.parse(localStorage.getItem('kappa-caderno')||'null');if(s)caderno=Object.assign(caderno,s);}catch(e){}
 function saveCad(){try{localStorage.setItem('kappa-caderno',JSON.stringify(caderno));}catch(e){}}
+let savedRun=null;try{savedRun=JSON.parse(localStorage.getItem('kappa-partida')||'null');}catch(e){}
+function saveRun(run){savedRun=run;try{if(run)localStorage.setItem('kappa-partida',JSON.stringify(run));else localStorage.removeItem('kappa-partida');}catch(e){}}
 
 // =============================================================== geografia do Mybos
 const ZMIN=-150,ZMAX=150,XMIN=-100,XMAX=100;
@@ -516,21 +518,30 @@ window.addEventListener('keyup',e=>{input.keys[e.code]=false;});
 
 // =============================================================== estados
 let state='titulo',prevState='jogo';
-function startGame(fresh){
+function runAtual(){return pl.dead?null:{x:pl.pos.x,y:pl.pos.y,z:pl.pos.z,yaw:pl.yaw,vida:pl.vida,fome:pl.fome,ar:pl.ar,calor:pl.calor,poison:pl.poison,fase,faseT};}
+function updTitle(){$('bCont').classList.toggle('hide',!savedRun);$('bPlay').textContent=savedRun?'Novo jogo':'Jogar';$('bPlay').classList.toggle('ghost',!!savedRun);}
+function startGame(fresh,continuar){
   audioInit();if(AC&&AC.state==='suspended')AC.resume();
-  if(fresh){Object.assign(pl,{pos:V(cxAt(-110),-1.6,-110),yaw:0,vida:100,fome:85,ar:100,calor:70,mode:'agua',poison:0,dead:false});bloom=0;padMesh.count=0;cells.forEach(c=>{if(c.cleared>0){c.cleared=0;setCellVisible(c,true);}});setFase(0);}
+  if(fresh){Object.assign(pl,{pos:V(cxAt(-110),-1.6,-110),yaw:0,vida:100,fome:85,ar:100,calor:70,mode:'agua',poison:0,dead:false});bloom=0;padMesh.count=0;cells.forEach(c=>{if(c.cleared>0){c.cleared=0;setCellVisible(c,true);}});setFase(0);
+    const r=continuar&&savedRun;if(r){pl.pos.set(clamp(r.x,XMIN+3,XMAX-3),r.y,clamp(r.z,ZMIN+3,ZMAX-3));Object.assign(pl,{yaw:r.yaw,vida:Math.max(10,r.vida),fome:r.fome,ar:r.ar,calor:r.calor,poison:r.poison||0});setFase(r.fase||0);faseT=r.faseT||0;toast('Partida retomada. '+FASES[fase].msg,6);}}
   ['title','dead','pause','cad'].forEach(i=>$(i).classList.add('hide'));$('hud').classList.remove('hide');state='jogo';
 }
 function pause(on){if(on){state='pausa';$('pause').classList.remove('hide');$('pInfo').textContent='Fase: '+FASES[fase].n+'. Caderno: '+cadCount()+'/'+ESP.length+' espécies.';}else{$('pause').classList.add('hide');state='jogo';}}
 function openCad(){prevState=state;renderCad();$('cad').classList.remove('hide');state='caderno';}
 function closeCad(){$('cad').classList.add('hide');state=prevState==='titulo'?'titulo':'jogo';}
-function die(why){if(pl.dead)return;pl.dead=true;state='morto';$('dWhy').textContent=why;$('dead').classList.remove('hide');$('hud').classList.add('hide');}
-$('bPlay').onclick=()=>startGame(true);
+function die(why){if(pl.dead)return;pl.dead=true;saveRun(null);updTitle();state='morto';$('dWhy').textContent=why;$('dead').classList.remove('hide');$('hud').classList.add('hide');}
+$('bPlay').onclick=()=>startGame(true,false);$('bCont').onclick=()=>startGame(true,true);
+let confirmaAte=0;
+$('cadReset').onclick=()=>{const b=$('cadReset');if(performance.now()<confirmaAte){confirmaAte=0;for(const k in caderno)delete caderno[k];caderno.rafael=true;saveCad();renderCad();b.textContent='Caderno apagado';setTimeout(()=>b.textContent='Apagar caderno',2000);}
+  else{confirmaAte=performance.now()+4000;b.textContent='Toque de novo para apagar';setTimeout(()=>{if(performance.now()>=confirmaAte)b.textContent='Apagar caderno';},4000);}};
+setInterval(()=>{if(['jogo','foto','cartao','pausa'].includes(state)||(state==='caderno'&&prevState!=='titulo'))saveRun(runAtual());},10000);
+window.addEventListener('pagehide',()=>{if(state!=='titulo'&&state!=='morto'&&!(state==='caderno'&&prevState==='titulo'))saveRun(runAtual());});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&['jogo','foto','cartao','pausa'].includes(state))saveRun(runAtual());});
 $('bCad2').onclick=()=>{prevState='titulo';renderCad();$('cad').classList.remove('hide');state='caderno';};
 $('cadClose').onclick=closeCad;$('bCad').onclick=openCad;$('bMenu').onclick=()=>pause(true);
 $('pGo').onclick=()=>pause(false);$('pNext').onclick=()=>{setFase(fase+1);pause(false);};
-$('pRestart').onclick=()=>startGame(true);$('pTitle').onclick=()=>{['pause','hud'].forEach(i=>$(i).classList.add('hide'));$('title').classList.remove('hide');state='titulo';};
-$('dGo').onclick=()=>startGame(true);$('dTitle').onclick=()=>{$('dead').classList.add('hide');$('title').classList.remove('hide');state='titulo';};
+$('pRestart').onclick=()=>startGame(true,false);$('pTitle').onclick=()=>{saveRun(runAtual());updTitle();['pause','hud'].forEach(i=>$(i).classList.add('hide'));$('title').classList.remove('hide');state='titulo';};
+$('dGo').onclick=()=>startGame(true,false);$('dTitle').onclick=()=>{$('dead').classList.add('hide');$('title').classList.remove('hide');state='titulo';};
 
 // =============================================================== foto
 function photoMode(on){if(on){camYawOff=0;camPitch=.32;state='foto';$('hud').classList.add('hide');$('photoUI').classList.remove('hide');}else{state='jogo';$('photoUI').classList.add('hide');$('hud').classList.remove('hide');}}
@@ -775,7 +786,7 @@ function frame(now){
   }catch(err){showErr(err.message);console.error(err);return;}
   requestAnimationFrame(frame);
 }
-setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();
+setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
 if(location.hash==='#teste')window.__k={pl,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));

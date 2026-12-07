@@ -377,10 +377,14 @@ task.spawn(function()
 	local t0 = os.clock()
 	while workspace:GetAttribute("ModelosProntos") == nil and os.clock() - t0 < 60 do task.wait(0.5) end
 	local pasta = game:GetService("ReplicatedStorage"):FindFirstChild("ModelosKappa")
-	local taboas, juncos = {}, {}
+	local taboas, juncos, rochas, folhas = {}, {}, {}, {}
 	if pasta then
 		for _, m in ipairs(pasta:GetChildren()) do
-			if m:GetAttribute("tipo") == "taboa" then taboas[#taboas + 1] = m elseif m:GetAttribute("tipo") == "junco" then juncos[#juncos + 1] = m end
+			local tp = m:GetAttribute("tipo")
+			if tp == "taboa" then taboas[#taboas + 1] = m
+			elseif tp == "junco" then juncos[#juncos + 1] = m
+			elseif tp == "rocha" then rochas[#rochas + 1] = m
+			elseif tp == "folha" then folhas[#folhas + 1] = m end
 		end
 	end
 	local erro = workspace:GetAttribute("ModelosErro")
@@ -395,6 +399,42 @@ task.spawn(function()
 		end
 		if not ok then juncoPrimitivo(sp) end
 		if n % 40 == 0 then task.wait() end
+	end
+	-- rochas com musgo: metade nas margens, metade no leito do rio
+	if #rochas > 0 then
+		for k = 1, 36 do
+			local z = R(ZMIN + 6, ZMAX - 6)
+			local x
+			if k % 2 == 0 then
+				x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * (hwAt(z) + R(-1, 6))
+			else
+				x = cxAt(z) + R(-0.7, 0.7) * hwAt(z)
+			end
+			if x > XMIN + 3 and x < XMAX - 3 then
+				pcall(plantarModelo, rochas[math.floor(rnd() * #rochas) + 1], x, H(x, z) + 0.3, z, R(0.8, 3.2), R(0, TAU), R(-0.2, 0.2))
+			end
+			if k % 6 == 0 then task.wait() end
+		end
+	end
+	-- vitórias-régias flutuando junto às margens, onde a água é mais calma
+	if #folhas > 0 then
+		for k = 1, 60 do
+			local z = R(ZMIN + 6, ZMAX - 6)
+			local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * hwAt(z) * R(0.55, 0.95)
+			if H(x, z) < -0.8 then
+				pcall(function()
+					local m = folhas[math.floor(rnd() * #folhas) + 1]:Clone()
+					local _, size = m:GetBoundingBox()
+					local larg = math.max(size.X, size.Z)
+					if larg > 0.01 then m:ScaleTo(m:GetScale() * (R(1.6, 3.2) * S) / larg) end
+					m:PivotTo(CFrame.new(x * S, 0, z * S) * CFrame.Angles(0, R(0, TAU), 0))
+					local cf, sz = m:GetBoundingBox()
+					m:PivotTo(m:GetPivot() + Vector3.new(0, 0.05 - (cf.Position.Y - sz.Y / 2), 0))
+					m.Parent = plantFolder
+				end)
+			end
+			if k % 10 == 0 then task.wait() end
+		end
 	end
 end)
 -- Lírios-Lança perto das margens
@@ -689,7 +729,12 @@ local bPlay = corner(button(titleO, "Carregando o pântano…", UDim2.fromOffset
 bPlay.TextColor3 = Color3.fromRGB(16, 34, 26)
 bPlay.TextSize = 20
 local bCad2 = corner(button(titleO, "Caderno de campo", UDim2.fromOffset(200, 54), UDim2.new(0.05, 230, 0.12, 250)), 27)
-label(titleO, "Joystick para nadar, arraste a tela para olhar. Teclado: WASD, Espaço sobe, Shift desce, E morde, F foto. Protótipo v0.1.", UDim2.new(0.9, 0, 0, 40), UDim2.new(0.05, 0, 0.12, 316), Enum.Font.SourceSans, 15, Color3.fromRGB(169, 184, 160)).TextXAlignment = Enum.TextXAlignment.Left
+local bCont = corner(button(titleO, "Continuar", UDim2.fromOffset(220, 54), UDim2.new(0.05, 0, 0.12, 250), MOSS), 27)
+bCont.TextColor3 = Color3.fromRGB(16, 34, 26)
+bCont.TextSize = 20
+bCont.Visible = false
+local keysL = label(titleO, "Joystick para nadar, arraste a tela para olhar. Teclado: WASD, Espaço sobe, Shift desce, E morde, F foto. Protótipo v0.2. O jogo salva sozinho.", UDim2.new(0.9, 0, 0, 40), UDim2.new(0.05, 0, 0.12, 316), Enum.Font.SourceSans, 15, Color3.fromRGB(169, 184, 160))
+keysL.TextXAlignment = Enum.TextXAlignment.Left
 
 local pauseO = overlay()
 local pBox = corner(frame(pauseO, UDim2.fromOffset(340, 300), UDim2.new(0.5, -170, 0.5, -150), PANEL, 0.1), 16)
@@ -729,6 +774,7 @@ lay.Padding = UDim.new(0, 8)
 lay.Parent = cadList
 local cadClose = corner(button(cBox, "Fechar", UDim2.fromOffset(160, 44), UDim2.new(0, 16, 1, -54), MOSS), 22)
 cadClose.TextColor3 = Color3.fromRGB(16, 34, 26)
+local cadReset = corner(button(cBox, "Apagar caderno", UDim2.fromOffset(200, 44), UDim2.new(0, 186, 1, -54), Color3.fromRGB(120, 40, 32)), 22)
 
 -- modo foto
 local photoO = frame(gui, UDim2.fromScale(1, 1), UDim2.new(), PANEL, 1)
@@ -863,12 +909,51 @@ local function setFase(i)
 	phaseName.Text = FASES[fase].n
 	toast(FASES[fase].msg, 6)
 end
-local function startGame()
+-- salvamento automático: o servidor guarda o caderno e a partida em andamento
+local remotes = nil
+local savedRun = nil
+local function runAtual()
+	if pl.dead then return nil end
+	return {x = pl.pos.X, y = pl.pos.Y, z = pl.pos.Z, yaw = pl.yaw, vida = pl.vida, fome = pl.fome, ar = pl.ar, calor = pl.calor, fase = fase, faseT = faseT, poison = pl.poison}
+end
+local function salvar(comPartida)
+	if not remotes then return end
+	local run = nil
+	if comPartida then run = runAtual() end
+	pcall(function() remotes.Salvar:FireServer({caderno = caderno, run = run}) end)
+end
+local function atualizarTitulo()
+	if savedRun then
+		bCont.Visible = true
+		bCont.Position = UDim2.new(0.05, 0, 0.12, 250)
+		bPlay.Position = UDim2.new(0.05, 0, 0.12, 314)
+		bCad2.Position = UDim2.new(0.05, 230, 0.12, 314)
+		keysL.Position = UDim2.new(0.05, 0, 0.12, 380)
+		if workspace:GetAttribute("TerrenoPronto") then bPlay.Text = "Novo jogo" end
+	else
+		bCont.Visible = false
+		bPlay.Position = UDim2.new(0.05, 0, 0.12, 250)
+		bCad2.Position = UDim2.new(0.05, 230, 0.12, 250)
+		keysL.Position = UDim2.new(0.05, 0, 0.12, 316)
+		if workspace:GetAttribute("TerrenoPronto") then bPlay.Text = "Jogar" end
+	end
+end
+local function startGame(continuar)
 	pl.pos = V(cxAt(-110), -1.6, -110)
 	pl.yaw, pl.vida, pl.fome, pl.ar, pl.calor, pl.poison, pl.dead = 0, 100, 85, 100, 70, 0, false
 	bloom, padCount = 0, 0
 	for _, c in ipairs(cells) do c.cleared = 0 refreshCell(c) end
 	setFase(1)
+	local r = (continuar == true) and savedRun or nil
+	if r then
+		pl.pos = V(clamp(r.x or 0, XMIN + 3, XMAX - 3), r.y or -1.6, clamp(r.z or -110, ZMIN + 3, ZMAX - 3))
+		pl.yaw = r.yaw or 0
+		pl.vida, pl.fome, pl.ar, pl.calor, pl.poison = r.vida or 100, r.fome or 85, r.ar or 100, r.calor or 70, r.poison or 0
+		if pl.vida < 10 then pl.vida = 10 end
+		setFase(math.floor(r.fase or 1))
+		faseT = r.faseT or 0
+		toast("Partida retomada. " .. FASES[fase].msg, 6)
+	end
 	titleO.Visible, deadO.Visible, pauseO.Visible, cadO.Visible = false, false, false, false
 	hud.Visible = true
 	state = "jogo"
@@ -897,8 +982,28 @@ local function die(why)
 	dWhy.Text = why .. "\n\nNo Mybos, a complacência é mortal. O caderno de campo foi mantido."
 	deadO.Visible = true
 	hud.Visible = false
+	savedRun = nil
+	salvar(false)
+	atualizarTitulo()
 end
-bPlay.MouseButton1Click:Connect(function() if workspace:GetAttribute("TerrenoPronto") then startGame() end end)
+bPlay.MouseButton1Click:Connect(function() if workspace:GetAttribute("TerrenoPronto") then startGame(false) end end)
+bCont.MouseButton1Click:Connect(function() if workspace:GetAttribute("TerrenoPronto") then startGame(true) end end)
+local confirmaAte = 0
+cadReset.MouseButton1Click:Connect(function()
+	if os.clock() < confirmaAte then
+		confirmaAte = 0
+		for k in pairs(caderno) do caderno[k] = nil end
+		caderno.rafael = true
+		renderCad()
+		salvar(prevState == "jogo")
+		cadReset.Text = "Caderno apagado"
+		task.delay(2, function() cadReset.Text = "Apagar caderno" end)
+	else
+		confirmaAte = os.clock() + 4
+		cadReset.Text = "Toque de novo para apagar"
+		task.delay(4, function() if os.clock() >= confirmaAte then cadReset.Text = "Apagar caderno" end end)
+	end
+end)
 bCad2.MouseButton1Click:Connect(function() openCad("titulo") end)
 bCad.MouseButton1Click:Connect(function() openCad("jogo") end)
 cadClose.MouseButton1Click:Connect(function()
@@ -909,14 +1014,19 @@ end)
 bMenu.MouseButton1Click:Connect(function() pause(true) end)
 pGo.MouseButton1Click:Connect(function() pause(false) end)
 pNext.MouseButton1Click:Connect(function() setFase(fase + 1) pause(false) end)
-pRestart.MouseButton1Click:Connect(startGame)
+pRestart.MouseButton1Click:Connect(function() startGame(false) end)
 local function toTitle()
+	if not pl.dead then
+		savedRun = runAtual()
+		salvar(true)
+	end
 	pauseO.Visible, deadO.Visible, hud.Visible = false, false, false
 	titleO.Visible = true
 	state = "titulo"
+	atualizarTitulo()
 end
 pTitle.MouseButton1Click:Connect(toTitle)
-dGo.MouseButton1Click:Connect(startGame)
+dGo.MouseButton1Click:Connect(function() startGame(false) end)
 dTitle.MouseButton1Click:Connect(toTitle)
 
 -- ================================================================ foto
@@ -976,6 +1086,7 @@ local function takePhoto()
 		local info = ESPmap[best.sp]
 		local novo = not caderno[best.sp]
 		caderno[best.sp] = true
+		if novo then salvar(true) end
 		cadN()
 		cName.Text = info.n .. (novo and " · nova!" or "")
 		cSci.Text = info.s
@@ -1535,8 +1646,31 @@ task.spawn(function()
 		task.wait(0.3)
 	end
 	bPlay.Text = "Jogar"
+	atualizarTitulo()
 end)
 
+-- carrega o salvamento e salva sozinho a cada 10 s enquanto se joga
+task.spawn(function()
+	local pastaR = game:GetService("ReplicatedStorage"):WaitForChild("KappaRemotes", 90)
+	if not pastaR then showErr("Aviso: o salvamento não ficou disponível (o progresso não será salvo).") return end
+	remotes = pastaR
+	local okL, dados = pcall(function() return remotes.Carregar:InvokeServer() end)
+	if okL and type(dados) == "table" then
+		if dados.erro then showErr("Aviso: não foi possível carregar o salvamento: " .. tostring(dados.erro)) end
+		if type(dados.caderno) == "table" then
+			for k, v in pairs(dados.caderno) do if ESPmap[k] and v == true then caderno[k] = true end end
+			cadN()
+		end
+		if type(dados.run) == "table" and dados.run.x then savedRun = dados.run end
+		if state == "titulo" then atualizarTitulo() end
+	end
+	while true do
+		task.wait(10)
+		if state == "jogo" or state == "foto" or state == "cartao" or state == "pausa" or (state == "caderno" and prevState == "jogo") then
+			salvar(true)
+		end
+	end
+end)
 end
 
 local ok, err = xpcall(main, function(e) return tostring(e) .. "\n" .. debug.traceback() end)

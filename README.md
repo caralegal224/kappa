@@ -11,7 +11,7 @@ O mesmo protótipo existe em duas versões, para comparar qual segue adiante:
 | `web/` | Navegador (Three.js) | abrir `web/index.html`, ou o link do artifact: https://claude.ai/artifact/2btdhmqr918feL4ZcrAydY |
 | `roblox/` | Roblox | experiência "Local de HeitorTorresP" |
 
-## O que tem no protótipo v0.1
+## O que tem no protótipo (v0.2)
 
 - **Rafael**: nada em 3D, sobe e desce, morde; em terra só se arrasta pela lama.
 - **Medidores**: vida, fome (metabolismo acelerado pelo calor), fôlego (respira ar) e calor (aquecer-se em terra).
@@ -42,3 +42,14 @@ plantas feitas por código e mostra um aviso na tela.
 | 13261235137 | Cattail | taboas lenhosas |
 | 108910389501197 | Cattail (vinha com 2 scripts e 1 áudio, removidos) | taboas lenhosas |
 | 2579936254 | Reeds (pesado: 7.236 triângulos) | touceiras de juncos, em menor número |
+| 13503798787 | Lily pad | vitórias-régias junto às margens |
+| 16879341926 | Mossy rock pack (17 rochas) | cada rocha vira uma variação; margens e leito |
+| 9812053720 | Realistic Mossy Rock | rochas |
+
+## Salvamento
+
+- **Roblox:** o caderno e a partida em andamento ficam num DataStore (`KappaSave_v1`), salvos a cada 10 s
+  enquanto se joga, ao voltar para a tela inicial, ao sair e quando o servidor fecha.
+- **Web:** o mesmo, guardado no navegador (`localStorage`).
+- Na tela inicial aparece **Continuar** quando há uma partida salva. Morrer apaga a partida, não o caderno.
+- O caderno tem o botão **Apagar caderno** (pede um segundo toque para confirmar).

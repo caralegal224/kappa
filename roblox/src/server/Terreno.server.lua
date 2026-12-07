@@ -153,6 +153,9 @@ local MODELOS = {
 	{id = 13261235137, tipo = "taboa"},
 	{id = 108910389501197, tipo = "taboa"},
 	{id = 2579936254, tipo = "junco"},
+	{id = 13503798787, tipo = "folha"},
+	{id = 16879341926, tipo = "rocha", separar = true}, -- pacote: cada rocha vira uma variação
+	{id = 9812053720, tipo = "rocha"},
 }
 local VISUAL = {"BasePart", "Model", "Folder", "SurfaceAppearance", "Decal", "Texture", "SpecialMesh", "Attachment", "WeldConstraint", "Weld", "MaterialVariant"}
 local function visual(o)
@@ -174,10 +177,24 @@ for _, info in ipairs(MODELOS) do
 				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
 			end
 		end
-		res.Name = info.tipo .. "_" .. info.id
-		res:SetAttribute("tipo", info.tipo)
-		res:SetAttribute("removidos", removidos)
-		res.Parent = pasta
+		if info.separar then
+			local n = 0
+			for _, d in ipairs(res:GetDescendants()) do
+				if d:IsA("BasePart") then
+					n = n + 1
+					local m = Instance.new("Model")
+					m.Name = info.tipo .. "_" .. info.id .. "_" .. n
+					d:Clone().Parent = m
+					m:SetAttribute("tipo", info.tipo)
+					m.Parent = pasta
+				end
+			end
+		else
+			res.Name = info.tipo .. "_" .. info.id
+			res:SetAttribute("tipo", info.tipo)
+			res:SetAttribute("removidos", removidos)
+			res.Parent = pasta
+		end
 	else
 		erros[#erros + 1] = info.id .. ": " .. tostring(res)
 	end
@@ -185,3 +202,79 @@ end
 pasta.Parent = ReplicatedStorage
 if #erros > 0 then workspace:SetAttribute("ModelosErro", table.concat(erros, " | ")) end
 workspace:SetAttribute("ModelosProntos", true)
+
+-- ---------------------------------------------------------------- salvamento automático
+-- Guarda o caderno e a partida em andamento de cada jogador (DataStore do Roblox).
+-- O cliente manda o estado de tempos em tempos; o servidor grava no máximo a cada 30 s,
+-- e sempre que o jogador sai ou o servidor fecha.
+local DataStoreService = game:GetService("DataStoreService")
+local store = nil
+pcall(function() store = DataStoreService:GetDataStore("KappaSave_v1") end)
+local remotes = Instance.new("Folder")
+remotes.Name = "KappaRemotes"
+local rfLoad = Instance.new("RemoteFunction")
+rfLoad.Name = "Carregar"
+rfLoad.Parent = remotes
+local reSave = Instance.new("RemoteEvent")
+reSave.Name = "Salvar"
+reSave.Parent = remotes
+remotes.Parent = ReplicatedStorage
+
+local cache, sujo, ultimaGravacao = {}, {}, {}
+local function chave(plr) return "jogador_" .. plr.UserId end
+local function gravar(plr)
+	if not store or not sujo[plr] or cache[plr] == nil then return end
+	sujo[plr] = false
+	ultimaGravacao[plr] = os.clock()
+	local dados = cache[plr]
+	local ok, err = pcall(function() store:SetAsync(chave(plr), dados) end)
+	if not ok then warn("Kappa: não foi possível salvar: " .. tostring(err)) sujo[plr] = true end
+end
+rfLoad.OnServerInvoke = function(plr)
+	if cache[plr] ~= nil then return cache[plr] end
+	if not store then return {semDataStore = true} end
+	local ok, dados = pcall(function() return store:GetAsync(chave(plr)) end)
+	if ok then
+		cache[plr] = dados or {}
+		return cache[plr]
+	end
+	return {erro = tostring(dados)}
+end
+-- validação simples: só aceitamos uma tabela pequena com os campos conhecidos
+local function limpo(d)
+	if type(d) ~= "table" then return nil end
+	local out = {caderno = {}}
+	if type(d.caderno) == "table" then
+		for k, v in pairs(d.caderno) do
+			if type(k) == "string" and #k < 20 and v == true then out.caderno[k] = true end
+		end
+	end
+	if type(d.run) == "table" then
+		local r = {}
+		for _, campo in ipairs({"x", "y", "z", "yaw", "vida", "fome", "ar", "calor", "fase", "faseT", "poison"}) do
+			if type(d.run[campo]) == "number" then r[campo] = d.run[campo] end
+		end
+		out.run = r
+	end
+	return out
+end
+reSave.OnServerEvent:Connect(function(plr, d)
+	local dados = limpo(d)
+	if not dados then return end
+	cache[plr] = dados
+	sujo[plr] = true
+	if os.clock() - (ultimaGravacao[plr] or 0) > 30 then task.spawn(gravar, plr) end
+end)
+Players.PlayerRemoving:Connect(function(plr)
+	gravar(plr)
+	cache[plr], sujo[plr], ultimaGravacao[plr] = nil, nil, nil
+end)
+game:BindToClose(function()
+	for _, plr in ipairs(Players:GetPlayers()) do gravar(plr) end
+end)
+task.spawn(function()
+	while true do
+		task.wait(30)
+		for plr, isDirty in pairs(sujo) do if isDirty then gravar(plr) end end
+	end
+end)
