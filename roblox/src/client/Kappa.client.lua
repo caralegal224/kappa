@@ -909,6 +909,45 @@ local function colideChul(m, ccf, pos, pr)
 	p = sairCapsula(p, m.cabA, m.cabB, 0.7 + pr)
 	return ccf:PointToWorldSpace(p * S) / S
 end
+-- ---------------------------------------------------------------- Thrells esculpidos (quatro espécies, mesma escultura)
+local THRELL_C = {Escudo = V(0.0002, 0.0059, 0.0743), RemoE = V(-0.1022, 0.0040, -0.0865), RemoD = V(0.1026, 0.0042, -0.0870),
+	PatasE = V(-0.0329, -0.0234, -0.1269), PatasD = V(0.0331, -0.0231, -0.1271), Abdomen1 = V(-0.0002, -0.0018, -0.1225), Abdomen2 = V(0.0006, 0, -0.2949)}
+local THRELL_ESP = {"cobre", "ferroso", "patinado", "esmeralda"}   -- na ordem de threllCols
+local function makeThrellMesh(tpl, esp)
+	local C = {}
+	for n, c in pairs(THRELL_C) do C[n .. "_" .. esp] = c end
+	local m, idx = buildRig(tpl, C, "Escudo_" .. esp, "Abdomen2_" .. esp, "ThrellEsculpido")
+	local function i(n) return idx[n .. "_" .. esp] end
+	m.remos = {{i("RemoE"), -1}, {i("RemoD"), 1}}
+	m.patas = {{i("PatasE"), -1}, {i("PatasD"), 1}}
+	for _, r in ipairs(m.remos) do animPart(m, r[1], OFF(r[2] * 0.03, 0.004, -0.07)) end
+	for _, r in ipairs(m.patas) do animPart(m, r[1], OFF(r[2] * 0.012, -0.014, -0.125)) end
+	m.A1, m.A2 = i("Abdomen1"), i("Abdomen2")
+	m.pA1, m.pA2 = OFF(0, 0, -0.06), OFF(0, 0, -0.2)
+	m.locA1 = m.pA1:Inverse() * m.base[m.A1]
+	m.locA2 = m.pA2:Inverse() * m.base[m.A2]
+	m.relA = m.pA1:Inverse() * m.pA2
+	for _, p in ipairs(m.parts) do
+		if p.Name:find("Escudo") or p.Name:find("Remo") then p.Reflectance = 0.22 end   -- carapaça cintilante
+	end
+	return m
+end
+-- nado do Threll: remos em braçadas, patas batendo rápido e o abdômen ondulando; k = agitação (1 a 2,5)
+local function animarThrell(m, t, ph, k)
+	local w = t * (8 + 5 * k) + ph
+	for _, r in ipairs(m.remos) do
+		local sx = r[2]
+		setAnim(m, r[1], CFrame.Angles(0, sx * math.sin(w * 0.5) * 0.32 * k, sx * math.cos(w * 0.5) * 0.22))
+	end
+	for _, r in ipairs(m.patas) do
+		local sx = r[2]
+		setAnim(m, r[1], CFrame.Angles(math.sin(w * 1.6 + sx) * 0.5, 0, sx * math.sin(w * 1.6) * 0.2))
+	end
+	local a1, a2 = math.sin(w * 0.45) * 0.16 * k, math.sin(w * 0.45 - 1.1) * 0.3 * k
+	local cfA1 = m.pA1 * CFrame.Angles(0, a1, 0)
+	m.offs[m.A1] = cfA1 * m.locA1
+	m.offs[m.A2] = cfA1 * m.relA * CFrame.Angles(0, a2, 0) * m.locA2
+end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 local function animarTambor(tb, t)
 	local m = tb.m
@@ -973,6 +1012,23 @@ task.spawn(function()
 				end
 			end)
 			if not okG then showErr("Aviso (modelo da Gulmar): " .. tostring(errG)) end
+		end
+		if tpl:GetAttribute("tipo") == "threll" then
+			local okT2, errT2 = pcall(function()
+				for si, sc in ipairs(schools) do
+					local esp = THRELL_ESP[(si - 1) % 4 + 1]
+					for _, f in ipairs(sc.fish) do
+						local novo = makeThrellMesh(tpl, esp)
+						local vis = f.m.visible
+						setVisible(f.m, false)
+						f.m.model:Destroy()
+						f.m = novo
+						if not vis then setVisible(novo, false) end
+					end
+					task.wait()
+				end
+			end)
+			if not okT2 then showErr("Aviso (modelo dos Thrells): " .. tostring(errT2)) end
 		end
 		if tpl:GetAttribute("tipo") == "chul" then
 			local okC, novoC = pcall(makeChulMesh, tpl)
@@ -1699,7 +1755,9 @@ local function updateCreatures(dt, t)
 		if toT.Magnitude < 3 then sc.tgt = waterPoint() end
 		local v = Vector3.new()
 		if toT.Magnitude > 0.01 then v = toT.Unit * sc.speed end
-		if (sc.c - pl.pos).Magnitude < 7 then
+		local perto = (sc.c - pl.pos).Magnitude < 7
+		sc.medo = lerp(sc.medo or 0, perto and 1 or 0, math.min(1, dt * 3))
+		if perto then
 			local away = sc.c - pl.pos
 			away = V(away.X, 0, away.Z)
 			if away.Magnitude > 0.01 then v = away.Unit * 6 end
@@ -1716,9 +1774,30 @@ local function updateCreatures(dt, t)
 				if f.respawn <= 0 then f.alive = true end
 			end
 			setVisible(f.m, f.alive and not hidden)
-			local ph = t * 2 + f.ph
-			f.pos = V(sc.c.X + f.off.X + math.sin(ph) * 0.6, sc.c.Y + f.off.Y + math.sin(ph * 1.3) * 0.2, sc.c.Z + f.off.Z + math.cos(ph) * 0.6)
-			pose(f.m, CFrame.new(W(f.pos)) * CFrame.Angles(0, yaw + math.sin(ph * 3) * 0.2, 0))
+			if f.m.mesh then
+				-- com medo, o cardume se espalha e acelera: os reflexos confundem o predador
+				f.fase = (f.fase or f.ph) + dt * (2 + 2.5 * sc.medo)
+				local ph, abre = f.fase, 1 + 1.4 * sc.medo
+				f.pos = V(sc.c.X + f.off.X * abre + math.sin(ph) * 0.6, sc.c.Y + f.off.Y * abre + math.sin(ph * 1.3) * 0.2, sc.c.Z + f.off.Z * abre + math.cos(ph) * 0.6)
+				local d = f.pos - (f.prev or f.pos)
+				f.prev = f.pos
+				local hor = math.sqrt(d.X * d.X + d.Z * d.Z)
+				if hor > 1e-4 then
+					local alvo = math.atan2(d.X, d.Z)
+					local dy = ((alvo - (f.yawS or alvo) + math.pi) % TAU) - math.pi
+					f.yawS = (f.yawS or alvo) + dy * math.min(1, dt * 8)
+					f.pitch = lerp(f.pitch or 0, clamp(-math.atan2(d.Y, hor), -0.6, 0.6), math.min(1, dt * 5))
+				end
+				if f.m.visible and (W(f.pos) - camera.CFrame.Position).Magnitude < 45 * S then
+					animarThrell(f.m, t, f.ph, 1 + 1.5 * sc.medo)
+				end
+				local roll = math.sin(ph * 2.3) * 0.15
+				pose(f.m, CFrame.new(W(f.pos)) * CFrame.Angles(0, f.yawS or yaw, 0) * CFrame.Angles(f.pitch or 0, 0, roll))
+			else
+				local ph = t * 2 + f.ph
+				f.pos = V(sc.c.X + f.off.X + math.sin(ph) * 0.6, sc.c.Y + f.off.Y + math.sin(ph * 1.3) * 0.2, sc.c.Z + f.off.Z + math.cos(ph) * 0.6)
+				pose(f.m, CFrame.new(W(f.pos)) * CFrame.Angles(0, yaw + math.sin(ph * 3) * 0.2, 0))
+			end
 		end
 	end
 	for _, b in ipairs(broads) do

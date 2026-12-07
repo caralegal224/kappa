@@ -343,6 +343,25 @@ function makeRafael(){
   g.userData={head,jaw,fl,tail};return g;
 }
 const threllCols=[0xc8743a,0xc4502a,0x3f9a9c,0x3aa064];
+// Threll esculpido: escudo, remos e patas que batem, abdômen em dois segmentos que ondula
+const THRELL_ESP=['cobre','ferroso','patinado','esmeralda'];   // na ordem de threllCols
+let matThrellBrilho=null;
+function threllEsculpido(P,esp){
+  const nm=n=>n+'_'+esp;if(!['Escudo','RemoE','RemoD','PatasE','PatasD','Abdomen1','Abdomen2'].every(n=>P[nm(n)]))return null;
+  if(!matThrellBrilho)matThrellBrilho=new THREE.MeshPhongMaterial({vertexColors:true,shininess:90,specular:0x8a8a8a});
+  const mesh=(n,piv,brilho)=>{const m=new THREE.Mesh(P[nm(n)].g,brilho?matThrellBrilho:P[nm(n)].mat);if(piv)m.position.sub(piv);return m;};
+  const g=new THREE.Group();g.rotation.order='YXZ';g.add(mesh('Escudo',null,true));
+  const junta=(n,piv,pai,brilho)=>{const gr=new THREE.Group();gr.position.copy(piv);gr.add(mesh(n,piv,brilho));pai.add(gr);return gr;};
+  const remos=[[junta('RemoE',V(-.03,.004,-.07),g,true),-1],[junta('RemoD',V(.03,.004,-.07),g,true),1]];
+  const patas=[[junta('PatasE',V(-.012,-.014,-.125),g),-1],[junta('PatasD',V(.012,-.014,-.125),g),1]];
+  const a1=junta('Abdomen1',V(0,0,-.06),g);
+  const a2=new THREE.Group();a2.position.set(0,0,-.14);a2.add(mesh('Abdomen2',V(0,0,-.2)));a1.add(a2);
+  g.userData={esculpido:true,remos,patas,a1,a2};return g;
+}
+function animarThrell(obj,t,ph,k){const u=obj.userData,w=t*(8+5*k)+ph;
+  u.remos.forEach(([r,sx])=>r.rotation.set(0,sx*Math.sin(w*.5)*.32*k,sx*Math.cos(w*.5)*.22));
+  u.patas.forEach(([p,sx])=>p.rotation.set(Math.sin(w*1.6+sx)*.5,0,sx*Math.sin(w*1.6)*.2));
+  u.a1.rotation.y=Math.sin(w*.45)*.16*k;u.a2.rotation.y=Math.sin(w*.45-1.1)*.3*k;}
 function makeThrell(col){
   const g=new THREE.Group(),mat=P(col,{shininess:120,specular:0xffffff,emissive:new THREE.Color(col).multiplyScalar(.15)});
   const b=new THREE.Mesh(new THREE.SphereGeometry(1,8,5),mat);b.scale.set(.14,.06,.22);g.add(b);
@@ -522,6 +541,8 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
   gulmars.forEach(gm=>{troca(gm,1);gm.kids.forEach(k=>troca(k,.35));});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='chul_glb.js';sc.onload=()=>lerGlb(window.CHUL_GLB,gl=>{try{const g=chulEsculpida(pecasGlb(gl));
   if(g){g.position.copy(chul.obj.position);g.rotation.copy(chul.obj.rotation);scene.remove(chul.obj);chul.obj=g;scene.add(g);}}catch(e){console.warn(e);}});document.body.appendChild(sc);}
+{const sc=document.createElement('script');sc.src='threll_glb.js';sc.onload=()=>lerGlb(window.THRELL_GLB,gl=>{try{const P=pecasGlb(gl);
+  schools.forEach((s,si)=>{const esp=THRELL_ESP[si%4];s.fish.forEach(f=>{const g=threllEsculpido(P,esp);if(!g)return;g.position.copy(f.obj.position);g.visible=f.obj.visible;scene.remove(f.obj);f.obj=g;scene.add(g);});});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
   tambores.forEach(tb=>{const g=tamborEsculpido(P);if(!g)return;g.position.copy(tb.obj.position);g.rotation.copy(tb.obj.rotation);g.visible=tb.obj.visible;scene.remove(tb.obj);tb.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
@@ -763,13 +784,25 @@ function updateCreatures(dt,t){
     const hidden=flor&&si>1;
     const toT=sc.tgt.clone().sub(sc.c);if(toT.length()<3)sc.tgt=waterPoint();
     const dp=sc.c.distanceTo(pl.pos);let v=toT.normalize().multiplyScalar(sc.speed);
+    sc.medo=lerp(sc.medo||0,dp<7?1:0,Math.min(1,dt*3));
     if(dp<7){v=sc.c.clone().sub(pl.pos).setY(0).normalize().multiplyScalar(6);}
     sc.c.addScaledVector(v,dt);const gh=H(sc.c.x,sc.c.z);if(gh>-1.2){sc.c.x=lerp(sc.c.x,cxAt(sc.c.z),.05);}sc.c.y=clamp(sc.c.y,gh+.6,-.6);
     const yaw=Math.atan2(v.x,v.z);
     sc.fish.forEach(f=>{
       if(!f.alive){f.respawn-=dt;if(f.respawn<=0){f.alive=true;}}
       f.obj.visible=f.alive&&!hidden;f.alive=f.alive;
-      const ph=t*2+f.ph;f.obj.position.set(sc.c.x+f.off.x+Math.sin(ph)*.6,sc.c.y+f.off.y+Math.sin(ph*1.3)*.2,sc.c.z+f.off.z+Math.cos(ph)*.6);f.obj.rotation.y=yaw+Math.sin(ph*3)*.2;
+      if(f.obj.userData.esculpido){
+        // com medo, o cardume se espalha e acelera: os reflexos confundem o predador
+        f.fase=(f.fase??f.ph)+dt*(2+2.5*sc.medo);const ph=f.fase,abre=1+1.4*sc.medo;
+        const prev=f.obj.position.clone();
+        f.obj.position.set(sc.c.x+f.off.x*abre+Math.sin(ph)*.6,sc.c.y+f.off.y*abre+Math.sin(ph*1.3)*.2,sc.c.z+f.off.z*abre+Math.cos(ph)*.6);
+        const d=f.obj.position.clone().sub(prev),hor=Math.hypot(d.x,d.z);
+        if(hor>1e-4&&hor<1){const alvo=Math.atan2(d.x,d.z),y0=f.yawS??alvo;const dy=((alvo-y0+Math.PI)%TAU+TAU)%TAU-Math.PI;
+          f.yawS=y0+dy*Math.min(1,dt*8);f.pitch=lerp(f.pitch||0,clamp(-Math.atan2(d.y,hor),-.6,.6),Math.min(1,dt*5));}
+        f.obj.rotation.set(f.pitch||0,f.yawS??yaw,Math.sin(ph*2.3)*.15);
+        if(f.obj.visible&&f.obj.position.distanceTo(camera.position)<45)animarThrell(f.obj,t,f.ph,1+1.5*sc.medo);
+      }else{
+      const ph=t*2+f.ph;f.obj.position.set(sc.c.x+f.off.x+Math.sin(ph)*.6,sc.c.y+f.off.y+Math.sin(ph*1.3)*.2,sc.c.z+f.off.z+Math.cos(ph)*.6);f.obj.rotation.y=yaw+Math.sin(ph*3)*.2;}
       if(hidden)f.aliveHidden=true;
     });
   });
@@ -936,7 +969,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,schools,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};
