@@ -443,9 +443,36 @@ function tamborEsculpido(P){
     const canela=new THREE.Group();canela.position.copy(K).sub(Sp);canela.add(mesh('Canela'+n,K));coxa.add(canela);return {coxa,canela};});
   g.userData={head,jaw,pernas,H0};return g;
 }
+// Gulmar esculpida: pescoço e cabeça em cadeia, para esticar, abaixar e virar
+function gulmarEsculpida(P,esc){
+  const need=['Corpo','Pescoco','Cabeca','Mandibula','NadadeiraFE','NadadeiraFD','NadadeiraTE','NadadeiraTD'];if(!need.every(n=>P[n]))return null;
+  const mesh=(n,piv)=>{const m=new THREE.Mesh(P[n].g,P[n].mat);if(piv)m.position.sub(piv);return m;};
+  const g=new THREE.Group();const root=new THREE.Group();root.scale.setScalar(esc);g.add(root);root.add(mesh('Corpo'));
+  const N=V(0,0,.5),HD=V(0,.03,.86),JD=V(0,-.01,.91);
+  const neck=new THREE.Group();neck.position.copy(N);neck.add(mesh('Pescoco',N));root.add(neck);
+  const head=new THREE.Group();head.position.copy(HD).sub(N);head.add(mesh('Cabeca',HD));neck.add(head);
+  const jaw=new THREE.Group();jaw.position.copy(JD).sub(HD);jaw.add(mesh('Mandibula',JD));head.add(jaw);
+  const nad=[['NadadeiraFE',-1,V(-.42,0,.3),true],['NadadeiraFD',1,V(.42,0,.3),true],['NadadeiraTE',-1,V(-.36,-.01,-.42),false],['NadadeiraTD',1,V(.36,-.01,-.42),false]].map(([n,sx,p,fr])=>{
+    const gr=new THREE.Group();gr.position.copy(p);gr.add(mesh(n,p));root.add(gr);return {gr,sx,frente:fr};});
+  g.userData={neck,head,jaw,nad,esculpida:true};return g;
+}
+// modos: boia (rema de leve), nado (bate as nadadeiras), poda (corta a borda do buraco), come (bica as carcaças)
+function animarGulmar(obj,t,modo,fase){
+  const u=obj.userData;if(!u.esculpida)return;
+  const forte=modo==='nado'?1:.25,vel=modo==='nado'?3.2:1.4;
+  u.nad.forEach(nd=>{const a=t*vel+fase+(nd.frente?0:Math.PI*.5);nd.gr.rotation.set(0,nd.sx*Math.cos(a)*(nd.frente?.35:.25)*forte,nd.sx*Math.sin(a)*(nd.frente?.55:.3)*forte);});
+  let pN=.05,yN=Math.sin(t*.5+fase)*.3,pH=0,jaw=.03;
+  if(modo==='nado'){pN=-.05;yN=Math.sin(t*1.2+fase)*.08;pH=.05;}
+  else if(modo==='poda'){pN=.55+Math.sin(t*2.5+fase)*.08;pH=.35;yN=Math.sin(t*.9+fase)*.35;jaw=Math.max(0,Math.sin(t*9+fase))*.45;}
+  else if(modo==='come'){pN=.75+Math.sin(t*3+fase)*.15;pH=.45+Math.max(0,Math.sin(t*3+fase))*.2;yN=Math.sin(t*.7+fase)*.2;jaw=Math.max(0,Math.sin(t*6+fase))*.6;}
+  u.neck.rotation.set(pN,yN,0);u.head.rotation.set(pH,yN*.4,0);u.jaw.rotation.x=jaw;
+}
 function carregarRafael(){
 new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCodeAt(0)).buffer,'',gl=>{try{const g=rafaelEsculpido(gl);if(g){g.position.copy(rafael.position);g.rotation.copy(rafael.rotation);g.visible=rafael.visible;scene.remove(rafael);rafael=g;scene.add(g);}}catch(e){console.warn(e);}},()=>{});}
 {const sc=document.createElement('script');sc.src='rafael_glb.js';sc.onload=()=>{if(THREE.GLTFLoader&&window.RAFAEL_GLB)carregarRafael();};document.body.appendChild(sc);}
+{const sc=document.createElement('script');sc.src='gulmar_glb.js';sc.onload=()=>lerGlb(window.GULMAR_GLB,gl=>{try{const P=pecasGlb(gl);
+  const troca=(holder,esc)=>{const g=gulmarEsculpida(P,esc);if(!g)return;g.position.copy(holder.obj.position);g.rotation.copy(holder.obj.rotation);g.visible=holder.obj.visible;scene.remove(holder.obj);holder.obj=g;scene.add(g);};
+  gulmars.forEach(gm=>{troca(gm,1);gm.kids.forEach(k=>troca(k,.35));});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
   tambores.forEach(tb=>{const g=tamborEsculpido(P);if(!g)return;g.position.copy(tb.obj.position);g.rotation.copy(tb.obj.rotation);g.visible=tb.obj.visible;scene.remove(tb.obj);tb.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
@@ -722,15 +749,19 @@ function updateCreatures(dt,t){
     if(!gm.alive){gm.respawn-=dt;if(gm.respawn<=0){gm.alive=true;gm.obj.visible=true;}return;}
     gm.t-=dt;
     if(flor){
-      if(gm.state==='topo'){gm.pos.lerp(V(gm.home.x+1.8,.15,gm.home.z),dt);if(gm.t<=0){gm.state='desce';gm.t=12;}}
-      else if(gm.state==='desce'){const fl=H(gm.home.x,gm.home.z)+.6;gm.pos.lerp(V(gm.home.x,fl,gm.home.z),dt*.8);if(gm.t<=0){gm.state='sobe';gm.t=8;}}
-      else{gm.pos.lerp(V(gm.home.x+1.8,.15,gm.home.z),dt*.9);if(gm.t<=0){gm.state='topo';gm.t=R(15,25);}}
+      const fundo=V(gm.home.x,H(gm.home.x,gm.home.z)+.6,gm.home.z);
+      if(gm.state==='topo'){gm.pos.lerp(V(gm.home.x+1.8,.15,gm.home.z),dt);gm.modo=((t+gm.home.z)%10<4)?'poda':'boia';if(gm.t<=0){gm.state='desce';gm.t=6;}}
+      else if(gm.state==='desce'){gm.pos.lerp(fundo,dt*.8);gm.modo='nado';if(gm.t<=0){gm.state='come';gm.t=9;}}
+      else if(gm.state==='come'){gm.pos.lerp(fundo,dt);gm.modo='come';if(gm.t<=0){gm.state='sobe';gm.t=7;}}
+      else{gm.pos.lerp(V(gm.home.x+1.8,.15,gm.home.z),dt*.9);gm.modo='nado';if(gm.t<=0){gm.state='topo';gm.t=R(15,25);}}
       gm.kids.forEach((k,i)=>{k.pos.set(gm.home.x+2+Math.cos(i*2.1)*1.3,.12,gm.home.z+Math.sin(i*2.1)*1.3);k.obj.position.copy(k.pos);});
     }else{
-      gm.state='topo';const a=t*.05+gm.home.z;const tgt=V(gm.home.x+Math.cos(a)*5,.05,gm.home.z+Math.sin(a)*5);gm.pos.lerp(tgt,dt*.5);
+      gm.state='topo';gm.modo='boia';const a=t*.05+gm.home.z;const tgt=V(gm.home.x+Math.cos(a)*5,.05,gm.home.z+Math.sin(a)*5);gm.pos.lerp(tgt,dt*.5);
       gm.kids.forEach((k,i)=>{k.pos.lerp(V(gm.pos.x+Math.cos(t*.3+i*2)*2,.04,gm.pos.z+Math.sin(t*.3+i*2)*2),dt*2);k.obj.position.copy(k.pos);});
     }
-    gm.obj.position.copy(gm.pos);gm.obj.rotation.y=gm.yaw+Math.sin(t*.2)*.3;gm.obj.rotation.x=gm.state==='desce'?.6:gm.state==='sobe'?-.6:0;
+    gm.obj.position.copy(gm.pos);gm.obj.rotation.y=gm.yaw+Math.sin(t*.2)*.3;gm.obj.rotation.x=gm.state==='desce'?.6:gm.state==='sobe'?-.6:gm.state==='come'?.15:0;
+    animarGulmar(gm.obj,t,gm.modo||'boia',0);
+    gm.kids.forEach((k,i)=>{if(k.alive){animarGulmar(k.obj,t*1.3,flor?'boia':'nado',i*1.7);k.obj.rotation.y=gm.yaw+Math.sin(t*.4+i)*.5;}});
     if(gm.pos.distanceTo(pl.pos)<12)once('gulmar','Uma Gulmar. As toxinas da água a protegem dos predadores. Da maioria deles.',5);
   });
   // Tambor-mordedoras

@@ -411,7 +411,16 @@ task.spawn(function()
 				x = cxAt(z) + R(-0.7, 0.7) * hwAt(z)
 			end
 			if x > XMIN + 3 and x < XMAX - 3 then
-				pcall(plantarModelo, rochas[math.floor(rnd() * #rochas) + 1], x, H(x, z) + 0.3, z, R(0.8, 3.2), R(0, TAU), R(-0.2, 0.2))
+				-- mede o chão em vários pontos sob a rocha e apoia no mais baixo (em encosta ela afunda
+				-- um pouco do lado mais alto, em vez de ficar flutuando do lado da descida)
+				local alt = R(0.8, 3.2)
+				local raio = alt * 0.9
+				local gmin = H(x, z)
+				for q = 0, 7 do
+					local a0 = q / 8 * TAU
+					gmin = math.min(gmin, H(x + math.cos(a0) * raio, z + math.sin(a0) * raio))
+				end
+				pcall(plantarModelo, rochas[math.floor(rnd() * #rochas) + 1], x, gmin + 0.15, z, alt, R(0, TAU), R(-0.15, 0.15))
 			end
 			if k % 6 == 0 then task.wait() end
 		end
@@ -665,7 +674,8 @@ local RAFAEL_CENTROS = {
 -- Monta um modelo esculpido (enviado à conta) a partir das medidas originais das peças.
 -- refA é a peça-raiz (o corpo) e refB uma peça distante dela (a cabeça): a direção e a distância
 -- entre as duas revelam a escala e a rotação que a importação do Roblox aplicou.
-local function buildRig(tpl, CENTROS, refA, refB, nomeModelo)
+local function buildRig(tpl, CENTROS, refA, refB, nomeModelo, escala)
+	escala = escala or 1
 	local clone = tpl:Clone()
 	local found = {}
 	for _, d in ipairs(clone:GetDescendants()) do
@@ -685,8 +695,8 @@ local function buildRig(tpl, CENTROS, refA, refB, nomeModelo)
 	local idx = {}
 	for nome, p in pairs(found) do
 		local rel = Rfix * (CFrame.new(-c0) * p.CFrame)
-		local off = CFrame.new(W(CENTROS[refA]) + rel.Position / k) * rel.Rotation
-		p.Size = p.Size / k
+		local off = CFrame.new((W(CENTROS[refA]) + rel.Position / k) * escala) * rel.Rotation
+		p.Size = p.Size / k * escala
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 		p.Parent = m.model
 		m.parts[#m.parts + 1] = p
@@ -744,6 +754,60 @@ local function makeTamborMesh(tpl)
 	end
 	return m
 end
+-- Gulmar esculpida: pescoço e cabeça em cadeia, para esticar, abaixar e virar
+local GULMAR_CENTROS = {
+	Corpo = V(-0.009, 0.024, -0.037), Pescoco = V(0.000, 0.008, 0.660), Cabeca = V(0.001, 0.012, 1.036), Mandibula = V(0.000, -0.024, 0.879),
+	NadadeiraFE = V(-0.729, -0.011, 0.274), NadadeiraFD = V(0.727, -0.011, 0.275), NadadeiraTE = V(-0.550, -0.017, -0.434), NadadeiraTD = V(0.551, -0.019, -0.435),
+}
+local function makeGulmarMesh(tpl, esc)
+	local m, idx = buildRig(tpl, GULMAR_CENTROS, "Corpo", "Cabeca", "GulmarEsculpida", esc)
+	local function P(x, y, z) return OFF(x * esc, y * esc, z * esc) end
+	m.Npiv, m.Hpiv, m.Jpiv = P(0, 0, 0.5), P(0, 0.03, 0.86), P(0, -0.01, 0.91)
+	m.neck, m.head, m.jaw = idx.Pescoco, idx.Cabeca, idx.Mandibula
+	m.locN = m.Npiv:Inverse() * m.base[m.neck]
+	m.locH = m.Hpiv:Inverse() * m.base[m.head]
+	m.locJ = m.Jpiv:Inverse() * m.base[m.jaw]
+	m.nad = {}
+	for _, nd in ipairs({{"NadadeiraFE", -1, P(-0.42, 0, 0.3), true}, {"NadadeiraFD", 1, P(0.42, 0, 0.3), true},
+			{"NadadeiraTE", -1, P(-0.36, -0.01, -0.42), false}, {"NadadeiraTD", 1, P(0.36, -0.01, -0.42), false}}) do
+		local i = idx[nd[1]]
+		animPart(m, i, nd[3])
+		m.nad[#m.nad + 1] = {idx = i, sx = nd[2], frente = nd[4]}
+	end
+	return m
+end
+-- modos: "boia" (rema de leve), "nado" (bate as nadadeiras), "poda" (abaixa a cabeça e corta a borda do
+-- buraco de respiração), "come" (cabeça enfiada nas carcaças, bicando)
+local function animarGulmar(m, t, modo, fase)
+	if not m.mesh then return end
+	local forte = (modo == "nado") and 1 or 0.25
+	local vel = (modo == "nado") and 3.2 or 1.4
+	for _, nd in ipairs(m.nad) do
+		local a = t * vel + fase + (nd.frente and 0 or math.pi * 0.5)
+		local flap = math.sin(a) * (nd.frente and 0.55 or 0.3) * forte
+		local sweep = math.cos(a) * (nd.frente and 0.35 or 0.25) * forte
+		setAnim(m, nd.idx, CFrame.Angles(0, nd.sx * sweep, nd.sx * flap))
+	end
+	local pN, yN, pH, jaw = 0.05, math.sin(t * 0.5 + fase) * 0.3, 0, 0.03
+	if modo == "nado" then
+		pN, yN, pH = -0.05, math.sin(t * 1.2 + fase) * 0.08, 0.05
+	elseif modo == "poda" then
+		pN = 0.55 + math.sin(t * 2.5 + fase) * 0.08
+		pH = 0.35
+		yN = math.sin(t * 0.9 + fase) * 0.35
+		jaw = math.max(0, math.sin(t * 9 + fase)) * 0.45
+	elseif modo == "come" then
+		pN = 0.75 + math.sin(t * 3 + fase) * 0.15
+		pH = 0.45 + math.max(0, math.sin(t * 3 + fase)) * 0.2
+		yN = math.sin(t * 0.7 + fase) * 0.2
+		jaw = math.max(0, math.sin(t * 6 + fase)) * 0.6
+	end
+	local cN = m.Npiv * CFrame.Angles(pN, yN, 0)
+	m.offs[m.neck] = cN * m.locN
+	local cH = cN * (m.Npiv:Inverse() * m.Hpiv) * CFrame.Angles(pH, yN * 0.4, 0)
+	m.offs[m.head] = cH * m.locH
+	m.offs[m.jaw] = cH * (m.Hpiv:Inverse() * m.Jpiv) * CFrame.Angles(jaw, 0, 0) * m.locJ
+end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 local function animarTambor(tb, t)
 	local m = tb.m
@@ -787,6 +851,27 @@ task.spawn(function()
 					break
 				end
 			end
+		end
+		if tpl:GetAttribute("tipo") == "gulmar" then
+			local okG, errG = pcall(function()
+				for _, gm in ipairs(gulmars) do
+					local novo = makeGulmarMesh(tpl, 1)
+					local vis = gm.m.visible
+					setVisible(gm.m, false)
+					gm.m.model:Destroy()
+					gm.m = novo
+					if not vis then setVisible(novo, false) end
+					for _, k in ipairs(gm.kids) do
+						local nk = makeGulmarMesh(tpl, 0.35)
+						local kv = k.m.visible
+						setVisible(k.m, false)
+						k.m.model:Destroy()
+						k.m = nk
+						if not kv then setVisible(nk, false) end
+					end
+				end
+			end)
+			if not okG then showErr("Aviso (modelo da Gulmar): " .. tostring(errG)) end
 		end
 		if tpl:GetAttribute("tipo") == "folha_leve" then
 			-- o tapete da floração passa a usar a vitória-régia leve da Creator Store
@@ -1595,14 +1680,21 @@ local function updateCreatures(dt, t)
 			local tilt = 0
 			local topo = V(gm.home.X + 1.8, 0.15, gm.home.Z)
 			if flor then
+				local fundo = V(gm.home.X, H(gm.home.X, gm.home.Z) + 0.6, gm.home.Z)
 				if gm.state == "topo" then
 					gm.pos = gm.pos:Lerp(topo, math.min(1, dt))
-					if gm.t <= 0 then gm.state, gm.t = "desce", 12 end
+					gm.modo = ((t + gm.home.Z) % 10 < 4) and "poda" or "boia"
+					if gm.t <= 0 then gm.state, gm.t = "desce", 6 end
 				elseif gm.state == "desce" then
-					gm.pos = gm.pos:Lerp(V(gm.home.X, H(gm.home.X, gm.home.Z) + 0.6, gm.home.Z), math.min(1, dt * 0.8))
-					tilt = 0.6
-					if gm.t <= 0 then gm.state, gm.t = "sobe", 8 end
+					gm.pos = gm.pos:Lerp(fundo, math.min(1, dt * 0.8))
+					tilt, gm.modo = 0.6, "nado"
+					if gm.t <= 0 then gm.state, gm.t = "come", 9 end
+				elseif gm.state == "come" then
+					gm.pos = gm.pos:Lerp(fundo, math.min(1, dt))
+					tilt, gm.modo = 0.15, "come"
+					if gm.t <= 0 then gm.state, gm.t = "sobe", 7 end
 				else
+					gm.modo = "nado"
 					gm.pos = gm.pos:Lerp(topo, math.min(1, dt * 0.9))
 					tilt = -0.6
 					if gm.t <= 0 then gm.state, gm.t = "topo", R(15, 25) end
@@ -1612,14 +1704,21 @@ local function updateCreatures(dt, t)
 				end
 			else
 				gm.state = "topo"
+				gm.modo = "boia"
 				local a = t * 0.05 + gm.home.Z
 				gm.pos = gm.pos:Lerp(V(gm.home.X + math.cos(a) * 5, 0.05, gm.home.Z + math.sin(a) * 5), math.min(1, dt * 0.5))
 				for i, k in ipairs(gm.kids) do
 					k.pos = k.pos:Lerp(V(gm.pos.X + math.cos(t * 0.3 + i * 2) * 2, 0.04, gm.pos.Z + math.sin(t * 0.3 + i * 2) * 2), math.min(1, dt * 2))
 				end
 			end
+			animarGulmar(gm.m, t, gm.modo or "boia", 0)
 			pose(gm.m, CFrame.new(W(gm.pos)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.2) * 0.3, 0) * CFrame.Angles(tilt, 0, 0))
-			for _, k in ipairs(gm.kids) do if k.alive then pose(k.m, CFrame.new(W(k.pos)) * CFrame.Angles(0, gm.yaw, 0)) end end
+			for i, k in ipairs(gm.kids) do
+				if k.alive then
+					animarGulmar(k.m, t * 1.3, flor and "boia" or "nado", i * 1.7)
+					pose(k.m, CFrame.new(W(k.pos)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.4 + i) * 0.5, 0))
+				end
+			end
 			if (gm.pos - pl.pos).Magnitude < 12 then once("gulmar", "Uma Gulmar. As toxinas da água a protegem dos predadores. Da maioria deles.", 5) end
 		end
 	end
