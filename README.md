@@ -8,7 +8,7 @@ O mesmo protótipo existe em duas versões, para comparar qual segue adiante:
 
 | Pasta | Plataforma | Como jogar |
 |---|---|---|
-| `web/` | Navegador (Three.js) | abrir `web/index.html`, ou o link do artifact |
+| `web/` | Navegador (Three.js) | abrir `web/index.html`, ou o link do artifact: https://claude.ai/artifact/2btdhmqr918feL4ZcrAydY |
 | `roblox/` | Roblox | experiência "Local de HeitorTorresP" |
 
 ## O que tem no protótipo v0.1
