@@ -127,10 +127,20 @@ def mistura(a, b, t):
     return a * (1 - t) + b * t
 
 
-def exportar(partes, caminho):
-    """partes: dict nome -> malha (coordenadas do modelo). Cada uma vira um nó do glTF."""
+def exportar(partes, caminho, roblox=False):
+    """partes: dict nome -> malha (coordenadas do modelo). Cada uma vira um nó do glTF.
+
+    roblox=True grava as cores de vértice já em sRGB: o Roblox mostra a cor de vértice como está,
+    sem converter de linear, e com as cores lineares do glTF o modelo fica escuro e avermelhado.
+    """
     cena = trimesh.Scene()
     for nome, m in partes.items():
+        if roblox:
+            m = m.copy()
+            vc = np.asarray(m.visual.vertex_colors, dtype=float) / 255.0
+            vc[:, :3] = vc[:, :3] ** (1 / 2.2)
+            _ = m.vertex_normals
+            m.visual = trimesh.visual.ColorVisuals(m, vertex_colors=(vc * 255).round().astype(np.uint8))
         cena.add_geometry(m, node_name=nome, geom_name=nome)
     cena.export(caminho)
     tris = sum(len(m.faces) for m in partes.values())

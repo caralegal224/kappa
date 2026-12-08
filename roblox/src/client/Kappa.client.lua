@@ -82,6 +82,7 @@ local ESP = {
 	{id = "asa", n = "Asa-de-Espada", s = "Aeroptera vastis", t = "A maior borboleta de Kappa, com mais de 1 m de envergadura e asas longas e retas para planar. Some do céu durante as tempestades."},
 	{id = "chul", n = "Chulnogroth", s = "Palupondicollum nicoleii", t = "A primeira verdadeira titã de Kappa: 15 m e 22 t. Caminha pelo leito e estica o pescoço até a superfície; o \"chifre\" é um snorkel. Ao pastar o tapete, abre clareiras."},
 	{id = "soberana", n = "Soberana do Pântano", s = "Asclepias regalis", t = "A gigante de dez metros das margens. As raízes pretas e roxas descem ao leito e abrigam vida aquática. É tóxica: destruída, espalha veneno."},
+	{id = "urfa", n = "Urfa", s = "linhagem dos andarilhos", t = "Herbívoros em grupos familiares. Ao amadurecer ganham espinhos nos ombros, que os jovens adultos batem uns contra os outros, \"como troncos colidindo num rio\". Os pulmões no topo da carapaça os fazem flutuar: entram nas águas que a Chulnogroth abre."},
 	{id = "lirio", n = "Lírio-Lança", s = "Hastillium inundata", t = "Brotos que perfuram a vegetação com uma ponta endurecida e abrem folhas do tamanho de pratos. Em anos calmos, cobre o rio e causa o túmulo verde."},
 }
 local ESPmap = {}
@@ -456,14 +457,14 @@ task.spawn(function()
 			return nil
 		end
 		if #soltas > 0 then
-			for k = 1, 150 do
-				local denso = k <= 115
+			for k = 1, 55 do   -- poucas árvores: o celular sente o peso de cada uma
+				local denso = k <= 45
 				local x, z
-				if denso then x, z = lugarEmTerra(30, 145, 8, 50) else x, z = lugarEmTerra(ZMIN + 8, ZMAX - 8, 10, 45) end
+				if denso then x, z = lugarEmTerra(60, 125, 8, 32) else x, z = lugarEmTerra(ZMIN + 8, ZMAX - 8, 10, 45) end
 				if x then
 					pcall(plantarModelo, soltas[math.floor(rnd() * #soltas) + 1], x, math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.1, z, R(7, 12.5), R(0, TAU), R(-0.06, 0.06))
 				end
-				if k % 8 == 0 then task.wait() end
+				if k % 5 == 0 then task.wait() end
 			end
 		end
 		for k = 1, math.min(6, #manchas * 3) do   -- o pacote veio como manchas de floresta prontas
@@ -693,6 +694,34 @@ for _, tz in ipairs({{-80, 1}, {-10, -1}, {60, 1}, {120, -1}}) do
 		local p = home + V(R(-6, 6), 0, R(-6, 6))
 		local e = {sp = "tambor", m = makeTambor(), home = home, pos = p, tgt = p, yaw = R(0, TAU), hp = 30, alive = true, cool = 0, flee = 0, step = R(0, 6), atkT = 0, spdNow = 0, golpe = false}
 		tambores[#tambores + 1] = e
+		ents[#ents + 1] = e
+	end
+end
+-- Urfa: uma família (2 adultos, 2 jovens adultos com espinhos, 2 filhotes). Corpo provisório até o
+-- modelo esculpido carregar.
+local function makeUrfa(esc, pel)
+	local m = newModel("Urfa")
+	local casco = (pel == "bege") and Color3.fromRGB(167, 151, 127) or Color3.fromRGB(93, 101, 115)
+	local pele = (pel == "bege") and Color3.fromRGB(143, 133, 116) or Color3.fromRGB(98, 100, 104)
+	addPart(m, "ell", V(2.1, 1.5, 3.0) * esc, casco, OFF(0, 1.7 * esc, 0))
+	addPart(m, "ell", V(0.6, 0.5, 0.8) * esc, pele, OFF(0, 1.95 * esc, 2.1 * esc))
+	for _, q in ipairs({{-0.85, 1}, {0.85, 1}, {-0.85, -1}, {0.85, -1}}) do
+		addPart(m, "cyl", V(1.3 * esc, 0.55 * esc, 0.55 * esc), pele, OFF(q[1] * esc, 0.65 * esc, q[2] * esc, 0, 0, math.rad(90)))
+	end
+	return m
+end
+local urfas = {}
+local urfaG = {ph = 0, lado = -1, modo = "pasto", dueloT = 25, duelo = 0}
+do
+	local z0 = 95
+	urfaG.c = V(cxAt(z0) + urfaG.lado * (hwAt(z0) + 7), 0, z0)
+	for k, d in ipairs({{1, true, V(0, 0, 0)}, {1, true, V(4, 0, -3.5)}, {0.85, true, V(-3.5, 0, 3)}, {0.85, true, V(3, 0, 4)},
+			{0.45, false, V(1.6, 0, 1.4)}, {0.45, false, V(-1.4, 0, -2.2)}}) do
+		local pel = (rnd() < 0.5) and "bege" or "cinza"
+		local p = urfaG.c + d[3]
+		local e = {sp = "urfa", m = makeUrfa(d[1], pel), esc = d[1], espinhos = d[2], pel = pel, off = d[3], jovem = (k == 3 or k == 4),
+			pos = V(p.X, H(p.X, p.Z), p.Z), yaw = R(0, TAU), step = R(0, 6), modo = "pasta", alive = true, spd = 0, roll = 0, pastaT = R(0, 10)}
+		urfas[#urfas + 1] = e
 		ents[#ents + 1] = e
 	end
 end
@@ -1067,6 +1096,86 @@ local function animarBroad(m, t, ph, k, envenenado)
 	m.offs[m.A1] = cfA1 * m.locA1
 	m.offs[m.A2] = cfA1 * m.relA * CFrame.Angles(a2, math.sin(w * 0.25 - 0.8) * 0.15, 0) * m.locA2
 end
+-- ---------------------------------------------------------------- Urfa esculpido
+local URFA_C = {Corpo = V(0.0030, 1.5264, -0.0022), EspinhosE = V(-0.9634, 1.8660, 0.9806), EspinhosD = V(0.9659, 1.8684, 0.9836),
+	Pescoco = V(0.0022, 1.7282, 1.5436), Cabeca = V(-0.0013, 1.9825, 2.2033), Mandibula = V(-0.0003, 1.7899, 2.3032),
+	Cauda1 = V(0.0011, 1.2084, -1.6684), Cauda2 = V(-0.0025, 0.8573, -2.3777),
+	CoxaFE = V(-0.8038, 1.0166, 0.9510), CanelaFE = V(-0.8570, 0.3680, 1.0099), CoxaFD = V(0.8036, 1.0149, 0.9515), CanelaFD = V(0.8607, 0.3806, 1.0074),
+	CoxaTE = V(-0.8022, 0.9926, -0.9475), CanelaTE = V(-0.8617, 0.3759, -0.9645), CoxaTD = V(0.8085, 0.9942, -0.9459), CanelaTD = V(0.8570, 0.3740, -0.9651)}
+local URFA_PATAS = {{"FE", V(-0.78, 1.3, 0.92), V(-0.86, 0.66, 1.02), true}, {"FD", V(0.78, 1.3, 0.92), V(0.86, 0.66, 1.02), true},
+	{"TE", V(-0.78, 1.28, -0.9), V(-0.86, 0.64, -1.06), false}, {"TD", V(0.78, 1.28, -0.9), V(0.86, 0.64, -1.06), false}}
+local function makeUrfaMesh(tpl, pel, esc, espinhos)
+	local C = {}
+	for n, c in pairs(URFA_C) do C[n .. "_" .. pel] = c end
+	local m, idx = buildRig(tpl, C, "Corpo_" .. pel, "Cabeca_" .. pel, "UrfaEsculpido", esc)
+	local function i(n) return idx[n .. "_" .. pel] end
+	local function P(v) return CFrame.new(v * S * esc) end
+	m.Npiv, m.Hpiv, m.Jpiv = P(V(0, 1.62, 1.3)), P(V(0, 1.98, 2.02)), P(V(0, 1.84, 2.14))
+	m.T0piv, m.T1piv = P(V(0, 1.32, -1.42)), P(V(0, 0.98, -2.12))
+	m.neck, m.head, m.jaw, m.c1, m.c2 = i("Pescoco"), i("Cabeca"), i("Mandibula"), i("Cauda1"), i("Cauda2")
+	m.locN = m.Npiv:Inverse() * m.base[m.neck]
+	m.locH = m.Hpiv:Inverse() * m.base[m.head]
+	m.locJ = m.Jpiv:Inverse() * m.base[m.jaw]
+	m.locC1 = m.T0piv:Inverse() * m.base[m.c1]
+	m.locC2 = m.T1piv:Inverse() * m.base[m.c2]
+	m.pernas = {}
+	for _, pt in ipairs(URFA_PATAS) do
+		local coxa, canela = i("Coxa" .. pt[1]), i("Canela" .. pt[1])
+		local S0, K = P(pt[2]), P(pt[3])
+		animPart(m, coxa, S0)
+		m.pernas[#m.pernas + 1] = {coxa = coxa, canela = canela, S = S0, K = K, locK = K:Inverse() * m.base[canela], frente = pt[4]}
+	end
+	if not espinhos then   -- filhotes: os espinhos só crescem na maturidade
+		m.parts[i("EspinhosE")].Transparency = 1
+		m.parts[i("EspinhosD")].Transparency = 1
+	end
+	return m
+end
+-- modos: "anda", "pasta" (cabeça no chão, mastigando), "nada" (boiando, patas remando), "duelo"
+local function animarUrfa(m, t, e)
+	local modo = e.modo
+	local amp = clamp(e.spd / 1.2, 0, 1)
+	local nadando = modo == "nada"
+	for k, pn in ipairs(m.pernas) do
+		local ph = (k == 1 or k == 4) and 0 or math.pi
+		local sw, lift
+		if nadando then
+			sw = math.sin(e.step * 0.8 + ph) * 0.6
+			lift = (math.cos(e.step * 0.8 + ph) * 0.5 + 0.5) * 0.7
+		else
+			sw = math.sin(e.step + ph) * 0.3 * amp
+			lift = math.max(0, math.cos(e.step + ph)) * 0.45 * amp
+		end
+		local cS = pn.S * CFrame.Angles(sw, 0, 0)
+		m.offs[pn.coxa] = cS * m.anim[pn.coxa].loc
+		m.offs[pn.canela] = cS * (pn.S:Inverse() * pn.K) * CFrame.Angles(lift, 0, 0) * pn.locK
+	end
+	-- pescoço e cabeça
+	local np, ny = math.sin(e.step * 2) * 0.04 * amp, math.sin(t * 0.3 + e.step) * 0.15
+	local hp = 0
+	local jaw = 0
+	if modo == "pasta" then
+		local desce = clamp(math.sin(t * 0.35 + e.pastaT) * 1.5 + 0.6, 0, 1)
+		np = 0.55 * desce + math.sin(t * 0.9) * 0.04
+		hp = 0.25 * desce
+		jaw = desce * math.max(0, math.sin(t * 4.2)) * 0.22
+		ny = ny * 0.5
+	elseif modo == "nada" then
+		np, hp = -0.25, 0.1
+	elseif modo == "duelo" then
+		np, hp, ny = 0.3, -0.1, 0
+	end
+	local cfN = m.Npiv * CFrame.Angles(np, ny, 0)
+	m.offs[m.neck] = cfN * m.locN
+	local hcf = cfN * (m.Npiv:Inverse() * m.Hpiv) * CFrame.Angles(-np * 0.5 + hp, ny * 0.5, 0)
+	m.offs[m.head] = hcf * m.locH
+	m.offs[m.jaw] = hcf * (m.Hpiv:Inverse() * m.Jpiv) * CFrame.Angles(jaw, 0, 0) * m.locJ
+	-- cauda em dois segmentos
+	local ty = math.sin(e.step * 0.5 + t * 0.4) * (nadando and 0.3 or 0.15)
+	local c1 = m.T0piv * CFrame.Angles(nadando and -0.2 or 0.05, ty, 0)
+	m.offs[m.c1] = c1 * m.locC1
+	m.offs[m.c2] = c1 * (m.T0piv:Inverse() * m.T1piv) * CFrame.Angles(nadando and -0.1 or 0.08, ty * 1.4, 0) * m.locC2
+end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 local function animarTambor(tb, t)
 	local m = tb.m
@@ -1161,6 +1270,19 @@ task.spawn(function()
 				end
 			end)
 			if not okB then showErr("Aviso (modelo do Broadthrell): " .. tostring(errB)) end
+		end
+		if tpl:GetAttribute("tipo") == "urfa" then
+			local okU, errU = pcall(function()
+				for _, e in ipairs(urfas) do
+					local novo = makeUrfaMesh(tpl, e.pel, e.esc, e.espinhos)
+					local vis = e.m.visible
+					setVisible(e.m, false)
+					e.m.model:Destroy()
+					e.m = novo
+					if not vis then setVisible(novo, false) end
+				end
+			end)
+			if not okU then showErr("Aviso (modelo dos Urfa): " .. tostring(errU)) end
 		end
 		if tpl:GetAttribute("tipo") == "chul" then
 			local okC, novoC = pcall(makeChulMesh, tpl)
@@ -1485,6 +1607,8 @@ end
 local sBite = sound("rbxasset://sounds/swordlunge.wav", 0.4)
 local sSplash = sound("rbxasset://sounds/impact_water.mp3", 0.5)
 local sShot = sound("rbxasset://sounds/electronicpingshort.wav", 0.4)
+local sBaque = sound("rbxasset://sounds/hit.wav", 0.7)   -- o choque dos ombros dos Urfa
+sBaque.PlaybackSpeed = 0.55
 local function play(s) s:Play() end
 
 -- ================================================================ estados
@@ -1687,7 +1811,7 @@ dGo.MouseButton1Click:Connect(function() startGame(false) end)
 dTitle.MouseButton1Click:Connect(toTitle)
 
 -- ================================================================ foto
-local RAIO = {threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
+local RAIO = {urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
 local function entPos(e)
 	if e.sp == "chul" then
 		if camera.CFrame.Position.Y > 0 then return e.headPos end
@@ -1817,7 +1941,7 @@ local function doBite()
 	local hp = headPos()
 	local hit, hd = nil, 2.6
 	for _, e in ipairs(ents) do
-		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.m.visible then
+		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.m.visible then
 			local d = (e.pos - hp).Magnitude
 			local r = 1.8
 			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" and e.kid then r = 1.5 elseif e.sp == "gulmar" then r = 2.2 end
@@ -2263,6 +2387,95 @@ local function updateCreatures(dt, t)
 		local off = pl.pos - chul.pos
 		off = V(off.X, 0, off.Z)
 		if off.Magnitude < 6 and off.Magnitude > 0.01 then pl.pos = pl.pos + off.Unit * dt * 4 end
+	end
+	-- os Urfa: a família passeia e pasta na margem do taboal; na floração, entra na água atrás da
+	-- Chulnogroth e come nas clareiras que ela abre; os jovens adultos às vezes batem os ombros
+	local G = urfaG
+	local floracao = F == "floracao" or bloom > 0.2
+	local perto = math.abs(chul.z - G.c.Z) < 70
+	local alvoG
+	if floracao and perto and chul.headPos then
+		G.modo = "agua"
+		local hz = chul.headPos.Z - 7 * chul.dir
+		alvoG = V(lerp(chul.headPos.X, cxAt(hz), 0.35), 0, hz)
+	else
+		G.modo = "pasto"
+		G.ph = G.ph + dt * 0.02
+		local tz = 95 + math.sin(G.ph) * 24
+		alvoG = V(cxAt(tz) + G.lado * (hwAt(tz) + 7), 0, tz)
+	end
+	local dG = V(alvoG.X - G.c.X, 0, alvoG.Z - G.c.Z)
+	local velG = (G.modo == "agua") and 1.3 or 0.6
+	if dG.Magnitude > 1.5 then G.c = G.c + dG.Unit * math.min(dG.Magnitude, velG * dt) end
+	G.andando = dG.Magnitude > 1.5
+	-- duelo dos jovens adultos (só em terra, com o grupo parado ou devagar)
+	G.dueloT = G.dueloT - dt
+	if G.duelo > 0 then G.duelo = G.duelo - dt end
+	if G.modo == "pasto" and G.dueloT <= 0 then G.duelo, G.dueloT = 7, 40 end
+	local camPos = camera.CFrame.Position
+	for k, e in ipairs(urfas) do
+		local alvo = G.c + e.off * ((G.modo == "agua") and 1.6 or 1)
+		local dueloAtivo = e.jovem and G.duelo > 0 and G.modo == "pasto"
+		local lunge = 0
+		if dueloAtivo then
+			-- lado a lado, cabeças em sentidos opostos, ombros encostados; a cada investida, um baque
+			local dc = G.c + V(0, 0, 6)
+			local fase = 7 - G.duelo
+			lunge = math.max(0, math.sin(fase * 2.4)) ^ 3
+			local sx = (k == 3) and -1 or 1
+			alvo = dc + V(sx * (0.95 - 0.35 * lunge) * e.esc, 0, -sx * 0.6)
+			if k == 3 then
+				local pico = math.sin(fase * 2.4) > 0.97
+				if pico and not G.bateu then
+					G.bateu = true
+					if (W(alvo) - camPos).Magnitude < 60 * S then pcall(play, sBaque) end
+					if (pl.pos - dc).Magnitude < 25 then once("urfa_duelo", "Os jovens Urfa testam os espinhos dos ombros: um baque seco, como troncos colidindo num rio.", 6) end
+				elseif not pico then G.bateu = false end
+			end
+		end
+		local d = V(alvo.X - e.pos.X, 0, alvo.Z - e.pos.Z)
+		local want = 0
+		if d.Magnitude > 0.4 then want = math.min(1.4, d.Magnitude * 0.8) end
+		e.spd = lerp(e.spd, want, math.min(1, dt * 2))
+		local np = e.pos
+		if d.Magnitude > 0.05 then np = e.pos + d.Unit * math.min(d.Magnitude, e.spd * dt) end
+		local h = H(np.X, np.Z)
+		local y
+		if h < -1.7 * e.esc then
+			e.modo = "nada"
+			y = math.max(h, 0.35 - 2.4 * e.esc)   -- boiando: o topo da carapaça (pulmões) fica fora d'água
+		else
+			y = h
+			if dueloAtivo then e.modo = "duelo"
+			elseif e.spd > 0.15 then e.modo = "anda"
+			else e.modo = "pasta" end
+		end
+		e.pos = V(np.X, lerp(e.pos.Y, y, math.min(1, dt * 3)), np.Z)
+		e.step = e.step + dt * (e.modo == "nada" and 2.2 or e.spd * 2.2 / math.max(0.45, e.esc))
+		local yawAlvo = e.yaw
+		if dueloAtivo then yawAlvo = (k == 3) and 0 or math.pi
+		elseif e.spd > 0.15 and d.Magnitude > 0.05 then yawAlvo = math.atan2(d.X, d.Z) end
+		e.yaw = e.yaw + ((((yawAlvo - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 2)
+		e.roll = lerp(e.roll, dueloAtivo and ((k == 3) and 0.22 or -0.22) * lunge or 0, math.min(1, dt * 8))
+		local vis = (W(e.pos) - camPos).Magnitude < 140 * S
+		setVisible(e.m, vis)
+		if vis then
+			if e.m.mesh and (W(e.pos) - camPos).Magnitude < 70 * S then animarUrfa(e.m, t, e) end
+			local inc = 0
+			if e.modo ~= "nada" then
+				local fw = V(math.sin(e.yaw), 0, math.cos(e.yaw))
+				inc = -(H(e.pos.X + fw.X, e.pos.Z + fw.Z) - H(e.pos.X - fw.X, e.pos.Z - fw.Z)) / 2.5
+			end
+			pose(e.m, CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(clamp(inc, -0.35, 0.35), 0, e.roll))
+		end
+		-- empurrão: ninguém atravessa um Urfa
+		local off = pl.pos - (e.pos + V(0, 1.3 * e.esc, 0))
+		local r = 1.7 * e.esc
+		if math.abs(off.Y) < 1.6 * e.esc then
+			local oh = V(off.X, 0, off.Z)
+			if oh.Magnitude < r and oh.Magnitude > 0.01 then pl.pos = pl.pos + oh.Unit * (r - oh.Magnitude) end
+		end
+		if (e.pos - pl.pos).Magnitude < 12 then once("urfa", "Uma família de Urfas. Herbívoros pacíficos: os pulmões no topo da carapaça os fazem flutuar.", 6) end
 	end
 end
 

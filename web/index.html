@@ -179,6 +179,7 @@ const ESP=[
  {id:'asa',n:'Asa-de-Espada',s:'Aeroptera vastis',t:'A maior borboleta de Kappa, com mais de 1 m de envergadura e asas longas e retas para planar. Some do céu durante as tempestades, em esconderijos ao longo da rota.'},
  {id:'chul',n:'Chulnogroth',s:'Palupondicollum nicoleii',t:'A primeira verdadeira titã de Kappa: 15 m e 22 t. Caminha pelo leito do rio e estica o pescoço até a superfície; o "chifre" é um snorkel. Ao pastar o tapete, abre clareiras para os outros.'},
  {id:'soberana',n:'Soberana do Pântano',s:'Asclepias regalis',t:'A gigante de dez metros das margens. As raízes pretas e roxas descem ao leito e abrigam vida aquática. É tóxica: destruída, espalha veneno.'},
+ {id:'urfa',n:'Urfa',s:'linhagem dos andarilhos',t:'Herbívoros em grupos familiares. Ao amadurecer ganham espinhos nos ombros, que os jovens adultos batem uns contra os outros, "como troncos colidindo num rio". Os pulmões no topo da carapaça os fazem flutuar: entram nas águas que a Chulnogroth abre.'},
  {id:'lirio',n:'Lírio-Lança',s:'Hastillium inundata',t:'Brotos que perfuram a vegetação com uma ponta endurecida e abrem folhas do tamanho de pratos. Em anos calmos, cobre o rio por dezenas de quilômetros e causa o túmulo verde.'}
 ];
 const ESPmap=Object.fromEntries(ESP.map(e=>[e.id,e]));
@@ -411,6 +412,30 @@ function animarBroad(obj,t,ph,k,env){const u=obj.userData;let w=t*(5+3*k)+ph,esp
   u.franjas.forEach(([r,sx])=>r.rotation.set(Math.sin(w*2.2+sx)*.35,0,sx*Math.sin(w*2.2)*.12));
   const curva=env?(-.25-esp*.5):0;
   u.a1.rotation.set(Math.sin(w*.5)*.12+curva*.4,Math.sin(w*.25)*.08,0);u.a2.rotation.set(Math.sin(w*.5-1)*.25+curva,Math.sin(w*.25-.8)*.15,0);}
+// Urfa esculpido: pernas em coluna (coxa e canela), pescoço e cabeça em cadeia, cauda em dois segmentos
+function urfaEsculpido(P,pel,esc,espinhos){
+  const nm=n=>n+'_'+pel,nomes=['Corpo','EspinhosE','EspinhosD','Pescoco','Cabeca','Mandibula','Cauda1','Cauda2','CoxaFE','CanelaFE','CoxaFD','CanelaFD','CoxaTE','CanelaTE','CoxaTD','CanelaTD'];
+  if(!nomes.every(n=>P[nm(n)]))return null;
+  const mesh=(n,piv)=>{const m=new THREE.Mesh(P[nm(n)].g,P[nm(n)].mat);if(piv)m.position.sub(piv);return m;};
+  const g=new THREE.Group();g.rotation.order='YXZ';const raiz=new THREE.Group();raiz.scale.setScalar(esc);g.add(raiz);
+  raiz.add(mesh('Corpo'));const espE=mesh('EspinhosE'),espD=mesh('EspinhosD');raiz.add(espE);raiz.add(espD);espE.visible=espD.visible=espinhos;
+  const junta=(n,piv,pai,pivPai)=>{const gr=new THREE.Group();gr.position.copy(piv).sub(pivPai||V(0,0,0));gr.add(mesh(n,piv));pai.add(gr);return gr;};
+  const N0=V(0,1.62,1.3),HD=V(0,1.98,2.02),J0=V(0,1.84,2.14),T0=V(0,1.32,-1.42),T1=V(0,.98,-2.12);
+  const pesc=junta('Pescoco',N0,raiz),cab=junta('Cabeca',HD,pesc,N0),jaw=junta('Mandibula',J0,cab,HD);
+  const c1=junta('Cauda1',T0,raiz),c2=junta('Cauda2',T1,c1,T0);
+  const pernas=[['FE',V(-.78,1.3,.92),V(-.86,.66,1.02)],['FD',V(.78,1.3,.92),V(.86,.66,1.02)],['TE',V(-.78,1.28,-.9),V(-.86,.64,-1.06)],['TD',V(.78,1.28,-.9),V(.86,.64,-1.06)]].map(([n,S0,K])=>{
+    const coxa=junta('Coxa'+n,S0,raiz),canela=junta('Canela'+n,K,coxa,S0);return {coxa,canela};});
+  g.userData={esculpido:true,pesc,cab,jaw,c1,c2,pernas};return g;
+}
+function animarUrfa(obj,t,e){const u=obj.userData,amp=clamp(e.spd/1.2,0,1),nad=e.modo==='nada';
+  u.pernas.forEach((pn,k)=>{const ph=(k===0||k===3)?0:Math.PI;
+    if(nad){pn.coxa.rotation.x=Math.sin(e.step*.8+ph)*.6;pn.canela.rotation.x=(Math.cos(e.step*.8+ph)*.5+.5)*.7;}
+    else{pn.coxa.rotation.x=Math.sin(e.step+ph)*.3*amp;pn.canela.rotation.x=Math.max(0,Math.cos(e.step+ph))*.45*amp;}});
+  let np=Math.sin(e.step*2)*.04*amp,ny=Math.sin(t*.3+e.step)*.15,hp=0,jaw=0;
+  if(e.modo==='pasta'){const d=clamp(Math.sin(t*.35+e.pastaT)*1.5+.6,0,1);np=.55*d+Math.sin(t*.9)*.04;hp=.25*d;jaw=d*Math.max(0,Math.sin(t*4.2))*.22;ny*=.5;}
+  else if(nad){np=-.25;hp=.1;}else if(e.modo==='duelo'){np=.3;hp=-.1;ny=0;}
+  u.pesc.rotation.set(np,ny,0);u.cab.rotation.set(-np*.5+hp,ny*.5,0);u.jaw.rotation.x=jaw;
+  const ty=Math.sin(e.step*.5+t*.4)*(nad?.3:.15);u.c1.rotation.set(nad?-.2:.05,ty,0);u.c2.rotation.set(nad?-.1:.08,ty*1.4,0);}
 function makeBroad(){
   const g=new THREE.Group();
   const b=new THREE.Mesh(new THREE.SphereGeometry(1,10,6),P(0x2fb3a8,{shininess:100}));b.scale.set(.36,.12,.46);g.add(b);
@@ -593,6 +618,8 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
   schools.forEach((s,si)=>{const esp=THRELL_ESP[si%4];s.fish.forEach(f=>{const g=threllEsculpido(P,esp);if(!g)return;g.position.copy(f.obj.position);g.visible=f.obj.visible;scene.remove(f.obj);f.obj=g;scene.add(g);});});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='broad_glb.js';sc.onload=()=>lerGlb(window.BROAD_GLB,gl=>{try{const P=pecasGlb(gl);
   broads.forEach(b=>{const g=broadEsculpido(P);if(!g)return;g.position.copy(b.obj.position);g.visible=b.obj.visible;scene.remove(b.obj);b.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
+{const sc=document.createElement('script');sc.src='urfa_glb.js';sc.onload=()=>lerGlb(window.URFA_GLB,gl=>{try{const P=pecasGlb(gl);
+  urfas.forEach(e=>{const g=urfaEsculpido(P,e.pel,e.esc,e.espinhos);if(!g)return;g.position.copy(e.obj.position);g.rotation.copy(e.obj.rotation);g.visible=e.obj.visible;scene.remove(e.obj);e.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
   tambores.forEach(tb=>{const g=tamborEsculpido(P);if(!g)return;g.position.copy(tb.obj.position);g.rotation.copy(tb.obj.rotation);g.visible=tb.obj.visible;scene.remove(tb.obj);tb.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
@@ -630,6 +657,14 @@ const asas=[];for(let k=0;k<7;k++){const m=makeAsa();scene.add(m);const e={sp:'a
 // a Chulnogroth
 const chulObj=makeChul();scene.add(chulObj);
 const chul={sp:'chul',obj:chulObj,z:-20,dir:1,alive:true,pos:V(),yaw:0,clearT:0};ents.push(chul);
+// Urfa: uma família (2 adultos, 2 jovens adultos com espinhos, 2 filhotes); corpo provisório até o modelo carregar
+function makeUrfa(esc,pel){const g=new THREE.Group();g.rotation.order='YXZ';const casco=pel==='bege'?0xa7977f:0x5d6573,pele=pel==='bege'?0x8f8574:0x626468;
+  const c=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),M(casco));c.scale.set(1.05*esc,.75*esc,1.5*esc);c.position.y=1.7*esc;g.add(c);
+  [[-.85,1],[.85,1],[-.85,-1],[.85,-1]].forEach(([x,z])=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(.27*esc,.3*esc,1.3*esc,7),M(pele));l.position.set(x*esc,.65*esc,z*esc);g.add(l);});return g;}
+const urfaG={ph:0,lado:-1,modo:'pasto',dueloT:25,duelo:0,c:V(cxAt(95)-(hwAt(95)+7),0,95)};
+const urfas=[[1,true,V(0,0,0)],[1,true,V(4,0,-3.5)],[.85,true,V(-3.5,0,3)],[.85,true,V(3,0,4)],[.45,false,V(1.6,0,1.4)],[.45,false,V(-1.4,0,-2.2)]].map(([esc,esp,off],k)=>{
+  const pel=rnd()<.5?'bege':'cinza',p=urfaG.c.clone().add(off),obj=makeUrfa(esc,pel);scene.add(obj);
+  const e={sp:'urfa',obj,esc,espinhos:esp,pel,off,jovem:k===2||k===3,pos:V(p.x,H(p.x,p.z),p.z),yaw:R(0,TAU),step:R(0,6),modo:'pasta',alive:true,spd:0,roll:0,pastaT:R(0,10)};ents.push(e);return e;});
 // pontos fixos fotografáveis (plantas)
 soberanas.forEach(p=>ents.push({sp:'soberana',pos:p,alive:true,fixed:true}));
 lirioPts.forEach(p=>ents.push({sp:'lirio',pos:p,alive:true,fixed:true}));
@@ -673,6 +708,7 @@ function sfx(kind){
   if(kind==='thunder'){noiseBurst(2.2,180,.7,.9);}
   if(kind==='breath'){noiseBurst(.5,700,.8,.25,'bandpass');}
   if(kind==='hurt'){tone(220,90,.25,.35,'sawtooth');}
+  if(kind==='baque'){tone(75,38,.4,.7,'triangle');noiseBurst(.3,320,1,.55);}
 }
 
 // =============================================================== interface
@@ -763,7 +799,7 @@ $('dGo').onclick=()=>startGame(true,false);$('dTitle').onclick=()=>{$('dead').cl
 // =============================================================== foto
 function photoMode(on){if(on){camYawOff=0;camPitch=obs.on?.32+camPitch:.32;state='foto';$('hud').classList.add('hide');$('photoUI').classList.remove('hide');}else{if(obs.on){obs.yaw+=camYawOff;camYawOff=0;camPitch=clamp(camPitch-.32,-1.1,1.1);}state='jogo';$('photoUI').classList.add('hide');$('hud').classList.remove('hide');}}
 $('bPhoto').onclick=()=>photoMode(true);$('bShotX').onclick=()=>photoMode(false);$('bShot').onclick=()=>takePhoto();
-const RAIO={threll:.35,broad:.7,cupula:1,gulmar:1.1,tambor:1.4,asa:1.3,chul:8,soberana:5,lirio:1.6};
+const RAIO={urfa:2,threll:.35,broad:.7,cupula:1,gulmar:1.1,tambor:1.4,asa:1.3,chul:8,soberana:5,lirio:1.6};
 function entPos(e){if(e.sp==='chul')return camera.position.y>0&&e.headPos?e.headPos.clone():e.obj.position.clone().add(V(0,4.5,0));return e.fixed?e.pos:e.obj?e.obj.getWorldPosition(new THREE.Vector3()):e.pos;}
 function takePhoto(){
   sfx('shot');const f=$('flash');f.style.transition='none';f.style.opacity=.9;requestAnimationFrame(()=>{f.style.transition='opacity .5s';f.style.opacity=0;});
@@ -785,7 +821,7 @@ function headPos(){const f=V(Math.sin(pl.yaw),0,Math.cos(pl.yaw));return pl.pos.
 function doBite(){
   if(pl.biteT>0)return;pl.biteT=.55;pl.bite=.3;sfx('bite');
   const hp=headPos();let hit=null,hd=2.6;
-  for(const e of ents){if(!e.alive||e.fixed||e.sp==='asa'||e.sp==='chul'||(e.obj&&!e.obj.visible))continue;const p=entPos(e);const d=p.distanceTo(hp);const r=e.sp==='tambor'?3:e.sp==='cupula'?2.3:e.kid?1.5:e.sp==='gulmar'?2.2:1.8;if(d<r&&d<hd){hd=d;hit=e;}}
+  for(const e of ents){if(!e.alive||e.fixed||e.sp==='asa'||e.sp==='chul'||e.sp==='urfa'||(e.obj&&!e.obj.visible))continue;const p=entPos(e);const d=p.distanceTo(hp);const r=e.sp==='tambor'?3:e.sp==='cupula'?2.3:e.kid?1.5:e.sp==='gulmar'?2.2:1.8;if(d<r&&d<hd){hd=d;hit=e;}}
   if(hit){
     if(hit.sp==='tambor'){hit.hp-=15;sfx('crunch');hit.cool=1;toast(hit.hp<=0?'A Tambor-mordedora recua, ferida.':'Na água, a mordida de Rafael é a mais forte do pântano.',3);if(hit.hp<=0){hit.flee=8;hit.hp=30;}return;}
     if(hit.sp==='cupula'){hit.hp--;sfx('crunch');if(hit.hp>0){toast('A carapaça racha. Mais uma mordida.',2);return;}}
@@ -971,6 +1007,34 @@ function updateCreatures(dt,t){
   // empurrão do corpo da titã
   if(u.esculpida)colideChul(chul.obj,pl.pos,.45);
   else{const off=pl.pos.clone().sub(chul.obj.position);off.y=0;if(off.length()<6){off.normalize();pl.pos.addScaledVector(off,dt*4);}}
+  // os Urfa: a família passeia e pasta na margem do taboal; na floração entra na água atrás da Chulnogroth;
+  // os jovens adultos às vezes batem os ombros
+  {const G=urfaG,flora=FASES[fase].id==='floracao'||bloom>.2,perto=Math.abs(chul.z-G.c.z)<70;let alvoG;
+    if(flora&&perto&&chul.headPos){G.modo='agua';const hz=chul.headPos.z-7*chul.dir;alvoG=V(lerp(chul.headPos.x,cxAt(hz),.35),0,hz);}
+    else{G.modo='pasto';G.ph+=dt*.02;const tz=95+Math.sin(G.ph)*24;alvoG=V(cxAt(tz)+G.lado*(hwAt(tz)+7),0,tz);}
+    const dG=V(alvoG.x-G.c.x,0,alvoG.z-G.c.z),velG=G.modo==='agua'?1.3:.6;if(dG.length()>1.5)G.c.addScaledVector(dG.clone().normalize(),Math.min(dG.length(),velG*dt));
+    G.dueloT-=dt;if(G.duelo>0)G.duelo-=dt;if(G.modo==='pasto'&&G.dueloT<=0){G.duelo=7;G.dueloT=40;}
+    urfas.forEach((e,k)=>{
+      let alvo=G.c.clone().add(e.off.clone().multiplyScalar(G.modo==='agua'?1.6:1));const duelo=e.jovem&&G.duelo>0&&G.modo==='pasto';let lunge=0;
+      if(duelo){const dc=G.c.clone().add(V(0,0,6)),f=7-G.duelo,sn=Math.sin(f*2.4);lunge=Math.pow(Math.max(0,sn),3);const sx=k===2?-1:1;
+        alvo=dc.clone().add(V(sx*(.95-.35*lunge)*e.esc,0,-sx*.6));
+        if(k===2){if(sn>.97&&!G.bateu){G.bateu=true;if(dc.distanceTo(camera.position)<60)sfx('baque');if(dc.distanceTo(pl.pos)<25)once('urfa_duelo','Os jovens Urfa testam os espinhos dos ombros: um baque seco, como troncos colidindo num rio.',6);}else if(sn<=.97)G.bateu=false;}}
+      const d=V(alvo.x-e.pos.x,0,alvo.z-e.pos.z),dl=d.length();e.spd=lerp(e.spd,dl>.4?Math.min(1.4,dl*.8):0,Math.min(1,dt*2));
+      if(dl>.05){const st=Math.min(dl,e.spd*dt);e.pos.x+=d.x/dl*st;e.pos.z+=d.z/dl*st;}
+      const h=H(e.pos.x,e.pos.z);let y;
+      if(h<-1.7*e.esc){e.modo='nada';y=Math.max(h,.35-2.4*e.esc);}else{y=h;e.modo=duelo?'duelo':e.spd>.15?'anda':'pasta';}
+      e.pos.y=lerp(e.pos.y,y,Math.min(1,dt*3));e.step+=dt*(e.modo==='nada'?2.2:e.spd*2.2/Math.max(.45,e.esc));
+      let ya=e.yaw;if(duelo)ya=k===2?0:Math.PI;else if(e.spd>.15&&dl>.05)ya=Math.atan2(d.x,d.z);
+      e.yaw+=((((ya-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*2);
+      e.roll=lerp(e.roll,duelo?(k===2?.22:-.22)*lunge:0,Math.min(1,dt*8));
+      const dc=e.pos.distanceTo(camera.position);e.obj.visible=dc<140;
+      if(e.obj.visible){if(e.obj.userData.esculpido&&dc<70)animarUrfa(e.obj,t,e);let inc=0;
+        if(e.modo!=='nada'){const fx=Math.sin(e.yaw),fz=Math.cos(e.yaw);inc=-(H(e.pos.x+fx,e.pos.z+fz)-H(e.pos.x-fx,e.pos.z-fz))/2.5;}
+        e.obj.position.copy(e.pos);e.obj.rotation.set(clamp(inc,-.35,.35),e.yaw,e.roll);}
+      const off=pl.pos.clone().sub(e.pos.clone().add(V(0,1.3*e.esc,0))),r=1.7*e.esc;
+      if(Math.abs(off.y)<1.6*e.esc){off.y=0;const l=off.length();if(l<r&&l>.01)pl.pos.addScaledVector(off,(r-l)/l);}
+      if(e.pos.distanceTo(pl.pos)<12)once('urfa','Uma família de Urfas. Herbívoros pacíficos: os pulmões no topo da carapaça os fazem flutuar.',6);
+    });}
 }
 
 // =============================================================== mundo: fase, chuva, água, câmera
@@ -1050,7 +1114,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};

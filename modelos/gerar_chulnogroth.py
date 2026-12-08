@@ -41,8 +41,8 @@ rng = np.random.default_rng(9)
 
 # paleta do dossiê: dorso salmão-alaranjado, faixa vermelha viva separando dorso e flancos,
 # flancos e ventre cinza-malva
-DORSO = hexrgb("#d49c7e")
-DORSO_CLARO = hexrgb("#e8bc9a")
+DORSO = hexrgb("#cc8466")
+DORSO_CLARO = hexrgb("#dea283")
 FLANCO = hexrgb("#76626a")
 FLANCO_ESC = hexrgb("#5e4c53")
 PELE = FLANCO
@@ -262,6 +262,7 @@ def main():
         partes["Coxa" + nome] = pintar(esculpir(sdf_coxa(S0, K), lo, hi, 0.04, 6000), cor_perna())
         lo, hi = np.minimum(K, F) - np.array([1.3, 0.1, 1.3]), np.maximum(K, F) + np.array([1.3, 1.0, 1.4])
         partes["Canela" + nome] = pintar(esculpir(sdf_canela(K, F), lo, hi, 0.035, 8000), cor_perna(F))
+    exportar(partes, os.path.join(SAIDA, "chulnogroth_roblox.glb"), roblox=True)   # cores em sRGB para o Roblox
     tris = exportar(partes, os.path.join(SAIDA, "chulnogroth.glb"))
     print("OK -> modelos/saida/chulnogroth.glb", tris, "triângulos")
     for nome, m in partes.items():

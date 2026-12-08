@@ -160,11 +160,12 @@ local MODELOS = {
 	{id = 76918764464092, tipo = "rafael"},
 	{id = 98128301260449, tipo = "tambor"},
 	{id = 74270913077560, tipo = "gulmar"},
-	{id = 75292289952716, tipo = "chul"},
+	{id = 136219661470772, tipo = "chul"},
 	{id = 130778471023748, tipo = "threll"},
 	{id = 120417013973275, tipo = "broad"},
+	{id = 138857862741469, tipo = "urfa"},
 	{id = 5044238410, tipo = "folha_leve"}, -- vitória-régia leve (Creator Store) para o tapete da floração
-	{id = 13913287259, tipo = "arvore", arvores = true}, -- "Forest Trees": juncos e taboas lenhosos, como pinheiros
+	{id = 3256343670, tipo = "arvore", arvores = true}, -- "Realistic Trees": juncos e taboas lenhosos (mais leve que o pacote 13913287259)
 }
 local VISUAL = {"BasePart", "Model", "Folder", "SurfaceAppearance", "Decal", "Texture", "SpecialMesh", "Attachment", "WeldConstraint", "Weld", "MaterialVariant"}
 local function visual(o)
