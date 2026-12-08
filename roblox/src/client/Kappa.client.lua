@@ -665,8 +665,10 @@ local function refreshCell(c)
 	local on = c.i <= padCount and not c.hole and c.cleared <= 0
 	if on ~= c.shown then
 		c.shown = on
-		if on then c.part.Transparency = 0 else c.part.Transparency = 1 end
-		if c.extra then for _, q in ipairs(c.extra) do q.Transparency = on and (q:GetAttribute("t0") or 0) or 1 end end
+		-- esconde tirando da cena: um Decal (textura) continua visível numa peça só transparente
+		c.part.Transparency = (on and not c.marcador) and 0 or 1
+		c.part.Parent = on and padFolder or nil
+		if c.modelos then for _, m in ipairs(c.modelos) do m.Parent = on and padFolder or nil end end
 	end
 end
 local function covered(x, z)
@@ -1426,7 +1428,7 @@ task.spawn(function()
 					np.Anchored, np.CanCollide, np.CanQuery, np.CanTouch, np.CastShadow = true, false, false, false, false
 					np.CFrame = CFrame.new(c.part.Position.X, 0.05 * S + sz.Y * f / 2, c.part.Position.Z) * CFrame.Angles(0, R(0, TAU), 0) * rot
 					np.Transparency = c.shown and 0 or 1
-					np.Parent = padFolder
+					np.Parent = c.shown and padFolder or nil
 					c.part:Destroy()
 					c.part = np
 					if n % 150 == 0 then task.wait() end
@@ -1473,32 +1475,57 @@ task.spawn(function()
 		local nPend = 0
 		for n, c in ipairs(cells) do
 			if vit and n % 5 == 2 and H(c.x, c.z) < -1.5 then   -- só em água funda: na beira a folha some no barranco e a flor fica de fora
-				local m = vit:Clone()
-				local _, sz = m:GetBoundingBox()
-				-- o modelo pode vir "em pé": o eixo mais fino vira a vertical, para a folha deitar na água
-				local rot, w1, w2 = CFrame.new(), sz.X, sz.Z
-				if sz.Z < sz.Y and sz.Z <= sz.X then rot, w2 = CFrame.Angles(math.rad(-90), 0, 0), sz.Y   -- a flor (+Z) fica para cima
-				elseif sz.X < sz.Y and sz.X <= sz.Z then rot, w1 = CFrame.Angles(0, 0, math.rad(90)), sz.Y end
-				local larg = math.max(w1, w2)
-				if larg > 0.01 then m:ScaleTo(m:GetScale() * (2.9 * S) / larg) end
-				m:PivotTo(CFrame.new(c.part.Position.X, 0, c.part.Position.Z) * CFrame.Angles(0, R(0, TAU), 0) * rot)
-				local cf, s2 = m:GetBoundingBox()
-				m:PivotTo(m:GetPivot() + Vector3.new(0, 0.04 * S - (cf.Position.Y - s2.Y / 2), 0))
-				m.Parent = padFolder
-				local l = partesDe(m)
-				if #l > 0 then
+				pcall(function()
+					local m = vit:Clone()
+					local partes = {}
+					for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then partes[#partes + 1] = d end end
+					if #partes == 0 then return end
+					-- a folha é a maior peça; a normal dela (eixo mais fino), virada para o lado da flor, vai para cima
+					table.sort(partes, function(p1, p2) return p1.Size.Magnitude > p2.Size.Magnitude end)
+					local folha = partes[1]
+					local sz = folha.Size
+					local n, w = folha.CFrame.YVector, math.max(sz.X, sz.Z)
+					if sz.X <= sz.Y and sz.X <= sz.Z then n, w = folha.CFrame.XVector, math.max(sz.Y, sz.Z)
+					elseif sz.Z <= sz.Y and sz.Z <= sz.X then n, w = folha.CFrame.ZVector, math.max(sz.X, sz.Y) end
+					local resto = Vector3.new()
+					for k = 2, #partes do resto = resto + (partes[k].Position - folha.Position) end
+					if #partes > 1 then
+						if resto:Dot(n) < 0 then n = -n end
+					elseif n.Y < 0 then n = -n end
+					local up = Vector3.new(0, 1, 0)
+					local giro = CFrame.new()
+					local eixo = n:Cross(up)
+					if eixo.Magnitude > 1e-4 then giro = CFrame.fromAxisAngle(eixo.Unit, math.acos(clamp(n:Dot(up), -1, 1)))
+					elseif n.Y < 0 then giro = CFrame.Angles(math.pi, 0, 0) end
+					local p0 = folha.Position
+					local yaw = CFrame.Angles(0, R(0, TAU), 0)
+					m:PivotTo(CFrame.new(p0) * yaw * giro * CFrame.new(-p0) * m:GetPivot())
+					if w > 0.01 then m:ScaleTo(m:GetScale() * (2.9 * S) / w) end
+					local alvo = Vector3.new(c.part.Position.X, 0.06 * S, c.part.Position.Z)
+					m:PivotTo(m:GetPivot() + (alvo - folha.Position) + Vector3.new(0, math.min(folha.Size.X, folha.Size.Y, folha.Size.Z) / 2, 0))
+					for _, d in ipairs(partes) do
+						d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+					end
 					c.part:Destroy()
-					c.part = table.remove(l, 1)
-					c.extra = l
+					c.part = Instance.new("Part")   -- a célula passa a ser só o modelo (a peça antiga fica como marcador invisível)
+					c.part.Anchored, c.part.CanCollide, c.part.CanQuery, c.part.CanTouch = true, false, false, false
+					c.part.Size = Vector3.new(0.1, 0.1, 0.1)
+					c.part.CFrame = CFrame.new(alvo)
+					c.part.Transparency = 1
+					c.marcador = true
+					c.modelos = c.modelos or {}
+					table.insert(c.modelos, m)
+					m.Parent = padFolder
 					c.shown = nil
 					refreshCell(c)
-				end
+				end)
 			end
 			if #pend > 0 and nPend < 45 and rnd() < 0.05 and H(c.x, c.z) < -2.5 then
 				nPend = nPend + 1
 				local m = pendurar(pend[math.floor(rnd() * #pend) + 1], c.x, c.z, -0.1, R(1.6, 3.2))
-				c.extra = c.extra or {}
-				for _, q in ipairs(partesDe(m)) do c.extra[#c.extra + 1] = q end
+				partesDe(m)
+				c.modelos = c.modelos or {}
+				table.insert(c.modelos, m)
 				c.shown = nil
 				refreshCell(c)
 			end
@@ -1614,6 +1641,13 @@ toastL.TextTransparency = 1
 local joy = corner(frame(hud, UDim2.fromOffset(140, 140), UDim2.new(0, 20, 1, -160), PANEL, 0.5), 70)
 joy.Active = true
 local knob = corner(frame(joy, UDim2.fromOffset(58, 58), UDim2.fromOffset(41, 41), INK, 0.15), 29)
+-- sem o botão "Reiniciar personagem" (o personagem é só um corpo invisível para o joystick padrão)
+task.spawn(function()
+	for _ = 1, 20 do
+		if pcall(function() game:GetService("StarterGui"):SetCore("ResetButtonCallback", false) end) then break end
+		task.wait(1)
+	end
+end)
 -- com o joystick padrão do Roblox na tela, o nosso some (fica só como reserva se ele não aparecer)
 joy.Visible = UIS.TouchEnabled
 task.spawn(function()
@@ -1837,6 +1871,11 @@ local function setCameraNormal()
 	camera.CameraType = Enum.CameraType.Custom
 	camera.CameraSubject = foco
 end
+-- o Roblox aponta a câmera para o personagem quando ele nasce: devolve a câmera para o Rafael
+player.CharacterAdded:Connect(function()
+	task.wait(0.3)
+	if state == "jogo" or state == "foto" or state == "pausa" then setCameraNormal() end
+end)
 local function setFase(i)
 	fase = ((i - 1) % #FASES) + 1
 	faseT = 0
@@ -2469,13 +2508,16 @@ local function updateCreatures(dt, t)
 				end
 			end
 			animarGulmar(gm.m, t, gm.modo or "boia", 0)
-			gm.pos = contornaChul(gm.pos, 0.8)
-			pose(gm.m, CFrame.new(W(gm.pos)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.2) * 0.3, 0) * CFrame.Angles(tilt, 0, 0))
+			-- quando a Chulnogroth passa, a Gulmar nada para o lado (desvio guardado) e depois volta devagar
+			gm.fuga = gm.fuga or V(0, 0, 0)
+			local pd = contornaChul(gm.pos + gm.fuga, 0.8)
+			gm.fuga = V(pd.X - gm.pos.X, 0, pd.Z - gm.pos.Z) * (1 - math.min(1, dt * 0.25))
+			pose(gm.m, CFrame.new(W(gm.pos + gm.fuga)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.2) * 0.3, 0) * CFrame.Angles(tilt, 0, 0))
 			for i, k in ipairs(gm.kids) do
 				if k.alive then
 					animarGulmar(k.m, t * 1.3, flor and "boia" or "nado", i * 1.7)
-					k.pos = contornaChul(k.pos, 0.35)
-					pose(k.m, CFrame.new(W(k.pos)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.4 + i) * 0.5, 0))
+					local kf = contornaChul(k.pos + (gm.fuga or V(0, 0, 0)), 0.35)
+					pose(k.m, CFrame.new(W(kf)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.4 + i) * 0.5, 0))
 				end
 			end
 			if (gm.pos - pl.pos).Magnitude < 12 then once("gulmar", "Uma Gulmar. As toxinas da água a protegem dos predadores. Da maioria deles.", 5) end

@@ -316,3 +316,42 @@ task.spawn(function()
 		for plr, isDirty in pairs(sujo) do if isDirty then gravar(plr) end end
 	end
 end)
+
+-- ---------------------------------------------------------------- corpo invisível do jogador
+-- O Rafael é montado à parte, mas o Roblox só mostra o joystick padrão (e liga o WASD dele) quando o
+-- jogador tem um personagem. Então cada jogador ganha um personagem invisível, parado e longe do mapa.
+local Players = game:GetService("Players")
+local function esconder(d)
+	if d:IsA("BasePart") then
+		d.Transparency, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = 1, false, false, false, false
+	elseif d:IsA("Decal") or d:IsA("Texture") then
+		d.Transparency = 1
+	end
+end
+local function prepararCorpo(plr, char)
+	for _, d in ipairs(char:GetDescendants()) do esconder(d) end
+	char.DescendantAdded:Connect(esconder)
+	local hum = char:WaitForChild("Humanoid", 10)
+	local hrp = char:WaitForChild("HumanoidRootPart", 10)
+	if hrp then
+		pcall(function() char:PivotTo(CFrame.new(0, 600, 0)) end)
+		hrp.Anchored = true
+	end
+	if hum then
+		hum.UseJumpPower = true
+		hum.JumpPower = 0          -- sem botão de pulo
+		hum.WalkSpeed = 0
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.Died:Connect(function()
+			task.wait(2)
+			if plr.Parent then pcall(function() plr:LoadCharacter() end) end
+		end)
+	end
+end
+local function novoJogador(plr)
+	plr.CharacterAdded:Connect(function(char) prepararCorpo(plr, char) end)
+	task.wait(1)
+	pcall(function() plr:LoadCharacter() end)
+end
+Players.PlayerAdded:Connect(novoJogador)
+for _, plr in ipairs(Players:GetPlayers()) do task.spawn(novoJogador, plr) end

@@ -980,9 +980,9 @@ function updateCreatures(dt,t){
       gm.kids.forEach((k,i)=>{k.pos.set(gm.home.x+2+Math.cos(i*2.1)*1.3,.12,gm.home.z+Math.sin(i*2.1)*1.3);k.obj.position.copy(k.pos);});
     }else{
       gm.state='topo';gm.modo='boia';const a=t*.05+gm.home.z;const tgt=V(gm.home.x+Math.cos(a)*5,.05,gm.home.z+Math.sin(a)*5);gm.pos.lerp(tgt,dt*.5);
-      gm.kids.forEach((k,i)=>{k.pos.lerp(V(gm.pos.x+Math.cos(t*.3+i*2)*2,.04,gm.pos.z+Math.sin(t*.3+i*2)*2),dt*2);contornaChul(k.pos,.35);k.obj.position.copy(k.pos);});
+      gm.kids.forEach((k,i)=>{k.pos.lerp(V(gm.pos.x+Math.cos(t*.3+i*2)*2,.04,gm.pos.z+Math.sin(t*.3+i*2)*2),dt*2);k.obj.position.copy(contornaChul(k.pos.clone().add(gm.fuga||V(0,0,0)),.35));});
     }
-    contornaChul(gm.pos,.8);gm.obj.position.copy(gm.pos);gm.obj.rotation.y=gm.yaw+Math.sin(t*.2)*.3;gm.obj.rotation.x=gm.state==='desce'?.6:gm.state==='sobe'?-.6:gm.state==='come'?.15:0;
+    gm.fuga=gm.fuga||V(0,0,0);{const pd=contornaChul(gm.pos.clone().add(gm.fuga),.8);gm.fuga.set(pd.x-gm.pos.x,0,pd.z-gm.pos.z).multiplyScalar(1-Math.min(1,dt*.25));}gm.obj.position.copy(gm.pos).add(gm.fuga);gm.obj.rotation.y=gm.yaw+Math.sin(t*.2)*.3;gm.obj.rotation.x=gm.state==='desce'?.6:gm.state==='sobe'?-.6:gm.state==='come'?.15:0;
     animarGulmar(gm.obj,t,gm.modo||'boia',0);
     gm.kids.forEach((k,i)=>{if(k.alive){animarGulmar(k.obj,t*1.3,flor?'boia':'nado',i*1.7);k.obj.rotation.y=gm.yaw+Math.sin(t*.4+i)*.5;}});
     if(gm.pos.distanceTo(pl.pos)<12)once('gulmar','Uma Gulmar. As toxinas da água a protegem dos predadores. Da maioria deles.',5);
