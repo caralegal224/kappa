@@ -228,6 +228,7 @@ def main():
     print("cauda…")
     partes["Cauda"] = pintar(esculpir(sdf_cauda, T0 + (-0.45, -0.45, -1.9), T0 + (0.45, 0.6, 0.4), 0.015, 4000), cor_cauda)
     tris = exportar(partes, os.path.join(SAIDA, "rafael.glb"))
+    exportar(partes, os.path.join(SAIDA, "rafael_roblox.glb"), roblox=True)   # cores em sRGB para o Roblox
     print("OK -> modelos/saida/rafael.glb", tris, "triângulos")
 
 

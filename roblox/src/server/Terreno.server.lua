@@ -157,12 +157,12 @@ local MODELOS = {
 	{id = 16879341926, tipo = "rocha", separar = true}, -- pacote: cada rocha vira uma variação
 	{id = 9812053720, tipo = "rocha"},
 	-- modelos próprios, gerados por modelos/gerar_*.py e enviados pela API Open Cloud
-	{id = 76918764464092, tipo = "rafael"},
-	{id = 98128301260449, tipo = "tambor"},
-	{id = 74270913077560, tipo = "gulmar"},
+	{id = 132329658813849, tipo = "rafael"},
+	{id = 136181930550215, tipo = "tambor"},
+	{id = 91389887040236, tipo = "gulmar"},
 	{id = 136219661470772, tipo = "chul"},
-	{id = 130778471023748, tipo = "threll"},
-	{id = 120417013973275, tipo = "broad"},
+	{id = 79052198141408, tipo = "threll"},
+	{id = 111340987548839, tipo = "broad"},
 	{id = 96601893167552, tipo = "urfa"},
 	{id = 119377688034246, tipo = "asa"},
 	{id = 1789103495, tipo = "vitoria"}, -- vitória-régia (Creator Store) em parte do tapete

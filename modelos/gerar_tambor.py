@@ -192,6 +192,7 @@ def main():
         lo, hi = np.minimum(K, F) - np.array([0.35, 0.2, 0.35]), np.maximum(K, F) + np.array([0.35, 0.3, 0.65])
         partes["Canela" + nome] = pintar(esculpir(sdf_canela(K, F, frente), lo, hi, 0.012, 4000), cor_canela(F, frente))
     tris = exportar(partes, os.path.join(SAIDA, "tambor.glb"))
+    exportar(partes, os.path.join(SAIDA, "tambor_roblox.glb"), roblox=True)   # cores em sRGB para o Roblox
     print("OK -> modelos/saida/tambor.glb", tris, "triângulos")
     import trimesh
     for nome, m in partes.items():

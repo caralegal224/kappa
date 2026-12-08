@@ -1043,6 +1043,27 @@ local function sairCapsula(p, a, b, raio)
 end
 local CHUL_PERNAS_COL = {{V(-2.8, 0, 3.2), V(-2.55, 3.4, 3.1)}, {V(2.8, 0, 3.2), V(2.55, 3.4, 3.1)},
 	{V(-2.75, 0, -3.4), V(-2.5, 3.3, -3.3)}, {V(2.75, 0, -3.4), V(2.5, 3.3, -3.3)}}
+-- versão no plano: empurra só para os lados (Gulmares, Urfa, Broadthrells contornam a titã)
+local function contornaChul(pos, r)
+	if not (chul.m.mesh and chul.ccf and chul.m.jp and chul.m.jp[4]) then return pos end
+	local m, ccf = chul.m, chul.ccf
+	local p = ccf:PointToObjectSpace(W(pos)) / S
+	if p.Y > 7.5 or math.abs(p.X) > 12 or math.abs(p.Z) > 16 then return pos end
+	local function ell2(q, cx, cz, rx, rz)
+		local dx, dz = (q.X - cx) / rx, (q.Z - cz) / rz
+		local d = math.sqrt(dx * dx + dz * dz)
+		if d < 1 and d > 1e-4 then return V(cx + dx / d * rx, q.Y, cz + dz / d * rz) end
+		return q
+	end
+	if p.Y < 6.6 then p = ell2(p, 0, -0.1, 3.9 + r, 5.5 + r) end          -- casco (e cauda) até o topo
+	for i = 1, 3 do                                                          -- pescoço, na altura em que estiver
+		local a, b = m.jp[i], m.jp[i + 1]
+		local q = sairCapsula(V(p.X, clamp(p.Y, math.min(a.Y, b.Y), math.max(a.Y, b.Y)), p.Z), a, b, 1.2 + r)
+		p = V(q.X, p.Y, q.Z)
+	end
+	local w = ccf:PointToWorldSpace(p * S) / S
+	return V(w.X, pos.Y, w.Z)
+end
 local function colideChul(m, ccf, pos, pr)
 	if not m.jp[4] then return pos end
 	local p = ccf:PointToObjectSpace(W(pos)) / S
@@ -1454,9 +1475,13 @@ task.spawn(function()
 			if vit and n % 5 == 2 then
 				local m = vit:Clone()
 				local _, sz = m:GetBoundingBox()
-				local larg = math.max(sz.X, sz.Z)
+				-- o modelo pode vir "em pé": o eixo mais fino vira a vertical, para a folha deitar na água
+				local rot, w1, w2 = CFrame.new(), sz.X, sz.Z
+				if sz.Z < sz.Y and sz.Z <= sz.X then rot, w2 = CFrame.Angles(math.rad(90), 0, 0), sz.Y
+				elseif sz.X < sz.Y and sz.X <= sz.Z then rot, w1 = CFrame.Angles(0, 0, math.rad(90)), sz.Y end
+				local larg = math.max(w1, w2)
 				if larg > 0.01 then m:ScaleTo(m:GetScale() * (2.9 * S) / larg) end
-				m:PivotTo(CFrame.new(c.part.Position.X, 0, c.part.Position.Z) * CFrame.Angles(0, R(0, TAU), 0))
+				m:PivotTo(CFrame.new(c.part.Position.X, 0, c.part.Position.Z) * CFrame.Angles(0, R(0, TAU), 0) * rot)
 				local cf, s2 = m:GetBoundingBox()
 				m:PivotTo(m:GetPivot() + Vector3.new(0, 0.04 * S - (cf.Position.Y - s2.Y / 2), 0))
 				m.Parent = padFolder
@@ -2305,7 +2330,10 @@ local function updateCreatures(dt, t)
 				-- com medo, o cardume se espalha e acelera: os reflexos confundem o predador
 				f.fase = (f.fase or f.ph) + dt * (2 + 2.5 * sc.medo)
 				local ph, abre = f.fase, 1 + 1.4 * sc.medo
-				f.pos = V(sc.c.X + f.off.X * abre + math.sin(ph) * 0.6, sc.c.Y + f.off.Y * abre + math.sin(ph * 1.3) * 0.2, sc.c.Z + f.off.Z * abre + math.cos(ph) * 0.6)
+				local fx, fz = sc.c.X + f.off.X * abre + math.sin(ph) * 0.6, sc.c.Z + f.off.Z * abre + math.cos(ph) * 0.6
+				if H(fx, fz) > -0.9 then fx, fz = lerp(fx, sc.c.X, 0.8), lerp(fz, sc.c.Z, 0.8) end   -- nada de Threll sobre a margem
+				local fy = math.min(math.max(sc.c.Y + f.off.Y * abre + math.sin(ph * 1.3) * 0.2, H(fx, fz) + 0.3), -0.35)   -- nem no ar
+				f.pos = V(fx, fy, fz)
 				local d = f.pos - (f.prev or f.pos)
 				f.prev = f.pos
 				local hor = math.sqrt(d.X * d.X + d.Z * d.Z)
@@ -2322,7 +2350,7 @@ local function updateCreatures(dt, t)
 				pose(f.m, CFrame.new(W(f.pos)) * CFrame.Angles(0, f.yawS or yaw, 0) * CFrame.Angles(f.pitch or 0, 0, roll))
 			else
 				local ph = t * 2 + f.ph
-				f.pos = V(sc.c.X + f.off.X + math.sin(ph) * 0.6, sc.c.Y + f.off.Y + math.sin(ph * 1.3) * 0.2, sc.c.Z + f.off.Z + math.cos(ph) * 0.6)
+				f.pos = V(sc.c.X + f.off.X + math.sin(ph) * 0.6, math.min(-0.35, sc.c.Y + f.off.Y + math.sin(ph * 1.3) * 0.2), sc.c.Z + f.off.Z + math.cos(ph) * 0.6)
 				pose(f.m, CFrame.new(W(f.pos)) * CFrame.Angles(0, yaw + math.sin(ph * 3) * 0.2, 0))
 			end
 		end
@@ -2362,6 +2390,7 @@ local function updateCreatures(dt, t)
 				if (W(b.pos) - camera.CFrame.Position).Magnitude < 60 * S then
 					animarBroad(b.m, t, b.ph, spd / 3.2, flor)
 				end
+				b.pos = contornaChul(b.pos, 0.6)
 				pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, b.yawS, 0) * CFrame.Angles(pitch, 0, roll))
 			else
 				pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, math.atan2(dir.X, dir.Z), roll))
@@ -2440,10 +2469,12 @@ local function updateCreatures(dt, t)
 				end
 			end
 			animarGulmar(gm.m, t, gm.modo or "boia", 0)
+			gm.pos = contornaChul(gm.pos, 0.8)
 			pose(gm.m, CFrame.new(W(gm.pos)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.2) * 0.3, 0) * CFrame.Angles(tilt, 0, 0))
 			for i, k in ipairs(gm.kids) do
 				if k.alive then
 					animarGulmar(k.m, t * 1.3, flor and "boia" or "nado", i * 1.7)
+					k.pos = contornaChul(k.pos, 0.35)
 					pose(k.m, CFrame.new(W(k.pos)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.4 + i) * 0.5, 0))
 				end
 			end
@@ -2544,14 +2575,14 @@ local function updateCreatures(dt, t)
 	if chul.z > 130 then chul.dir = -1 end
 	if chul.z < -130 then chul.dir = 1 end
 	local cz = chul.z
-	-- ela anda pela parte mais rasa do rio (leito a uns 5,1 m), onde o casco chega à superfície
+	-- ela anda pela parte mais rasa do rio (leito a uns 5,8 m, sem chegar à beira), onde o casco chega à superfície
 	local function trilhaOff(z)
 		local c, hw = cxAt(z), hwAt(z)
-		local lo, hi = 0, 0.85
-		if H(c + chul.lado * hi * hw, z) < -5.1 then return chul.lado * hi * hw end
+		local lo, hi = 0, 0.5
+		if H(c + chul.lado * hi * hw, z) < -5.8 then return chul.lado * hi * hw end
 		for _ = 1, 10 do
 			local mid = (lo + hi) / 2
-			if H(c + chul.lado * mid * hw, z) < -5.1 then lo = mid else hi = mid end
+			if H(c + chul.lado * mid * hw, z) < -5.8 then lo = mid else hi = mid end
 		end
 		return chul.lado * lo * hw
 	end
@@ -2560,7 +2591,7 @@ local function updateCreatures(dt, t)
 	chul.off = chul.off and lerp(chul.off, trilhaOff(cz), math.min(1, dt * 0.5)) or trilhaOff(cz)
 	chul.x = cxAt(cz) + chul.off
 	local cx = chul.x
-	local bed = chaoPes(cx, cz, chul.ang or 0, 2.8, 3.3)
+	local bed = chao(cx, cz)   -- o centro do corpo (as patas na beira levantariam a titã inteira)
 	chul.pos = V(cx, bed - 0.4, cz)
 	local dz = 0.8 * chul.dir
 	local ang = math.atan2(trilhaX(cz + dz * 4) - cx, dz * 4)
@@ -2654,6 +2685,7 @@ local function updateCreatures(dt, t)
 		local np = e.pos
 		if d.Magnitude > 0.05 then np = e.pos + d.Unit * math.min(d.Magnitude, e.spd * dt) end
 		np = sairObst(np, 1.0 * e.esc)
+		np = contornaChul(np, 1.5 * e.esc)
 		local h = H(np.X, np.Z)
 		local y
 		if h < -1.7 * e.esc then

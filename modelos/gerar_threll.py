@@ -215,6 +215,7 @@ def main():
         for nome, m in geo.items():
             partes[f"{nome}_{esp}"] = pintar(m.copy(), cores[nome])
     tris = exportar(partes, os.path.join(SAIDA, "threll.glb"))
+    exportar(partes, os.path.join(SAIDA, "threll_roblox.glb"), roblox=True)   # cores em sRGB para o Roblox
     print("OK -> modelos/saida/threll.glb", tris, "triângulos (", tris // 4, "por Threll )")
     if "--previa" in sys.argv:   # as quatro espécies lado a lado, só para a imagem de prévia
         desloc = {"cobre": -0.6, "ferroso": -0.2, "patinado": 0.2, "esmeralda": 0.6}

@@ -181,6 +181,7 @@ def main():
         lo, hi = np.minimum(lo, hi), np.maximum(lo, hi)
         partes[nome] = pintar(esculpir(sdf_nadadeira(sx, F, L), lo, hi, 0.006 * L, 3000), cor_nadadeira(sx, F, L))
     tris = exportar(partes, os.path.join(SAIDA, "gulmar.glb"))
+    exportar(partes, os.path.join(SAIDA, "gulmar_roblox.glb"), roblox=True)   # cores em sRGB para o Roblox
     print("OK -> modelos/saida/gulmar.glb", tris, "triângulos")
     for nome, m in partes.items():
         b = m.bounds

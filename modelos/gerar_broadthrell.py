@@ -200,6 +200,7 @@ def main():
     partes["Abdomen1"] = pintar(esculpir(sdf_abd1, (-0.17, -0.1, -0.56), (0.17, 0.1, -0.18), 0.003, 3000), cor_abd)
     partes["Abdomen2"] = pintar(esculpir(sdf_abd2, (-0.26, -0.08, -1.05), (0.26, 0.08, -0.44), 0.003, 4000), cor_abd)
     tris = exportar(partes, os.path.join(SAIDA, "broadthrell.glb"))
+    exportar(partes, os.path.join(SAIDA, "broadthrell_roblox.glb"), roblox=True)   # cores em sRGB para o Roblox
     print("OK -> modelos/saida/broadthrell.glb", tris, "triângulos")
     for nome, m in partes.items():
         b = m.bounds

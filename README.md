@@ -71,12 +71,12 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 
 | Modelo | ID no Roblox | Triângulos |
 |---|---|---|
-| Rafael (Ossipteroth) | 76918764464092 | ~74 mil |
-| Grande Tambor-mordedor (pernas em coxa + canela) | 98128301260449 | ~77 mil |
-| Gulmar (pescoço e cabeça articulados; filhotes usam o mesmo modelo a 35%) | 74270913077560 | ~53 mil |
+| Rafael (Ossipteroth) | 132329658813849 | ~74 mil |
+| Grande Tambor-mordedor (pernas em coxa + canela) | 136181930550215 | ~77 mil |
+| Gulmar (pescoço e cabeça articulados; filhotes usam o mesmo modelo a 35%) | 91389887040236 | ~53 mil |
 | Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, mandíbula que mastiga, patas com joelho) | 136219661470772 | ~147 mil |
-| Thrells (quatro espécies na mesma escultura: cobre, ferroso, patinado e esmeralda; remos, patas e abdômen animados) | 130778471023748 | ~12 mil cada |
-| Broadthrell (escudo com três olhos, três pares de remos em onda, franjas, abdômen e cauda bifurcada) | 120417013973275 | ~29 mil |
+| Thrells (quatro espécies na mesma escultura: cobre, ferroso, patinado e esmeralda; remos, patas e abdômen animados) | 79052198141408 | ~12 mil cada |
+| Broadthrell (escudo com três olhos, três pares de remos em onda, franjas, abdômen e cauda bifurcada) | 111340987548839 | ~29 mil |
 | Urfa (pelagens cinza e bege; espinhos dos ombros só nos adultos; pernas com joelho, pescoço, cabeça, mandíbula e cauda em dois segmentos) | 96601893167552 | ~55 mil por pelagem |
 | Asa-de-Espada (asas em espada articuladas na base, abdômen, antenas com clava) | 119377688034246 | ~30 mil |
 
