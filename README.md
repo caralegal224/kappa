@@ -74,7 +74,7 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Rafael (Ossipteroth) | 76918764464092 | ~74 mil |
 | Grande Tambor-mordedor (pernas em coxa + canela) | 98128301260449 | ~77 mil |
 | Gulmar (pescoço e cabeça articulados; filhotes usam o mesmo modelo a 35%) | 74270913077560 | ~53 mil |
-| Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, mandíbula que mastiga, patas com joelho) | 131373536126000 | ~147 mil |
+| Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, mandíbula que mastiga, patas com joelho) | 75292289952716 | ~147 mil |
 | Thrells (quatro espécies na mesma escultura: cobre, ferroso, patinado e esmeralda; remos, patas e abdômen animados) | 130778471023748 | ~12 mil cada |
 | Broadthrell (escudo com três olhos, três pares de remos em onda, franjas, abdômen e cauda bifurcada) | 120417013973275 | ~29 mil |
 

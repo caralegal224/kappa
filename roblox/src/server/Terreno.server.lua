@@ -160,7 +160,7 @@ local MODELOS = {
 	{id = 76918764464092, tipo = "rafael"},
 	{id = 98128301260449, tipo = "tambor"},
 	{id = 74270913077560, tipo = "gulmar"},
-	{id = 131373536126000, tipo = "chul"},
+	{id = 75292289952716, tipo = "chul"},
 	{id = 130778471023748, tipo = "threll"},
 	{id = 120417013973275, tipo = "broad"},
 	{id = 5044238410, tipo = "folha_leve"}, -- vitória-régia leve (Creator Store) para o tapete da floração

@@ -41,22 +41,22 @@ rng = np.random.default_rng(9)
 
 # paleta do dossiê: dorso salmão-alaranjado, faixa vermelha viva separando dorso e flancos,
 # flancos e ventre cinza-malva
-DORSO = hexrgb("#cc7a5b")
-DORSO_CLARO = hexrgb("#e09878")
+DORSO = hexrgb("#d49c7e")
+DORSO_CLARO = hexrgb("#e8bc9a")
 FLANCO = hexrgb("#76626a")
 FLANCO_ESC = hexrgb("#5e4c53")
 PELE = FLANCO
 PELE_ESCURA = FLANCO_ESC
 PELE_CLARA = hexrgb("#98848a")
 VERDOSO = hexrgb("#7d9083")
-FAIXA = hexrgb("#f2402a")
+FAIXA = hexrgb("#de5a40")
 VENTRE = hexrgb("#9a8786")
 CASCO = DORSO
 CASCO_CLARO = DORSO_CLARO
-SULCO = hexrgb("#9c5843")
+SULCO = hexrgb("#a8735c")
 MUSGO = hexrgb("#6f8240")
-BICO = hexrgb("#a9b99f")
-BICO_ESCURO = hexrgb("#6e7d66")
+BICO = hexrgb("#8e7a76")
+BICO_ESCURO = hexrgb("#66545a")
 OLHO = hexrgb("#2b6fd2")
 UNHA = hexrgb("#d9cdb6")
 
@@ -68,7 +68,7 @@ def seg_param(P, a, b):
     return h, np.linalg.norm(P - (a + h[..., None] * ab), axis=-1)
 
 
-def pele_tricolor(v, n, faixa=0.9, larg=1.0):
+def pele_tricolor(v, n, faixa=0.75, larg=0.75):
     """Dorso salmão em cima, faixa vermelha no meio, flanco cinza-malva embaixo (pela normal)."""
     dors = mistura(DORSO, DORSO_CLARO, 0.25 + 0.5 * rB(v * 1.5))
     flan = mistura(FLANCO, FLANCO_ESC, 0.25 + 0.55 * rB(v * 1.7))
@@ -122,8 +122,8 @@ def cor_corpo(v, n):
         dist = np.linalg.norm(v - np.array([mx, my, mz]), axis=1)
         c = np.where(((dist < r * 1.4) & (rC(v * 2) > -0.2))[:, None], mistura(c, MUSGO, 0.6), c)
     # borda da carapaça: faixa vermelha larga e viva, como no dossiê
-    borda = (y > 3.75 + 0.08 * rC(v)) & (y < 4.25 + 0.08 * rC(v)) & (n[:, 1] < 0.6)
-    c = np.where(borda[:, None], mistura(c, FAIXA, 0.9), c)
+    borda = (y > 3.85 + 0.08 * rC(v)) & (y < 4.15 + 0.08 * rC(v)) & (n[:, 1] < 0.6)
+    c = np.where(borda[:, None], mistura(c, FAIXA, 0.78), c)
     abaixo = (y <= 3.75 + 0.08 * rC(v)) & (n[:, 1] < 0.6)
     c = np.where(abaixo[:, None], mistura(FLANCO, FLANCO_ESC, 0.3 + 0.5 * rB(v * 1.5)), c)
     pele = (y < 3.6) | (z > 4.4) | (z < -5.0)
@@ -151,7 +151,7 @@ def sdf_pescoco(i):
 def cor_pescoco(i):
     a, b = CADEIA[i]
     def f(v, n):
-        c = pele_tricolor(v, n, 0.92, 1.3)
+        c = pele_tricolor(v, n, 0.78, 0.9)
         h, _ = seg_param(v, a, b)
         s = h * np.linalg.norm(b - a)
         anel = np.abs(np.sin(s * 4.2 + i * 1.3)) < 0.18
@@ -185,7 +185,7 @@ def sdf_cabeca(P):
 
 def cor_cabeca(v, n):
     loc = v - H
-    c = pele_tricolor(v, n, 0.85)
+    c = pele_tricolor(v, n, 0.7)
     c = np.where((loc[:, 2] > 1.4)[:, None], mistura(c, FLANCO, np.clip((loc[:, 2] - 1.4) * 0.8, 0, 0.6)), c)   # ponta do snorkel acinzentada
     for o in OLHOS:
         dist = np.linalg.norm(v - o, axis=1)

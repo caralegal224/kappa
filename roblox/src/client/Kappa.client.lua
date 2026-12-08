@@ -412,16 +412,29 @@ task.spawn(function()
 				x = cxAt(z) + R(-0.7, 0.7) * hwAt(z)
 			end
 			if x > XMIN + 3 and x < XMAX - 3 then
-				-- mede o chão em vários pontos sob a rocha e apoia no mais baixo (em encosta ela afunda
-				-- um pouco do lado mais alto, em vez de ficar flutuando do lado da descida)
-				local alt = R(0.8, 3.2)
-				local raio = alt * 0.9
-				local gmin = H(x, z)
-				for q = 0, 7 do
-					local a0 = q / 8 * TAU
-					gmin = math.min(gmin, H(x + math.cos(a0) * raio, z + math.sin(a0) * raio))
-				end
-				pcall(plantarModelo, rochas[math.floor(rnd() * #rochas) + 1], x, gmin + 0.15, z, alt, R(0, TAU), R(-0.15, 0.15))
+				-- escala pela altura, mede a base REAL (rochas largas passam do raio estimado) numa
+				-- grade 5x5 sob a caixa da rocha e apoia no ponto mais baixo, afundando um pouco;
+				-- em encosta íngreme demais, desiste do lugar
+				pcall(function()
+					local alt = R(0.8, 3.2)
+					local m = rochas[math.floor(rnd() * #rochas) + 1]:Clone()
+					local _, size = m:GetBoundingBox()
+					if size.Y > 0.01 then m:ScaleTo(m:GetScale() * (alt * S) / size.Y) end
+					m:PivotTo(CFrame.new(x * S, 0, z * S) * CFrame.Angles(R(-0.12, 0.12), R(0, TAU), R(-0.12, 0.12)))
+					local cf, sz = m:GetBoundingBox()
+					local gmin, gmax = math.huge, -math.huge
+					for i = -2, 2 do
+						for j = -2, 2 do
+							local q = cf * Vector3.new(sz.X * 0.5 * i / 2, 0, sz.Z * 0.5 * j / 2)
+							local g = H(q.X / S, q.Z / S)
+							gmin, gmax = math.min(gmin, g), math.max(gmax, g)
+						end
+					end
+					if gmax - gmin > alt * 1.2 then m:Destroy() return end
+					local bottom = cf.Position.Y - sz.Y / 2
+					m:PivotTo(m:GetPivot() + Vector3.new(0, (gmin - alt * 0.12) * S - bottom, 0))
+					m.Parent = plantFolder
+				end)
 			end
 			if k % 6 == 0 then task.wait() end
 		end
@@ -892,33 +905,41 @@ local function animarChul(m, t, dt, bed, pastando, andando)
 		m.offs[pn.coxa] = cS * m.anim[pn.coxa].loc
 		m.offs[pn.canela] = cS * (pn.S:Inverse() * pn.K) * CFrame.Angles(lift, 0, 0) * pn.locK
 	end
-	-- o pescoço ergue a cabeça até os olhos saírem da água (o snorkel só fica submerso quando o rio é
-	-- fundo demais); ao pastar, a boca desce até a linha d'água para arrancar o tapete.
-	-- Controle por realimentação: mede onde a cabeça ficou no quadro anterior e corrige o ângulo.
+	-- De tempos em tempos ela ERGUE o pescoço num arco alto acima da água e olha em volta (a cena do
+	-- dossiê); no resto do tempo os olhos ficam pouco acima da linha d'água; ao pastar, a boca desce
+	-- até a superfície para arrancar o tapete. Controle por realimentação: mede onde a cabeça ficou no
+	-- quadro anterior e corrige o ângulo do pescoço aos poucos.
+	m.ciclo = (m.ciclo or 0) + dt
+	local erguer = (m.ciclo % 26) < 9
+	if pastando then erguer = (m.ciclo % 30) < 5 end
+	m.arco = lerp(m.arco or 0, erguer and 1 or 0, math.min(1, dt * 0.45))
+	local arco = m.arco
 	local agua = (0.1 - bed) * S                       -- altura da superfície no espaço do modelo (studs)
-	local ref, alvo = m.eyeOff, 0.35 + 0.12 * math.sin(t * 0.25)
-	if pastando then ref, alvo = m.headOff, 0.02 end
+	local ref, alvo = m.eyeOff, lerp(0.6 + 0.12 * math.sin(t * 0.25), 3.4, arco)
+	if pastando and arco < 0.5 then ref, alvo = m.headOff, 0.02 end
 	if ref then
 		local erro = (ref.Position.Y - agua) / S - alvo
-		m.theta = clamp(m.theta + clamp(erro * 0.6, -0.5, 0.5) * dt, -0.95, 1.3)
+		m.theta = clamp(m.theta + clamp(erro * 0.5, -0.4, 0.4) * dt, -0.85, 1.3)
 	end
-	local yaw = pastando and math.sin(t * 0.45) * 0.35 or math.sin(t * 0.2) * 0.12
-	local aceno = pastando and math.sin(t * 1.1) * 0.08 or 0
-	local parts = {0.6, 0.25, 0.15}
+	local yaw = (pastando and math.sin(t * 0.45) * 0.35 or math.sin(t * 0.2) * 0.12) * (1 - arco) + arco * math.sin(t * 0.3) * 0.55
+	local aceno = (pastando and math.sin(t * 1.1) * 0.08 or 0) * (1 - arco)
+	-- forma do pescoço: reto e inclinado, ou em arco (a base sobe, o alto curva para a frente)
+	local parts = {lerp(0.6, 1.3, arco), 0.25, lerp(0.15, -0.55, arco)}
+	local total = m.theta * (parts[1] + parts[2] + parts[3])
 	local cf = CFrame.new()
-	local prev = CFrame.new()
 	for i = 1, 3 do
 		local rel = (i == 1) and m.piv[1] or (m.piv[i - 1]:Inverse() * m.piv[i])
 		cf = cf * rel * CFrame.Angles(m.theta * parts[i] + aceno * 0.3, yaw / 3, 0)
 		m.offs[m.seg[i]] = cf * m.loc[i]
 		m.jp[i] = cf.Position / S
 	end
-	local hcf = cf * (m.piv[3]:Inverse() * m.piv[4]) * CFrame.Angles(-m.theta * 0.6 + aceno, yaw * 0.3, 0)
+	-- a cabeça compensa a inclinação do pescoço e fica quase nivelada (olhando um pouco para baixo quando erguida)
+	local hcf = cf * (m.piv[3]:Inverse() * m.piv[4]) * CFrame.Angles(-total * lerp(0.6, 1, arco) + arco * 0.2 + aceno, yaw * 0.3, 0)
 	m.offs[m.seg[4]] = hcf * m.loc[4]
 	m.jp[4] = hcf.Position / S
 	m.cabA, m.cabB = (hcf * OFF(0, 0, -0.2)).Position / S, (hcf * OFF(0, 0.6, 1.7)).Position / S
 	m.eyeOff = hcf * OFF(0, 0.3, 0.75)
-	local jaw = pastando and math.max(0, math.sin(t * 3.5)) * 0.32 or 0.03 + 0.03 * math.sin(t)
+	local jaw = pastando and arco < 0.5 and math.max(0, math.sin(t * 3.5)) * 0.3 or 0
 	m.offs[m.jaw] = hcf * (m.piv[4]:Inverse() * m.Jpiv) * CFrame.Angles(jaw, 0, 0) * m.locJ
 	m.headOff = hcf * OFF(0, -0.3, 1.2)   -- a boca, para abrir clareiras no tapete
 	return andando and math.abs(math.sin(m.step)) * 0.04 or 0
@@ -2185,11 +2206,28 @@ local function updateCreatures(dt, t)
 	if chul.z > 130 then chul.dir = -1 end
 	if chul.z < -130 then chul.dir = 1 end
 	local cz = chul.z
-	local cx = cxAt(cz)
+	-- ela anda pela parte mais rasa do rio (leito a uns 5,1 m), onde o casco chega à superfície
+	local function trilhaOff(z)
+		local c, hw = cxAt(z), hwAt(z)
+		local lo, hi = 0, 0.85
+		if H(c + chul.lado * hi * hw, z) < -5.1 then return chul.lado * hi * hw end
+		for _ = 1, 10 do
+			local mid = (lo + hi) / 2
+			if H(c + chul.lado * mid * hw, z) < -5.1 then lo = mid else hi = mid end
+		end
+		return chul.lado * lo * hw
+	end
+	local function trilhaX(z) return cxAt(z) + trilhaOff(z) end
+	chul.lado = chul.lado or 1
+	chul.off = chul.off and lerp(chul.off, trilhaOff(cz), math.min(1, dt * 0.5)) or trilhaOff(cz)
+	chul.x = cxAt(cz) + chul.off
+	local cx = chul.x
 	local bed = H(cx, cz)
 	chul.pos = V(cx, bed - 0.4, cz)
 	local dz = 0.8 * chul.dir
-	local ang = math.atan2(cxAt(cz + dz) - cx, dz)
+	local ang = math.atan2(trilhaX(cz + dz * 4) - cx, dz * 4)
+	chul.ang = chul.ang and (chul.ang + (((ang - chul.ang + math.pi) % TAU) - math.pi) * math.min(1, dt * 0.8)) or ang
+	ang = chul.ang
 	if chul.m.mesh then
 		local pastando = bloom > 0.2
 		chul.pos = V(cx, bed - 0.1, cz)
