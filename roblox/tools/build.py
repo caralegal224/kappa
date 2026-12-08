@@ -44,7 +44,7 @@ def main():
         + item("Lighting", "Lighting")
         + item("ServerScriptService", "ServerScriptService", servidor)
         + item("StarterPlayer", "StarterPlayer", item("StarterPlayerScripts", "StarterPlayerScripts", cliente),
-               extra='<token name="DevTouchMovementMode">5</token><token name="DevComputerMovementMode">3</token><bool name="EnableMouseLockOption">false</bool>')
+               extra='<token name="DevTouchMovementMode">6</token><token name="DevComputerMovementMode">1</token><bool name="EnableMouseLockOption">false</bool>')
         + item("Players", "Players", extra='<bool name="CharacterAutoLoads">false</bool>')
         + "</roblox>"
     )

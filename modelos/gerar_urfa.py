@@ -51,6 +51,7 @@ PELAGENS = {
                   pele="#8f8574", pele2="#a89d8a", ventre="#cfc5b0"),
 }
 OLHO = hexrgb("#16130f")
+IRIS = hexrgb("#a8762e")
 BICO = hexrgb("#3a3631")
 UNHA = hexrgb("#d6ccb6")
 ESPINHO = hexrgb("#d8cfbc")
@@ -165,7 +166,7 @@ def cor_pele(pel):
     return f
 
 
-OLHOS = [HD + np.array([sx * 0.25, 0.12, 0.24]) for sx in (-1, 1)]
+OLHOS = [HD + np.array([sx * 0.29, 0.1, 0.3]) for sx in (-1, 1)]   # na superfície da cabeça larga
 
 
 def sdf_cabeca(P):
@@ -175,9 +176,9 @@ def sdf_cabeca(P):
     ], 0.1)
     d = smin(d, flat(lambda q: capsule(q, HD + (0, -0.03, 0.42), HD + (0, -0.1, 0.66), 0.22, 0.12), P, HD + (0, 0, 0.5), (1.2, 0.9, 1)), 0.08)   # bico rombudo
     for o in OLHOS:
-        d = smax(d, -sphere(P, o, 0.05), 0.015)
-        d = smin(d, sphere(P, o, 0.04), 0.006)
-        d = smin(d, capsule(P, o + (0, 0.045, -0.04), o + (0, 0.05, 0.05), 0.03, 0.025), 0.02)   # pálpebra
+        d = smax(d, -sphere(P, o, 0.068), 0.015)                                      # órbita
+        d = smin(d, sphere(P, o, 0.056), 0.005)                                       # globo ocular saliente
+        d = smin(d, capsule(P, o + (0, 0.06, -0.05), o + (0, 0.065, 0.06), 0.035, 0.028), 0.02)   # pálpebra
     for sx in (-1, 1):
         d = smax(d, -sphere(P, HD + (sx * 0.06, 0.0, 0.72), 0.025), 0.006)               # narinas
     d = smax(d, -flat(lambda q: capsule(q, J + (0, -0.02, -0.06), J + (0, -0.06, 0.56), 0.18, 0.09), P, J, (1.15, 0.5, 1)), 0.03)
@@ -191,7 +192,11 @@ def cor_cabeca(pel):
         loc = v - HD
         c = np.where((loc[:, 2] > 0.46)[:, None], mistura(c, BICO, np.clip((loc[:, 2] - 0.46) * 6, 0, 0.9)), c)
         for o in OLHOS:
-            c = np.where((np.linalg.norm(v - o, axis=1) < 0.045)[:, None], OLHO, c)
+            dist = np.linalg.norm(v - o, axis=1)
+            fora = (v - o) @ np.array([np.sign(o[0]) * 0.8, 0.1, 0.6])               # lado que olha para fora
+            c = np.where((dist < 0.062)[:, None], IRIS, c)
+            c = np.where(((dist < 0.062) & (fora > 0.025))[:, None], OLHO, c)          # pupila
+            c = np.where(((dist < 0.062) & (np.linalg.norm(v - o - np.array([np.sign(o[0]) * 0.03, 0.035, 0.03]), axis=1) < 0.014))[:, None], hexrgb("#e8e4da"), c)   # brilho
         return c
     return f
 

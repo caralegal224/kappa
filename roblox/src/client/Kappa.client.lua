@@ -70,6 +70,51 @@ end
 local ZMIN, ZMAX, XMIN, XMAX = -150, 150, -100, 100
 local function V(x, y, z) return Vector3.new(x, y, z) end
 local function W(v) return v * S end -- metros -> studs
+-- chão de verdade: o terreno de voxels do Roblox arredonda a função H; um raio para baixo acha a
+-- superfície real (ignorando a água), para patas e câmera não afundarem
+local rayTerreno = RaycastParams.new()
+rayTerreno.FilterType = Enum.RaycastFilterType.Include
+rayTerreno.FilterDescendantsInstances = {workspace.Terrain}
+rayTerreno.IgnoreWater = true
+local function chao(x, z)
+	local h = H(x, z)
+	local r = workspace:Raycast(Vector3.new(x * S, (h + 5) * S, z * S), Vector3.new(0, -12 * S, 0), rayTerreno)
+	if r then return r.Position.Y / S end
+	return h
+end
+-- o ponto mais alto sob as quatro patas (hx, hz: meia largura e meio comprimento entre as patas)
+local function chaoPes(x, z, yaw, hx, hz)
+	local c, s = math.cos(yaw), math.sin(yaw)
+	local m = chao(x, z)
+	for _, q in ipairs({{hx, hz}, {-hx, hz}, {hx, -hz}, {-hx, -hz}}) do
+		m = math.max(m, chao(x + q[1] * c + q[2] * s, z - q[1] * s + q[2] * c))
+	end
+	return m
+end
+-- obstáculos (taboas, juncos, árvores, rochas) numa grade de 4 m: ninguém atravessa as plantas
+local obst = {}
+local function addObst(x, z, r)
+	local k = math.floor(x / 4) .. "," .. math.floor(z / 4)
+	obst[k] = obst[k] or {}
+	table.insert(obst[k], {x, z, r})
+end
+local function sairObst(pos, r)
+	local cx, cz = math.floor(pos.X / 4), math.floor(pos.Z / 4)
+	for i = -1, 1 do
+		for j = -1, 1 do
+			local l = obst[(cx + i) .. "," .. (cz + j)]
+			if l then
+				for _, o in ipairs(l) do
+					local dx, dz = pos.X - o[1], pos.Z - o[2]
+					local d = math.sqrt(dx * dx + dz * dz)
+					local m = o[3] + r
+					if d < m and d > 1e-3 then pos = Vector3.new(o[1] + dx / d * m, pos.Y, o[2] + dz / d * m) end
+				end
+			end
+		end
+	end
+	return pos
+end
 
 -- ================================================================ caderno (textos do dossiê)
 local ESP = {
@@ -392,6 +437,7 @@ task.spawn(function()
 	local erro = workspace:GetAttribute("ModelosErro")
 	if erro then showErr("Aviso (modelos da loja): " .. erro) end
 	for n, sp in ipairs(juncoSpots) do
+		addObst(sp.x, sp.z, 0.3)
 		local ok = false
 		-- touceiras de juncos (pesadas): só uma a cada 8 lugares, na beira da água
 		if #juncos > 0 and sp.i % 8 == 0 and sp.h < 0.6 then
@@ -435,6 +481,7 @@ task.spawn(function()
 					local bottom = cf.Position.Y - sz.Y / 2
 					m:PivotTo(m:GetPivot() + Vector3.new(0, (gmin - alt * 0.12) * S - bottom, 0))
 					m.Parent = plantFolder
+					if gmin > -1.6 then addObst(x, z, math.max(sz.X, sz.Z) / S * 0.42) end
 				end)
 			end
 			if k % 6 == 0 then task.wait() end
@@ -462,6 +509,7 @@ task.spawn(function()
 				local x, z
 				if denso then x, z = lugarEmTerra(60, 125, 8, 32) else x, z = lugarEmTerra(ZMIN + 8, ZMAX - 8, 10, 45) end
 				if x then
+					addObst(x, z, 0.55)
 					pcall(plantarModelo, soltas[math.floor(rnd() * #soltas) + 1], x, math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.1, z, R(7, 12.5), R(0, TAU), R(-0.06, 0.06))
 				end
 				if k % 5 == 0 then task.wait() end
@@ -528,6 +576,7 @@ local function cylBetween(a, b, r, color, material)
 end
 local CAULE, RAIZ, FOLHA_S, FLOR = Color3.fromRGB(28, 40, 28), Color3.fromRGB(52, 28, 50), Color3.fromRGB(40, 84, 40), Color3.fromRGB(196, 92, 200)
 local nSob = 0
+local soberanasPos = {}
 for i = 0, 40 do
 	if nSob >= 16 then break end
 	local z = ZMIN + 10 + (i / 40) * (ZMAX - ZMIN - 20) + R(-3, 3)
@@ -536,6 +585,7 @@ for i = 0, 40 do
 	local h = H(x, z)
 	if h < -2.5 then
 		nSob = nSob + 1
+		soberanasPos[#soberanasPos + 1] = V(x, h, z)
 		local top = R(5, 7)
 		local crown = V(x + R(-0.5, 0.5), top, z + R(-0.5, 0.5))
 		for k = 1, 10 do
@@ -616,6 +666,7 @@ local function refreshCell(c)
 	if on ~= c.shown then
 		c.shown = on
 		if on then c.part.Transparency = 0 else c.part.Transparency = 1 end
+		if c.extra then for _, q in ipairs(c.extra) do q.Transparency = on and (q:GetAttribute("t0") or 0) or 1 end end
 	end
 end
 local function covered(x, z)
@@ -1097,8 +1148,8 @@ local function animarBroad(m, t, ph, k, envenenado)
 	m.offs[m.A2] = cfA1 * m.relA * CFrame.Angles(a2, math.sin(w * 0.25 - 0.8) * 0.15, 0) * m.locA2
 end
 -- ---------------------------------------------------------------- Urfa esculpido
-local URFA_C = {Corpo = V(0.0030, 1.5264, -0.0022), EspinhosE = V(-0.9634, 1.8660, 0.9806), EspinhosD = V(0.9659, 1.8684, 0.9836),
-	Pescoco = V(0.0022, 1.7282, 1.5436), Cabeca = V(-0.0013, 1.9825, 2.2033), Mandibula = V(-0.0003, 1.7899, 2.3032),
+local URFA_C = {Corpo = V(0.0038, 1.5269, -0.0015), EspinhosE = V(-0.9634, 1.8660, 0.9806), EspinhosD = V(0.9659, 1.8684, 0.9836),
+	Pescoco = V(0.0022, 1.7282, 1.5436), Cabeca = V(0.0003, 2.0098, 2.2098), Mandibula = V(-0.0003, 1.7899, 2.3032),
 	Cauda1 = V(0.0011, 1.2084, -1.6684), Cauda2 = V(-0.0025, 0.8573, -2.3777),
 	CoxaFE = V(-0.8038, 1.0166, 0.9510), CanelaFE = V(-0.8570, 0.3680, 1.0099), CoxaFD = V(0.8036, 1.0149, 0.9515), CanelaFD = V(0.8607, 0.3806, 1.0074),
 	CoxaTE = V(-0.8022, 0.9926, -0.9475), CanelaTE = V(-0.8617, 0.3759, -0.9645), CoxaTD = V(0.8085, 0.9942, -0.9459), CanelaTD = V(0.8570, 0.3740, -0.9651)}
@@ -1175,6 +1226,38 @@ local function animarUrfa(m, t, e)
 	local c1 = m.T0piv * CFrame.Angles(nadando and -0.2 or 0.05, ty, 0)
 	m.offs[m.c1] = c1 * m.locC1
 	m.offs[m.c2] = c1 * (m.T0piv:Inverse() * m.T1piv) * CFrame.Angles(nadando and -0.1 or 0.08, ty * 1.4, 0) * m.locC2
+end
+-- ---------------------------------------------------------------- Asa-de-Espada esculpida
+local ASA_C = {Corpo = V(-0.0001, 0.0178, 0.0901), Abdomen = V(0, 0, -0.1934), AsaAE = V(-0.3555, 0.0246, 0.0920),
+	AsaAD = V(0.3641, 0.0249, 0.0946), AsaPE = V(-0.2300, 0.0068, -0.1870), AsaPD = V(0.2121, 0.0065, -0.1747)}
+local function makeAsaMesh(tpl)
+	local m, idx = buildRig(tpl, ASA_C, "Corpo", "Abdomen", "AsaDeEspada")
+	m.asas = {}
+	for _, d in ipairs({{"AsaAE", -1, true}, {"AsaAD", 1, true}, {"AsaPE", -1, false}, {"AsaPD", 1, false}}) do
+		local i = idx[d[1]]
+		animPart(m, i, d[3] and OFF(d[2] * 0.024, 0.012, 0.022) or OFF(d[2] * 0.02, 0.006, -0.012))
+		m.asas[#m.asas + 1] = {i, d[2], d[3]}
+		m.parts[i].Reflectance = 0.12   -- escamas iridescentes
+	end
+	m.abd = idx.Abdomen
+	animPart(m, m.abd, OFF(0, 0, -0.032))
+	return m
+end
+-- voo de borboleta: batidas amplas (as posteriores um pouco atrasadas) alternadas com planeio de asas
+-- abertas; o abdômen acompanha a batida. Devolve o sobe-e-desce do corpo.
+local function animarAsa(m, a, dt)
+	a.bate = lerp(a.bate or 1, a.glide and 0 or 1, math.min(1, dt * 3))
+	a.w = (a.w or 0) + dt * 7.5 * (0.35 + 0.65 * a.bate)
+	local k = a.bate
+	for _, w in ipairs(m.asas) do
+		local i, sx, frente = w[1], w[2], w[3]
+		local f = frente and a.w or (a.w - 0.3)
+		local ang = (0.14 + 0.03 * math.sin(a.w * 0.3)) * (1 - k) + (0.2 + 0.85 * math.sin(f)) * k
+		local giro = frente and 0.12 * math.cos(f) * k or 0
+		setAnim(m, i, CFrame.Angles(0, sx * giro, sx * ang))
+	end
+	setAnim(m, m.abd, CFrame.Angles(0.1 * math.sin(a.w + 1) * k - 0.04, 0, 0))
+	return -0.05 * math.sin(a.w) * k
 end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 local function animarTambor(tb, t)
@@ -1284,6 +1367,19 @@ task.spawn(function()
 			end)
 			if not okU then showErr("Aviso (modelo dos Urfa): " .. tostring(errU)) end
 		end
+		if tpl:GetAttribute("tipo") == "asa" then
+			local okA, errA = pcall(function()
+				for _, a in ipairs(asas) do
+					local novo = makeAsaMesh(tpl)
+					local vis = a.m.visible
+					setVisible(a.m, false)
+					a.m.model:Destroy()
+					a.m = novo
+					if not vis then setVisible(novo, false) end
+				end
+			end)
+			if not okA then showErr("Aviso (modelo da Asa-de-Espada): " .. tostring(errA)) end
+		end
 		if tpl:GetAttribute("tipo") == "chul" then
 			local okC, novoC = pcall(makeChulMesh, tpl)
 			if okC and novoC then
@@ -1317,6 +1413,83 @@ task.spawn(function()
 			end
 		end
 	end
+	-- vitória-régia (1789103495) em parte do tapete; raízes (9069605580) e gavinhas (16078553656)
+	-- pendendo sob o tapete e sob as Soberanas
+	local porTipo = {}
+	for _, tpl in ipairs(pasta:GetChildren()) do
+		local tp = tpl:GetAttribute("tipo")
+		if tp then porTipo[tp] = porTipo[tp] or {} table.insert(porTipo[tp], tpl) end
+	end
+	local function partesDe(m)
+		local l = {}
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+				d:SetAttribute("t0", d.Transparency)
+				l[#l + 1] = d
+			end
+		end
+		return l
+	end
+	-- deita o maior eixo na vertical, escala para "alt" metros e pendura com o topo em "topoY"
+	local function pendurar(tpl, x, z, topoY, alt)
+		local m = tpl:Clone()
+		local _, sz = m:GetBoundingBox()
+		local rot = CFrame.new()
+		if sz.X >= sz.Y and sz.X >= sz.Z then rot = CFrame.Angles(0, 0, math.rad(90)) elseif sz.Z >= sz.Y then rot = CFrame.Angles(math.rad(90), 0, 0) end
+		local maior = math.max(sz.X, sz.Y, sz.Z)
+		if maior > 0.01 then m:ScaleTo(m:GetScale() * (alt * S) / maior) end
+		m:PivotTo(CFrame.new(x * S, topoY * S, z * S) * CFrame.Angles(0, R(0, TAU), 0) * rot * CFrame.Angles(math.pi, 0, 0))
+		local cf, s2 = m:GetBoundingBox()
+		m:PivotTo(m:GetPivot() + Vector3.new(0, topoY * S - (cf.Position.Y + s2.Y / 2), 0))
+		m.Parent = padFolder
+		return m
+	end
+	pcall(function()
+		local vit = porTipo.vitoria and porTipo.vitoria[1]
+		local pend = {}
+		for _, tp in ipairs({"raiz", "gavinha"}) do for _, t in ipairs(porTipo[tp] or {}) do pend[#pend + 1] = t end end
+		local nPend = 0
+		for n, c in ipairs(cells) do
+			if vit and n % 5 == 2 then
+				local m = vit:Clone()
+				local _, sz = m:GetBoundingBox()
+				local larg = math.max(sz.X, sz.Z)
+				if larg > 0.01 then m:ScaleTo(m:GetScale() * (2.9 * S) / larg) end
+				m:PivotTo(CFrame.new(c.part.Position.X, 0, c.part.Position.Z) * CFrame.Angles(0, R(0, TAU), 0))
+				local cf, s2 = m:GetBoundingBox()
+				m:PivotTo(m:GetPivot() + Vector3.new(0, 0.04 * S - (cf.Position.Y - s2.Y / 2), 0))
+				m.Parent = padFolder
+				local l = partesDe(m)
+				if #l > 0 then
+					c.part:Destroy()
+					c.part = table.remove(l, 1)
+					c.extra = l
+					c.shown = nil
+					refreshCell(c)
+				end
+			end
+			if #pend > 0 and nPend < 45 and rnd() < 0.05 and H(c.x, c.z) < -2.5 then
+				nPend = nPend + 1
+				local m = pendurar(pend[math.floor(rnd() * #pend) + 1], c.x, c.z, -0.1, R(1.6, 3.2))
+				c.extra = c.extra or {}
+				for _, q in ipairs(partesDe(m)) do c.extra[#c.extra + 1] = q end
+				c.shown = nil
+				refreshCell(c)
+			end
+			if n % 60 == 0 then task.wait() end
+		end
+		if #pend > 0 then
+			for _, sp in ipairs(soberanasPos) do
+				for _ = 1, 2 do
+					local a0 = R(0, TAU)
+					local m = pendurar(pend[math.floor(rnd() * #pend) + 1], sp.X + math.cos(a0) * R(1, 2.5), sp.Z + math.sin(a0) * R(1, 2.5), -0.2, R(2, 3.8))
+					partesDe(m)
+				end
+				task.wait()
+			end
+		end
+	end)
 	for _, tpl in ipairs(pasta:GetChildren()) do
 		if tpl:GetAttribute("tipo") == "rafael" then
 			local okM, novo = pcall(makeRafaelMesh, tpl)
@@ -1416,6 +1589,16 @@ toastL.TextTransparency = 1
 local joy = corner(frame(hud, UDim2.fromOffset(140, 140), UDim2.new(0, 20, 1, -160), PANEL, 0.5), 70)
 joy.Active = true
 local knob = corner(frame(joy, UDim2.fromOffset(58, 58), UDim2.fromOffset(41, 41), INK, 0.15), 29)
+-- com o joystick padrão do Roblox na tela, o nosso some (fica só como reserva se ele não aparecer)
+joy.Visible = UIS.TouchEnabled
+task.spawn(function()
+	local pg = player:WaitForChild("PlayerGui")
+	local t0 = os.clock()
+	while os.clock() - t0 < 15 do
+		if pg:FindFirstChild("TouchGui") then joy.Visible = false return end
+		task.wait(0.5)
+	end
+end)
 -- botões de ação
 local bBite = corner(button(hud, "Morder", UDim2.fromOffset(88, 88), UDim2.new(1, -104, 1, -150), Color3.fromRGB(180, 110, 50)), 44)
 local bUp = corner(button(hud, "Subir", UDim2.fromOffset(64, 64), UDim2.new(1, -184, 1, -170)), 32)
@@ -1657,13 +1840,26 @@ local function obsSet(on)
 	pObs.Text = on and "Voltar a ser Rafael" or "Modo observador"
 	setCameraNormal()
 end
+-- joystick padrão do Roblox: lê o vetor de movimento do PlayerModule (thumbstick no celular, WASD no PC)
+local controles = nil
+task.spawn(function()
+	local okPM, pm = pcall(function() return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 20)) end)
+	if okPM and pm then controles = pm:GetControls() end
+end)
+local function moverPadrao()
+	if not controles then return 0, 0 end
+	local okM, v = pcall(function() return controles:GetMoveVector() end)
+	if okM and v then return v.X, -v.Z end
+	return 0, 0
+end
 local function updateObs(dt)
 	local kx, ky = 0, 0
 	if UIS:IsKeyDown(Enum.KeyCode.D) or UIS:IsKeyDown(Enum.KeyCode.Right) then kx = kx + 1 end
 	if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then kx = kx - 1 end
 	if UIS:IsKeyDown(Enum.KeyCode.W) or UIS:IsKeyDown(Enum.KeyCode.Up) then ky = ky + 1 end
 	if UIS:IsKeyDown(Enum.KeyCode.S) or UIS:IsKeyDown(Enum.KeyCode.Down) then ky = ky - 1 end
-	local ix, iy = clamp(input.x + kx, -1, 1), clamp(input.y + ky, -1, 1)
+	local mx, my = moverPadrao()
+	local ix, iy = clamp(input.x + kx + mx, -1, 1), clamp(input.y + ky + my, -1, 1)
 	local up = (input.up == 1 or UIS:IsKeyDown(Enum.KeyCode.Space)) and 1 or 0
 	local down = (input.down == 1 or UIS:IsKeyDown(Enum.KeyCode.LeftShift)) and 1 or 0
 	input.bite = false
@@ -1676,7 +1872,7 @@ local function updateObs(dt)
 	local sp = (obs.pos.Y > 2) and 11 or 7
 	local p = obs.pos + mv * sp * dt
 	local x, z = clamp(p.X, XMIN + 2, XMAX - 2), clamp(p.Z, ZMIN + 2, ZMAX - 2)
-	local y = clamp(p.Y + (up - down) * 4.5 * dt, H(x, z) + 0.5, 45)
+	local y = clamp(p.Y + (up - down) * 4.5 * dt, math.max(H(x, z), chao(x, z)) + 1.1, 45)
 	obs.pos = V(x, y, z)
 	local fy = y
 	if math.abs(fy) < 0.25 then fy = (fy < 0) and -0.25 or 0.25 end   -- nunca exatamente na linha d'água
@@ -1975,7 +2171,8 @@ local function updatePlayer(dt)
 	if UIS:IsKeyDown(Enum.KeyCode.A) or UIS:IsKeyDown(Enum.KeyCode.Left) then kx = kx - 1 end
 	if UIS:IsKeyDown(Enum.KeyCode.W) or UIS:IsKeyDown(Enum.KeyCode.Up) then ky = ky + 1 end
 	if UIS:IsKeyDown(Enum.KeyCode.S) or UIS:IsKeyDown(Enum.KeyCode.Down) then ky = ky - 1 end
-	local ix, iy = clamp(input.x + kx, -1, 1), clamp(input.y + ky, -1, 1)
+	local mx, my = moverPadrao()
+	local ix, iy = clamp(input.x + kx + mx, -1, 1), clamp(input.y + ky + my, -1, 1)
 	local up = (input.up == 1 or UIS:IsKeyDown(Enum.KeyCode.Space)) and 1 or 0
 	local down = (input.down == 1 or UIS:IsKeyDown(Enum.KeyCode.LeftShift)) and 1 or 0
 	if input.bite then input.bite = false doBite() end
@@ -2004,6 +2201,10 @@ local function updatePlayer(dt)
 	local nz = clamp(pl.pos.Z + f.Z * mag * sp * dt, ZMIN + 3, ZMAX - 3)
 	if FASES[fase].id == "furacao" and pl.mode == "agua" and pl.pos.Y > -3 then nz = math.min(ZMAX - 3, nz + dt * 2.2) end
 	local ny = pl.pos.Y
+	do
+		local q = sairObst(V(nx, 0, nz), 0.9)
+		nx, nz = q.X, q.Z
+	end
 	local g2 = H(nx, nz)
 	if pl.mode == "agua" and g2 <= -0.7 then
 		ny = ny + (up - down) * 3.2 * dt
@@ -2012,7 +2213,7 @@ local function updatePlayer(dt)
 		ny = clamp(ny, g2 + 0.75, top)
 		if cov and ny > -1.35 and up == 1 then once("bate", "O tapete de Lírios-Lança fecha a superfície. Procure uma fresta, ou rompa-o com uma mordida.", 5) end
 	else
-		ny = lerp(ny, math.max(g2 + 0.5, -0.3), math.min(1, dt * 6))
+		ny = lerp(ny, math.max(chao(nx, nz) + 0.5, -0.3), math.min(1, dt * 6))
 	end
 	pl.pos = V(nx, ny, nz)
 	-- medidores
@@ -2295,7 +2496,8 @@ local function updateCreatures(dt, t)
 				if pl.vida <= 0 then die("Cercado em terra pelo bando de Tambor-mordedoras.") end
 			end
 		end
-		tb.pos = V(tb.pos.X, H(tb.pos.X, tb.pos.Z) - 0.05, tb.pos.Z)
+		tb.pos = sairObst(tb.pos, 0.8)
+		tb.pos = V(tb.pos.X, chaoPes(tb.pos.X, tb.pos.Z, tb.yaw or 0, 0.62, 0.62) - 0.03, tb.pos.Z)
 		local bob, pitch = 0, 0
 		if tb.m.mesh then
 			bob, pitch = animarTambor(tb, t)
@@ -2315,15 +2517,27 @@ local function updateCreatures(dt, t)
 		local z = a.zc + math.sin(a.ph * 0.7) * 30
 		local np = V(cxAt(z) + math.cos(a.ph) * a.r, a.h + math.sin(a.ph * 2) * 2, z)
 		local d = np - a.pos
+		local yaw0 = a.yaw
 		if d.Magnitude > 0.001 then a.yaw = math.atan2(d.X, d.Z) end
 		a.pos = np
 		local glide = math.sin(t * 0.7 + a.ph * 3) > 0.2
-		local flap = math.sin(t * 6 + a.ph * 10)
-		for _, w in ipairs(a.m.wings) do
-			local ang = glide and 0.12 or flap * 0.7
-			for _, i in ipairs(w.parts) do setAnim(a.m, i, CFrame.Angles(0, 0, w.sx * ang)) end
+		if a.m.mesh then
+			a.glide = glide
+			local bob = 0
+			if a.m.visible and (W(a.pos) - camera.CFrame.Position).Magnitude < 90 * S then bob = animarAsa(a.m, a, dt) end
+			local giro = (((a.yaw - yaw0 + math.pi) % TAU) - math.pi) / math.max(dt, 1e-3)
+			a.roll = lerp(a.roll or 0, clamp(-giro * 0.35, -0.6, 0.6), math.min(1, dt * 3))
+			local hor = math.sqrt(d.X * d.X + d.Z * d.Z)
+			local pitch = (hor > 1e-4) and clamp(-math.atan2(d.Y, hor), -0.5, 0.5) or 0
+			pose(a.m, CFrame.new(W(a.pos + V(0, bob, 0))) * CFrame.Angles(0, a.yaw, 0) * CFrame.Angles(pitch, 0, a.roll))
+		else
+			local flap = math.sin(t * 6 + a.ph * 10)
+			for _, w in ipairs(a.m.wings) do
+				local ang = glide and 0.12 or flap * 0.7
+				for _, i in ipairs(w.parts) do setAnim(a.m, i, CFrame.Angles(0, 0, w.sx * ang)) end
+			end
+			pose(a.m, CFrame.new(W(a.pos)) * CFrame.Angles(0, a.yaw, 0))
 		end
-		pose(a.m, CFrame.new(W(a.pos)) * CFrame.Angles(0, a.yaw, 0))
 	end
 	-- a Chulnogroth
 	chul.z = chul.z + chul.dir * dt * 0.9
@@ -2346,7 +2560,7 @@ local function updateCreatures(dt, t)
 	chul.off = chul.off and lerp(chul.off, trilhaOff(cz), math.min(1, dt * 0.5)) or trilhaOff(cz)
 	chul.x = cxAt(cz) + chul.off
 	local cx = chul.x
-	local bed = H(cx, cz)
+	local bed = chaoPes(cx, cz, chul.ang or 0, 2.8, 3.3)
 	chul.pos = V(cx, bed - 0.4, cz)
 	local dz = 0.8 * chul.dir
 	local ang = math.atan2(trilhaX(cz + dz * 4) - cx, dz * 4)
@@ -2439,13 +2653,14 @@ local function updateCreatures(dt, t)
 		e.spd = lerp(e.spd, want, math.min(1, dt * 2))
 		local np = e.pos
 		if d.Magnitude > 0.05 then np = e.pos + d.Unit * math.min(d.Magnitude, e.spd * dt) end
+		np = sairObst(np, 1.0 * e.esc)
 		local h = H(np.X, np.Z)
 		local y
 		if h < -1.7 * e.esc then
 			e.modo = "nada"
 			y = math.max(h, 0.35 - 2.4 * e.esc)   -- boiando: o topo da carapaça (pulmões) fica fora d'água
 		else
-			y = h
+			y = chaoPes(np.X, np.Z, e.yaw, 0.86 * e.esc, 1.0 * e.esc)
 			if dueloAtivo then e.modo = "duelo"
 			elseif e.spd > 0.15 then e.modo = "anda"
 			else e.modo = "pasta" end
@@ -2476,6 +2691,23 @@ local function updateCreatures(dt, t)
 			if oh.Magnitude < r and oh.Magnitude > 0.01 then pl.pos = pl.pos + oh.Unit * (r - oh.Magnitude) end
 		end
 		if (e.pos - pl.pos).Magnitude < 12 then once("urfa", "Uma família de Urfas. Herbívoros pacíficos: os pulmões no topo da carapaça os fazem flutuar.", 6) end
+	end
+	-- ninguém atravessa ninguém: separa Tambores e Urfa uns dos outros (no plano)
+	local corpos = {}
+	for _, tb in ipairs(tambores) do if tb.alive ~= false then corpos[#corpos + 1] = {tb, 0.9} end end
+	for _, e in ipairs(urfas) do corpos[#corpos + 1] = {e, 1.45 * e.esc} end
+	for i = 1, #corpos do
+		for j = i + 1, #corpos do
+			local a, b = corpos[i][1], corpos[j][1]
+			local dx, dz = b.pos.X - a.pos.X, b.pos.Z - a.pos.Z
+			local d = math.sqrt(dx * dx + dz * dz)
+			local m = corpos[i][2] + corpos[j][2]
+			if d < m and d > 1e-3 then
+				local k = (m - d) / d * 0.5
+				a.pos = V(a.pos.X - dx * k, a.pos.Y, a.pos.Z - dz * k)
+				b.pos = V(b.pos.X + dx * k, b.pos.Y, b.pos.Z + dz * k)
+			end
+		end
 	end
 end
 

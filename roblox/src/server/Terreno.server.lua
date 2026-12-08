@@ -163,7 +163,11 @@ local MODELOS = {
 	{id = 136219661470772, tipo = "chul"},
 	{id = 130778471023748, tipo = "threll"},
 	{id = 120417013973275, tipo = "broad"},
-	{id = 138857862741469, tipo = "urfa"},
+	{id = 96601893167552, tipo = "urfa"},
+	{id = 119377688034246, tipo = "asa"},
+	{id = 1789103495, tipo = "vitoria"}, -- vitória-régia (Creator Store) em parte do tapete
+	{id = 9069605580, tipo = "raiz"}, -- raízes que pendem sob o tapete e as Soberanas
+	{id = 16078553656, tipo = "gavinha"}, -- gavinhas, idem
 	{id = 5044238410, tipo = "folha_leve"}, -- vitória-régia leve (Creator Store) para o tapete da floração
 	{id = 3256343670, tipo = "arvore", arvores = true}, -- "Realistic Trees": juncos e taboas lenhosos (mais leve que o pacote 13913287259)
 }

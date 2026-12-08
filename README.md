@@ -77,7 +77,8 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, mandíbula que mastiga, patas com joelho) | 136219661470772 | ~147 mil |
 | Thrells (quatro espécies na mesma escultura: cobre, ferroso, patinado e esmeralda; remos, patas e abdômen animados) | 130778471023748 | ~12 mil cada |
 | Broadthrell (escudo com três olhos, três pares de remos em onda, franjas, abdômen e cauda bifurcada) | 120417013973275 | ~29 mil |
-| Urfa (pelagens cinza e bege; espinhos dos ombros só nos adultos; pernas com joelho, pescoço, cabeça, mandíbula e cauda em dois segmentos) | 138857862741469 | ~55 mil por pelagem |
+| Urfa (pelagens cinza e bege; espinhos dos ombros só nos adultos; pernas com joelho, pescoço, cabeça, mandíbula e cauda em dois segmentos) | 96601893167552 | ~55 mil por pelagem |
+| Asa-de-Espada (asas em espada articuladas na base, abdômen, antenas com clava) | 119377688034246 | ~30 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.
