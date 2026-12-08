@@ -1472,12 +1472,12 @@ task.spawn(function()
 		for _, tp in ipairs({"raiz", "gavinha"}) do for _, t in ipairs(porTipo[tp] or {}) do pend[#pend + 1] = t end end
 		local nPend = 0
 		for n, c in ipairs(cells) do
-			if vit and n % 5 == 2 then
+			if vit and n % 5 == 2 and H(c.x, c.z) < -1.5 then   -- só em água funda: na beira a folha some no barranco e a flor fica de fora
 				local m = vit:Clone()
 				local _, sz = m:GetBoundingBox()
 				-- o modelo pode vir "em pé": o eixo mais fino vira a vertical, para a folha deitar na água
 				local rot, w1, w2 = CFrame.new(), sz.X, sz.Z
-				if sz.Z < sz.Y and sz.Z <= sz.X then rot, w2 = CFrame.Angles(math.rad(90), 0, 0), sz.Y
+				if sz.Z < sz.Y and sz.Z <= sz.X then rot, w2 = CFrame.Angles(math.rad(-90), 0, 0), sz.Y   -- a flor (+Z) fica para cima
 				elseif sz.X < sz.Y and sz.X <= sz.Z then rot, w1 = CFrame.Angles(0, 0, math.rad(90)), sz.Y end
 				local larg = math.max(w1, w2)
 				if larg > 0.01 then m:ScaleTo(m:GetScale() * (2.9 * S) / larg) end
@@ -2660,6 +2660,7 @@ local function updateCreatures(dt, t)
 	local camPos = camera.CFrame.Position
 	for k, e in ipairs(urfas) do
 		local alvo = G.c + e.off * ((G.modo == "agua") and 1.6 or 1)
+		if G.modo == "agua" and H(alvo.X, alvo.Z) > -1.2 then alvo = G.c + e.off * 0.4 end   -- o lugar dele também na água
 		local dueloAtivo = e.jovem and G.duelo > 0 and G.modo == "pasto"
 		local lunge = 0
 		if dueloAtivo then
@@ -2677,6 +2678,21 @@ local function updateCreatures(dt, t)
 					if (pl.pos - dc).Magnitude < 25 then once("urfa_duelo", "Os jovens Urfa testam os espinhos dos ombros: um baque seco, como troncos colidindo num rio.", 6) end
 				elseif not pico then G.bateu = false end
 			end
+		end
+		-- preso atrás de uma rocha ou moita? se não saiu do lugar em 2 s, contorna por um lado por 3 s
+		e.chk = (e.chk or 0) + dt
+		if e.chk > 2 then
+			e.chk = 0
+			local falta = V(alvo.X - e.pos.X, 0, alvo.Z - e.pos.Z)
+			if falta.Magnitude > 2 and (e.pos - (e.ultimo or e.pos)).Magnitude < 0.8 and not dueloAtivo then
+				e.desvioT = 3
+				e.desvio = V(-falta.Z, 0, falta.X).Unit * ((rnd() < 0.5) and -5 or 5)
+			end
+			e.ultimo = e.pos
+		end
+		if e.desvioT and e.desvioT > 0 then
+			e.desvioT = e.desvioT - dt
+			alvo = alvo + e.desvio
 		end
 		local d = V(alvo.X - e.pos.X, 0, alvo.Z - e.pos.Z)
 		local want = 0

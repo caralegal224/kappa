@@ -1051,10 +1051,12 @@ function updateCreatures(dt,t){
     const dG=V(alvoG.x-G.c.x,0,alvoG.z-G.c.z),velG=G.modo==='agua'?1.3:.6;if(dG.length()>1.5)G.c.addScaledVector(dG.clone().normalize(),Math.min(dG.length(),velG*dt));
     G.dueloT-=dt;if(G.duelo>0)G.duelo-=dt;if(G.modo==='pasto'&&G.dueloT<=0){G.duelo=7;G.dueloT=40;}
     urfas.forEach((e,k)=>{
-      let alvo=G.c.clone().add(e.off.clone().multiplyScalar(G.modo==='agua'?1.6:1));const duelo=e.jovem&&G.duelo>0&&G.modo==='pasto';let lunge=0;
+      let alvo=G.c.clone().add(e.off.clone().multiplyScalar(G.modo==='agua'?1.6:1));if(G.modo==='agua'&&H(alvo.x,alvo.z)>-1.2)alvo=G.c.clone().add(e.off.clone().multiplyScalar(.4));const duelo=e.jovem&&G.duelo>0&&G.modo==='pasto';let lunge=0;
       if(duelo){const dc=G.c.clone().add(V(0,0,6)),f=7-G.duelo,sn=Math.sin(f*2.4);lunge=Math.pow(Math.max(0,sn),3);const sx=k===2?-1:1;
         alvo=dc.clone().add(V(sx*(.95-.35*lunge)*e.esc,0,-sx*.6));
         if(k===2){if(sn>.97&&!G.bateu){G.bateu=true;if(dc.distanceTo(camera.position)<60)sfx('baque');if(dc.distanceTo(pl.pos)<25)once('urfa_duelo','Os jovens Urfa testam os espinhos dos ombros: um baque seco, como troncos colidindo num rio.',6);}else if(sn<=.97)G.bateu=false;}}
+      e.chk=(e.chk||0)+dt;if(e.chk>2){e.chk=0;const fx=alvo.x-e.pos.x,fz=alvo.z-e.pos.z;if(Math.hypot(fx,fz)>2&&e.ultimo&&e.pos.distanceTo(e.ultimo)<.8&&!duelo){e.desvioT=3;const l=Math.hypot(fx,fz),sg=rnd()<.5?-5:5;e.desvio=V(-fz/l*sg,0,fx/l*sg);}e.ultimo=e.pos.clone();}
+      if(e.desvioT>0){e.desvioT-=dt;alvo.add(e.desvio);}
       const d=V(alvo.x-e.pos.x,0,alvo.z-e.pos.z),dl=d.length();e.spd=lerp(e.spd,dl>.4?Math.min(1.4,dl*.8):0,Math.min(1,dt*2));
       if(dl>.05){const st=Math.min(dl,e.spd*dt);e.pos.x+=d.x/dl*st;e.pos.z+=d.z/dl*st;}
       sairObst(e.pos,1.0*e.esc);contornaChul(e.pos,1.5*e.esc);const h=H(e.pos.x,e.pos.z);let y;
