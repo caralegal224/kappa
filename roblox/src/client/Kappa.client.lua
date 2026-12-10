@@ -34,6 +34,9 @@ local function showErr(msg)
 end
 
 local function main()
+	-- moldes, animações e colisões das criaturas ficam nesta tabela: o Luau tem um teto de registradores
+	-- por função, e main() já tem muitas variáveis locais
+	local rig = {}
 local camera = workspace.CurrentCamera
 local S = 3 -- studs por metro
 
@@ -208,7 +211,7 @@ end
 
 -- ---------------------------------------------------------------- Rafael, o Ossipteroth
 local SHELL, SKIN, BEAK, BELLY = Color3.fromRGB(76, 74, 48), Color3.fromRGB(92, 84, 55), Color3.fromRGB(43, 44, 46), Color3.fromRGB(139, 124, 82)
-local function makeRafael()
+function rig.makeRafael()
 	local m = newModel("Rafael")
 	addPart(m, "ell", V(2.5, 1.0, 3.2), SHELL, OFF(0, 0.15, 0))
 	addPart(m, "ell", V(2.25, 0.45, 2.9), BELLY, OFF(0, -0.1, 0))
@@ -260,13 +263,13 @@ local function makeRafael()
 end
 
 -- ---------------------------------------------------------------- outras criaturas
-local function makeThrell(col)
+function rig.makeThrell(col)
 	local m = newModel("Threll")
 	addPart(m, "ell", V(0.28, 0.12, 0.44), col, nil, Enum.Material.Foil)
 	addPart(m, "wedge", V(0.08, 0.08, 0.3), col, OFF(0, 0, -0.32, 0, math.pi, 0), Enum.Material.Foil)
 	return m
 end
-local function makeBroad()
+function rig.makeBroad()
 	local m = newModel("Broadthrell")
 	addPart(m, "ell", V(0.72, 0.24, 0.92), Color3.fromRGB(47, 179, 168), nil, Enum.Material.Glass)
 	addPart(m, "ell", V(0.8, 0.14, 1.0), Color3.fromRGB(181, 67, 47), OFF(0, -0.03, 0))
@@ -276,7 +279,7 @@ local function makeBroad()
 	addPart(m, "wedge", V(0.2, 0.1, 0.55), Color3.fromRGB(42, 143, 134), OFF(0, 0, -0.6, 0, math.pi, 0))
 	return m
 end
-local function makeCupula(col)
+function rig.makeCupula(col)
 	local m = newModel("Cupula")
 	col = col or Color3.fromRGB(91, 80, 64)
 	addPart(m, "ell", V(1.6, 1.2, 2.0), col, OFF(0, 0, 0))
@@ -289,7 +292,7 @@ local function makeCupula(col)
 	end
 	return m
 end
-local function makeGulmar(s)
+function rig.makeGulmar(s)
 	local m = newModel("Gulmar")
 	local skin = Color3.fromRGB(107, 106, 69)
 	addPart(m, "cyl", V(0.18, 1.55, 1.6) * s, Color3.fromRGB(93, 122, 52), OFF(0, 0, 0, 0, 0, math.rad(90)), Enum.Material.Grass)
@@ -302,7 +305,7 @@ local function makeGulmar(s)
 	end
 	return m
 end
-local function makeTambor()
+function rig.makeTambor()
 	local m = newModel("Tambor")
 	local shell, skin = Color3.fromRGB(74, 55, 38), Color3.fromRGB(106, 86, 64)
 	local k = 0.78
@@ -322,7 +325,7 @@ local function makeTambor()
 	for _, sx in ipairs({-1, 1}) do addPart(m, "ell", V(0.1, 0.1, 0.1) * k, Color3.fromRGB(224, 192, 64), OFF(sx * 0.28 * k, 1.35 * k, 1.55 * k)) end
 	return m
 end
-local function makeAsa()
+function rig.makeAsa()
 	local m = newModel("AsaDeEspada")
 	local orange, black = Color3.fromRGB(229, 138, 42), Color3.fromRGB(29, 26, 22)
 	addPart(m, "cyl", V(0.7, 0.1, 0.1), black, OFF(0, 0, 0, 0, math.rad(90), 0))
@@ -337,7 +340,7 @@ local function makeAsa()
 	end
 	return m
 end
-local function makeChul()
+function rig.makeChul()
 	local m = newModel("Chulnogroth")
 	local shell, skin, moss = Color3.fromRGB(92, 100, 80), Color3.fromRGB(111, 112, 92), Color3.fromRGB(79, 106, 52)
 	addPart(m, "ell", V(8, 4.8, 12), shell, OFF(0, 4.6, 0), Enum.Material.Slate)
@@ -402,13 +405,13 @@ for i = 1, 380 do
 		juncoSpots[#juncoSpots + 1] = {x = x, z = z, h = H(x, z), tall = tall, lean = lean, yaw = yaw, pick = pick, i = i}
 	end
 end
-local function juncoPrimitivo(sp)
+function rig.juncoPrimitivo(sp)
 	local base = at(sp.x, sp.h, sp.z) * CFrame.Angles(sp.lean, sp.yaw, sp.lean)
 	staticPart("cyl", V(sp.tall, 0.2, 0.2), Color3.fromRGB(107, 98, 52), base * CFrame.new(0, sp.tall * S / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Wood)
 	staticPart("cyl", V(1.1, 0.44, 0.44), Color3.fromRGB(90, 58, 32), base * CFrame.new(0, (sp.tall - 0.2) * S, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Fabric)
 end
 -- coloca uma cópia do modelo com a base no chão e a altura pedida (em metros)
-local function plantarModelo(template, x, groundY, z, alturaM, yaw, lean)
+function rig.plantarModelo(template, x, groundY, z, alturaM, yaw, lean)
 	local m = template:Clone()
 	local _, size = m:GetBoundingBox()
 	if size.Y > 0.01 then pcall(function() m:ScaleTo(m:GetScale() * (alturaM * S) / size.Y) end) end
@@ -441,11 +444,11 @@ task.spawn(function()
 		local ok = false
 		-- touceiras de juncos (pesadas): só uma a cada 8 lugares, na beira da água
 		if #juncos > 0 and sp.i % 8 == 0 and sp.h < 0.6 then
-			ok = pcall(plantarModelo, juncos[(sp.i % #juncos) + 1], sp.x, sp.h, sp.z, sp.tall * 0.7, sp.yaw, 0)
+			ok = pcall(rig.plantarModelo, juncos[(sp.i % #juncos) + 1], sp.x, sp.h, sp.z, sp.tall * 0.7, sp.yaw, 0)
 		elseif #taboas > 0 then
-			ok = pcall(plantarModelo, taboas[math.floor(sp.pick * #taboas) + 1], sp.x, sp.h, sp.z, sp.tall, sp.yaw, sp.lean)
+			ok = pcall(rig.plantarModelo, taboas[math.floor(sp.pick * #taboas) + 1], sp.x, sp.h, sp.z, sp.tall, sp.yaw, sp.lean)
 		end
-		if not ok then juncoPrimitivo(sp) end
+		if not ok then rig.juncoPrimitivo(sp) end
 		if n % 40 == 0 then task.wait() end
 	end
 	-- rochas com musgo: metade nas margens, metade no leito do rio
@@ -510,7 +513,7 @@ task.spawn(function()
 				if denso then x, z = lugarEmTerra(60, 125, 8, 32) else x, z = lugarEmTerra(ZMIN + 8, ZMAX - 8, 10, 45) end
 				if x then
 					addObst(x, z, 0.55)
-					pcall(plantarModelo, soltas[math.floor(rnd() * #soltas) + 1], x, math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.1, z, R(7, 12.5), R(0, TAU), R(-0.06, 0.06))
+					pcall(rig.plantarModelo, soltas[math.floor(rnd() * #soltas) + 1], x, math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.1, z, R(7, 12.5), R(0, TAU), R(-0.06, 0.06))
 				end
 				if k % 5 == 0 then task.wait() end
 			end
@@ -568,7 +571,7 @@ for i = 1, 200 do
 end
 -- Soberanas do Pântano: plantas aquáticas gigantes (lâmina do dossiê). Um emaranhado de caules
 -- escuros e finos sobe do leito até acima da água, onde ficam a coroa de folhas e as flores roxas.
-local function cylBetween(a, b, r, color, material)
+function rig.cylBetween(a, b, r, color, material)
 	local d = b - a
 	local L = d.Magnitude
 	if L < 0.01 then return end
@@ -596,13 +599,13 @@ for i = 0, 40 do
 			local p2 = V(x + R(-0.8, 0.8), R(0.5, 2), z + R(-0.8, 0.8))
 			local p3 = crown + V(R(-0.4, 0.4), R(-1.2, -0.3), R(-0.4, 0.4))
 			local rr = R(0.07, 0.13)
-			cylBetween(p0, p1, rr, CAULE)
-			cylBetween(p1, p2, rr * 0.9, CAULE)
-			cylBetween(p2, p3, rr * 0.8, CAULE)
+			rig.cylBetween(p0, p1, rr, CAULE)
+			rig.cylBetween(p1, p2, rr * 0.9, CAULE)
+			rig.cylBetween(p2, p3, rr * 0.8, CAULE)
 		end
 		for k = 1, 6 do   -- raízes pretas e roxas no leito
 			local a0 = R(0, TAU)
-			cylBetween(V(x, h + 0.2, z), V(x + math.cos(a0) * R(1.5, 3), h - 0.1, z + math.sin(a0) * R(1.5, 3)), 0.12, RAIZ, Enum.Material.Wood)
+			rig.cylBetween(V(x, h + 0.2, z), V(x + math.cos(a0) * R(1.5, 3), h - 0.1, z + math.sin(a0) * R(1.5, 3)), 0.12, RAIZ, Enum.Material.Wood)
 		end
 		for l = 0, 5 do   -- coroa de folhas
 			local a0 = l / 6 * TAU + R(0, 0.5)
@@ -723,7 +726,7 @@ local schools = {}
 for s = 1, 5 do
 	local sc = {c = waterPoint(), tgt = waterPoint(), speed = R(1.5, 2.5), fish = {}}
 	for k = 1, 10 do
-		local f = {sp = "threll", m = makeThrell(threllCols[(s - 1) % 4 + 1]), food = 6, alive = true, respawn = 0, off = V(R(-2, 2), R(-0.8, 0.8), R(-2, 2)), ph = R(0, TAU), pos = V(0, 0, 0)}
+		local f = {sp = "threll", m = rig.makeThrell(threllCols[(s - 1) % 4 + 1]), food = 6, alive = true, respawn = 0, off = V(R(-2, 2), R(-0.8, 0.8), R(-2, 2)), ph = R(0, TAU), pos = V(0, 0, 0)}
 		sc.fish[#sc.fish + 1] = f
 		ents[#ents + 1] = f
 	end
@@ -731,7 +734,7 @@ for s = 1, 5 do
 end
 local broads = {}
 for k = 1, 5 do
-	local e = {sp = "broad", m = makeBroad(), pos = waterPoint(), tgt = waterPoint(), food = 14, alive = true, respawn = 0, ph = R(0, TAU), yaw = 0}
+	local e = {sp = "broad", m = rig.makeBroad(), pos = waterPoint(), tgt = waterPoint(), food = 14, alive = true, respawn = 0, ph = R(0, TAU), yaw = 0}
 	broads[#broads + 1] = e
 	ents[#ents + 1] = e
 end
@@ -739,7 +742,7 @@ local cupulas = {}
 for k = 1, 8 do
 	local p = waterPoint(0.6, -3.5)
 	p = V(p.X, H(p.X, p.Z), p.Z)
-	local e = {sp = "cupula", m = makeCupula(), pos = p, yaw = R(0, TAU), food = 26, hp = 2, alive = true, respawn = 0}
+	local e = {sp = "cupula", m = rig.makeCupula(), pos = p, yaw = R(0, TAU), food = 26, hp = 2, alive = true, respawn = 0}
 	cupulas[#cupulas + 1] = e
 	ents[#ents + 1] = e
 end
@@ -748,11 +751,11 @@ for _, gz in ipairs({{-60, 1}, {25, -1}, {95, 1}}) do
 	local z, side = gz[1], gz[2]
 	local x = cxAt(z) + side * hwAt(z) * 0.35
 	for _, c in ipairs({cellAt(x, z), cellAt(x + CELL, z), cellAt(x, z + CELL)}) do if c then c.hole = true end end
-	local e = {sp = "gulmar", m = makeGulmar(1), home = V(x, 0, z), pos = V(x + 1.8, 0.12, z), state = "topo", t = R(5, 15), food = 42, alive = true, respawn = 0, yaw = R(0, TAU), kids = {}}
+	local e = {sp = "gulmar", m = rig.makeGulmar(1), home = V(x, 0, z), pos = V(x + 1.8, 0.12, z), state = "topo", t = R(5, 15), food = 42, alive = true, respawn = 0, yaw = R(0, TAU), kids = {}}
 	gulmars[#gulmars + 1] = e
 	ents[#ents + 1] = e
 	for k = 1, 3 do
-		local kid = {sp = "gulmar", kid = true, m = makeGulmar(0.35), pos = V(x, 0.05, z), food = 10, alive = true, respawn = 0, mother = e}
+		local kid = {sp = "gulmar", kid = true, m = rig.makeGulmar(0.35), pos = V(x, 0.05, z), food = 10, alive = true, respawn = 0, mother = e}
 		e.kids[k] = kid
 		ents[#ents + 1] = kid
 	end
@@ -764,14 +767,14 @@ for _, tz in ipairs({{-80, 1}, {-10, -1}, {60, 1}, {120, -1}}) do
 	local home = V(hx, H(hx, z), z)
 	for k = 1, 3 do
 		local p = home + V(R(-6, 6), 0, R(-6, 6))
-		local e = {sp = "tambor", m = makeTambor(), home = home, pos = p, tgt = p, yaw = R(0, TAU), hp = 30, alive = true, cool = 0, flee = 0, step = R(0, 6), atkT = 0, spdNow = 0, golpe = false}
+		local e = {sp = "tambor", m = rig.makeTambor(), home = home, pos = p, tgt = p, yaw = R(0, TAU), hp = 30, alive = true, cool = 0, flee = 0, step = R(0, 6), atkT = 0, spdNow = 0, golpe = false}
 		tambores[#tambores + 1] = e
 		ents[#ents + 1] = e
 	end
 end
 -- Urfa: uma família (2 adultos, 2 jovens adultos com espinhos, 2 filhotes). Corpo provisório até o
 -- modelo esculpido carregar.
-local function makeUrfa(esc, pel)
+function rig.makeUrfa(esc, pel)
 	local m = newModel("Urfa")
 	local casco = (pel == "bege") and Color3.fromRGB(167, 151, 127) or Color3.fromRGB(93, 101, 115)
 	local pele = (pel == "bege") and Color3.fromRGB(143, 133, 116) or Color3.fromRGB(98, 100, 104)
@@ -791,7 +794,7 @@ do
 			{0.45, false, V(1.6, 0, 1.4)}, {0.45, false, V(-1.4, 0, -2.2)}}) do
 		local pel = (rnd() < 0.5) and "bege" or "cinza"
 		local p = urfaG.c + d[3]
-		local e = {sp = "urfa", m = makeUrfa(d[1], pel), esc = d[1], espinhos = d[2], pel = pel, off = d[3], jovem = (k == 3 or k == 4),
+		local e = {sp = "urfa", m = rig.makeUrfa(d[1], pel), esc = d[1], espinhos = d[2], pel = pel, off = d[3], jovem = (k == 3 or k == 4),
 			pos = V(p.X, H(p.X, p.Z), p.Z), yaw = R(0, TAU), step = R(0, 6), modo = "pasta", alive = true, spd = 0, roll = 0, pastaT = R(0, 10)}
 		urfas[#urfas + 1] = e
 		ents[#ents + 1] = e
@@ -799,23 +802,23 @@ do
 end
 local asas = {}
 for k = 1, 6 do
-	local e = {sp = "asa", m = makeAsa(), ph = R(0, TAU), r = R(10, 25), h = R(6, 14), zc = R(-120, 120), sp2 = R(0.08, 0.16), alive = true, pos = V(0, 10, 0), yaw = 0}
+	local e = {sp = "asa", m = rig.makeAsa(), ph = R(0, TAU), r = R(10, 25), h = R(6, 14), zc = R(-120, 120), sp2 = R(0.08, 0.16), alive = true, pos = V(0, 10, 0), yaw = 0}
 	asas[#asas + 1] = e
 	ents[#ents + 1] = e
 end
-local chul = {sp = "chul", m = makeChul(), z = -20, dir = 1, alive = true, pos = V(0, 0, 0), clearT = 0, headPos = V(0, 0, 0)}
+local chul = {sp = "chul", m = rig.makeChul(), z = -20, dir = 1, alive = true, pos = V(0, 0, 0), clearT = 0, headPos = V(0, 0, 0)}
 ents[#ents + 1] = chul
 for _, f in ipairs(fixedEnts) do f.alive = true f.fixed = true ents[#ents + 1] = f end
 local carcasses = {}
 for k = 1, 10 do
 	local p = waterPoint(0.6, -3)
-	local m = makeCupula(Color3.fromRGB(122, 112, 92))
+	local m = rig.makeCupula(Color3.fromRGB(122, 112, 92))
 	carcasses[#carcasses + 1] = {m = m, cf = at(p.X, H(p.X, p.Z) + 0.5, p.Z) * CFrame.Angles(math.pi, R(0, TAU), 0)}
 	setVisible(m, false)
 end
 
 -- ================================================================ jogador
-local rafael = makeRafael()
+local rafael = rig.makeRafael()
 local foco = Instance.new("Part")
 foco.Name = "FocoDaCamera"
 foco.Anchored, foco.CanCollide, foco.CanQuery, foco.CanTouch = true, false, false, false
@@ -824,7 +827,7 @@ foco.Size = Vector3.new(1, 1, 1)
 foco.Parent = world
 -- Rafael esculpido (modelo próprio enviado à conta). Medidas originais de cada peça, em metros,
 -- usadas para corrigir escala e orientação que o Roblox possa ter mudado na importação.
-local RAFAEL_CENTROS = {
+rig.RAFAEL_CENTROS = {
 	Corpo = V(0.000, 0.284, 0.130), Cabeca = V(0.004, 0.339, 2.530), Mandibula = V(0.001, -0.048, 2.693),
 	NadadeiraFE = V(-1.743, -0.035, 0.907), NadadeiraFD = V(1.749, -0.038, 0.914),
 	NadadeiraTE = V(-1.512, -0.029, -1.003), NadadeiraTD = V(1.513, -0.030, -1.010), Cauda = V(0.002, 0.065, -2.225),
@@ -866,8 +869,8 @@ local function buildRig(tpl, CENTROS, refA, refB, nomeModelo, escala)
 	m.model.Parent = world
 	return m, idx
 end
-local function makeRafaelMesh(tpl)
-	local m, idx = buildRig(tpl, RAFAEL_CENTROS, "Corpo", "Cabeca", "RafaelEsculpido")
+function rig.makeRafaelMesh(tpl)
+	local m, idx = buildRig(tpl, rig.RAFAEL_CENTROS, "Corpo", "Cabeca", "RafaelEsculpido")
 	local head = OFF(0, 0.18, 2.2)
 	m.head = head
 	m.headParts = {idx.Cabeca}
@@ -887,17 +890,17 @@ local function makeRafaelMesh(tpl)
 	return m
 end
 -- Tambor-mordedor esculpido: pernas em duas partes (coxa e canela) para os joelhos dobrarem
-local TAMBOR_CENTROS = {
+rig.TAMBOR_CENTROS = {
 	Corpo = V(0.001, 1.276, 0.012), Cabeca = V(-0.001, 1.054, 1.625), Mandibula = V(-0.001, 0.852, 1.652),
 	CoxaFE = V(-0.629, 0.820, 0.690), CanelaFE = V(-0.721, 0.349, 0.890), CoxaFD = V(0.630, 0.818, 0.688), CanelaFD = V(0.721, 0.351, 0.887),
 	CoxaTE = V(-0.597, 0.805, -0.582), CanelaTE = V(-0.701, 0.349, -0.516), CoxaTD = V(0.598, 0.806, -0.580), CanelaTD = V(0.697, 0.349, -0.516),
 }
-local TAMBOR_PATAS = {
+rig.TAMBOR_PATAS = {
 	{"FE", OFF(-0.6, 1.05, 0.62), OFF(-0.7, 0.55, 0.8), true}, {"FD", OFF(0.6, 1.05, 0.62), OFF(0.7, 0.55, 0.8), true},
 	{"TE", OFF(-0.58, 1.0, -0.62), OFF(-0.68, 0.55, -0.48), false}, {"TD", OFF(0.58, 1.0, -0.62), OFF(0.68, 0.55, -0.48), false},
 }
-local function makeTamborMesh(tpl)
-	local m, idx = buildRig(tpl, TAMBOR_CENTROS, "Corpo", "Cabeca", "TamborEsculpido")
+function rig.makeTamborMesh(tpl)
+	local m, idx = buildRig(tpl, rig.TAMBOR_CENTROS, "Corpo", "Cabeca", "TamborEsculpido")
 	m.Hpiv = OFF(0, 1.02, 1.28)
 	m.Jpiv = OFF(0, 0.92, 1.40)
 	m.head = idx.Cabeca
@@ -905,7 +908,7 @@ local function makeTamborMesh(tpl)
 	m.jaw = idx.Mandibula
 	m.locJ = m.Jpiv:Inverse() * m.base[m.jaw]
 	m.pernas = {}
-	for _, pt in ipairs(TAMBOR_PATAS) do
+	for _, pt in ipairs(rig.TAMBOR_PATAS) do
 		local coxa, canela = idx["Coxa" .. pt[1]], idx["Canela" .. pt[1]]
 		animPart(m, coxa, pt[2])
 		m.pernas[#m.pernas + 1] = {coxa = coxa, canela = canela, S = pt[2], K = pt[3], locK = pt[3]:Inverse() * m.base[canela], frente = pt[4]}
@@ -913,12 +916,12 @@ local function makeTamborMesh(tpl)
 	return m
 end
 -- Gulmar esculpida: pescoço e cabeça em cadeia, para esticar, abaixar e virar
-local GULMAR_CENTROS = {
+rig.GULMAR_CENTROS = {
 	Corpo = V(-0.009, 0.024, -0.037), Pescoco = V(0.000, 0.008, 0.660), Cabeca = V(0.001, 0.012, 1.036), Mandibula = V(0.000, -0.024, 0.879),
 	NadadeiraFE = V(-0.729, -0.011, 0.274), NadadeiraFD = V(0.727, -0.011, 0.275), NadadeiraTE = V(-0.550, -0.017, -0.434), NadadeiraTD = V(0.551, -0.019, -0.435),
 }
-local function makeGulmarMesh(tpl, esc)
-	local m, idx = buildRig(tpl, GULMAR_CENTROS, "Corpo", "Cabeca", "GulmarEsculpida", esc)
+function rig.makeGulmarMesh(tpl, esc)
+	local m, idx = buildRig(tpl, rig.GULMAR_CENTROS, "Corpo", "Cabeca", "GulmarEsculpida", esc)
 	local function P(x, y, z) return OFF(x * esc, y * esc, z * esc) end
 	m.Npiv, m.Hpiv, m.Jpiv = P(0, 0, 0.5), P(0, 0.03, 0.86), P(0, -0.01, 0.91)
 	m.neck, m.head, m.jaw = idx.Pescoco, idx.Cabeca, idx.Mandibula
@@ -936,7 +939,7 @@ local function makeGulmarMesh(tpl, esc)
 end
 -- modos: "boia" (rema de leve), "nado" (bate as nadadeiras), "poda" (abaixa a cabeça e corta a borda do
 -- buraco de respiração), "come" (cabeça enfiada nas carcaças, bicando)
-local function animarGulmar(m, t, modo, fase)
+function rig.animarGulmar(m, t, modo, fase)
 	if not m.mesh then return end
 	local forte = (modo == "nado") and 1 or 0.25
 	local vel = (modo == "nado") and 3.2 or 1.4
@@ -967,18 +970,18 @@ local function animarGulmar(m, t, modo, fase)
 	m.offs[m.jaw] = cH * (m.Hpiv:Inverse() * m.Jpiv) * CFrame.Angles(jaw, 0, 0) * m.locJ
 end
 -- Chulnogroth esculpida: pescoço em três segmentos (curva como uma tromba) e patas-coluna
-local CHUL_CENTROS = {
+rig.CHUL_CENTROS = {
 	Corpo = V(0.005, 4.093, -0.648), Pescoco1 = V(-0.002, 5.133, 5.387), Pescoco2 = V(0.002, 6.418, 7.214), Pescoco3 = V(0.003, 7.420, 8.671),
 	Cabeca = V(-0.005, 8.043, 10.192), Mandibula = V(0.002, 7.439, 10.229),
 	CoxaFE = V(-2.609, 2.835, 3.161), CanelaFE = V(-2.801, 1.303, 3.245), CoxaFD = V(2.612, 2.839, 3.151), CanelaFD = V(2.800, 1.300, 3.242),
 	CoxaTE = V(-2.567, 2.768, -3.348), CanelaTE = V(-2.754, 1.285, -3.356), CoxaTD = V(2.560, 2.756, -3.353), CanelaTD = V(2.749, 1.282, -3.357),
 }
-local CHUL_PATAS = {
+rig.CHUL_PATAS = {
 	{"FE", OFF(-2.55, 3.6, 3.1), OFF(-2.8, 1.9, 3.3)}, {"FD", OFF(2.55, 3.6, 3.1), OFF(2.8, 1.9, 3.3)},
 	{"TE", OFF(-2.5, 3.5, -3.3), OFF(-2.75, 1.85, -3.5)}, {"TD", OFF(2.5, 3.5, -3.3), OFF(2.75, 1.85, -3.5)},
 }
-local function makeChulMesh(tpl)
-	local m, idx = buildRig(tpl, CHUL_CENTROS, "Corpo", "Cabeca", "ChulnogrothEsculpida")
+function rig.makeChulMesh(tpl)
+	local m, idx = buildRig(tpl, rig.CHUL_CENTROS, "Corpo", "Cabeca", "ChulnogrothEsculpida")
 	m.piv = {OFF(0, 4.6, 4.5), OFF(0, 5.9, 6.5), OFF(0, 7.1, 8.1), OFF(0, 7.9, 9.4)}   -- P0, P1, P2, cabeça
 	m.Jpiv = OFF(0, 7.55, 10.1)
 	m.seg = {idx.Pescoco1, idx.Pescoco2, idx.Pescoco3, idx.Cabeca}
@@ -987,7 +990,7 @@ local function makeChulMesh(tpl)
 	m.jaw = idx.Mandibula
 	m.locJ = m.Jpiv:Inverse() * m.base[m.jaw]
 	m.pernas = {}
-	for _, pt in ipairs(CHUL_PATAS) do
+	for _, pt in ipairs(rig.CHUL_PATAS) do
 		local coxa, canela = idx["Coxa" .. pt[1]], idx["Canela" .. pt[1]]
 		animPart(m, coxa, pt[2])
 		m.pernas[#m.pernas + 1] = {coxa = coxa, canela = canela, S = pt[2], K = pt[3], locK = pt[3]:Inverse() * m.base[canela]}
@@ -996,7 +999,7 @@ local function makeChulMesh(tpl)
 	return m
 end
 -- passada pesada, pescoço que leva o snorkel até a superfície, e o pastar (varre, acena e mastiga)
-local function animarChul(m, t, dt, bed, pastando, andando)
+function rig.animarChul(m, t, dt, bed, pastando, andando)
 	if andando then m.step = m.step + dt * 1.4 end
 	for i, pn in ipairs(m.pernas) do
 		local ph = (i == 1 or i == 4) and 0 or math.pi
@@ -1046,13 +1049,13 @@ local function animarChul(m, t, dt, bed, pastando, andando)
 	return andando and math.abs(math.sin(m.step)) * 0.04 or 0
 end
 -- colisão da Chulnogroth: formas que seguem o corpo (casco, patas, cauda, pescoço animado e cabeça)
-local function sairElipsoide(p, c, r)
+function rig.sairElipsoide(p, c, r)
 	local q = (p - c) / r
 	local d = q.Magnitude
 	if d < 1 and d > 1e-4 then return c + (q / d) * r end
 	return p
 end
-local function sairCapsula(p, a, b, raio)
+function rig.sairCapsula(p, a, b, raio)
 	local ab = b - a
 	local l2 = ab:Dot(ab)
 	local h = l2 > 1e-6 and clamp((p - a):Dot(ab) / l2, 0, 1) or 0
@@ -1062,10 +1065,10 @@ local function sairCapsula(p, a, b, raio)
 	if mag < raio and mag > 1e-4 then return c + d / mag * raio end
 	return p
 end
-local CHUL_PERNAS_COL = {{V(-2.8, 0, 3.2), V(-2.55, 3.4, 3.1)}, {V(2.8, 0, 3.2), V(2.55, 3.4, 3.1)},
+rig.CHUL_PERNAS_COL = {{V(-2.8, 0, 3.2), V(-2.55, 3.4, 3.1)}, {V(2.8, 0, 3.2), V(2.55, 3.4, 3.1)},
 	{V(-2.75, 0, -3.4), V(-2.5, 3.3, -3.3)}, {V(2.75, 0, -3.4), V(2.5, 3.3, -3.3)}}
 -- versão no plano: empurra só para os lados (Gulmares, Urfa, Broadthrells contornam a titã)
-local function contornaChul(pos, r)
+function rig.contornaChul(pos, r)
 	if not (chul.m.mesh and chul.ccf and chul.m.jp and chul.m.jp[4]) then return pos end
 	local m, ccf = chul.m, chul.ccf
 	local p = ccf:PointToObjectSpace(W(pos)) / S
@@ -1079,30 +1082,30 @@ local function contornaChul(pos, r)
 	if p.Y < 6.6 then p = ell2(p, 0, -0.1, 3.9 + r, 5.5 + r) end          -- casco (e cauda) até o topo
 	for i = 1, 3 do                                                          -- pescoço, na altura em que estiver
 		local a, b = m.jp[i], m.jp[i + 1]
-		local q = sairCapsula(V(p.X, clamp(p.Y, math.min(a.Y, b.Y), math.max(a.Y, b.Y)), p.Z), a, b, 1.2 + r)
+		local q = rig.sairCapsula(V(p.X, clamp(p.Y, math.min(a.Y, b.Y), math.max(a.Y, b.Y)), p.Z), a, b, 1.2 + r)
 		p = V(q.X, p.Y, q.Z)
 	end
 	local w = ccf:PointToWorldSpace(p * S) / S
 	return V(w.X, pos.Y, w.Z)
 end
-local function colideChul(m, ccf, pos, pr)
+function rig.colideChul(m, ccf, pos, pr)
 	if not m.jp[4] then return pos end
 	local p = ccf:PointToObjectSpace(W(pos)) / S
-	p = sairElipsoide(p, V(0, 4.1, -0.1), V(3.9 + pr, 2.3 + pr, 5.5 + pr))
-	for _, pn in ipairs(CHUL_PERNAS_COL) do p = sairCapsula(p, pn[1], pn[2], 0.95 + pr) end
-	p = sairCapsula(p, V(0, 3.6, -4.9), V(0, 2.6, -7.3), 0.75 + pr)
+	p = rig.sairElipsoide(p, V(0, 4.1, -0.1), V(3.9 + pr, 2.3 + pr, 5.5 + pr))
+	for _, pn in ipairs(rig.CHUL_PERNAS_COL) do p = rig.sairCapsula(p, pn[1], pn[2], 0.95 + pr) end
+	p = rig.sairCapsula(p, V(0, 3.6, -4.9), V(0, 2.6, -7.3), 0.75 + pr)
 	local raios = {1.35, 1.15, 0.95}
-	for i = 1, 3 do p = sairCapsula(p, m.jp[i], m.jp[i + 1], raios[i] + pr) end
-	p = sairCapsula(p, m.cabA, m.cabB, 0.7 + pr)
+	for i = 1, 3 do p = rig.sairCapsula(p, m.jp[i], m.jp[i + 1], raios[i] + pr) end
+	p = rig.sairCapsula(p, m.cabA, m.cabB, 0.7 + pr)
 	return ccf:PointToWorldSpace(p * S) / S
 end
 -- ---------------------------------------------------------------- Thrells esculpidos (quatro espécies, mesma escultura)
-local THRELL_C = {Escudo = V(0.0002, 0.0059, 0.0743), RemoE = V(-0.1022, 0.0040, -0.0865), RemoD = V(0.1026, 0.0042, -0.0870),
+rig.THRELL_C = {Escudo = V(0.0002, 0.0059, 0.0743), RemoE = V(-0.1022, 0.0040, -0.0865), RemoD = V(0.1026, 0.0042, -0.0870),
 	PatasE = V(-0.0329, -0.0234, -0.1269), PatasD = V(0.0331, -0.0231, -0.1271), Abdomen1 = V(-0.0002, -0.0018, -0.1225), Abdomen2 = V(0.0006, 0, -0.2949)}
-local THRELL_ESP = {"cobre", "ferroso", "patinado", "esmeralda"}   -- na ordem de threllCols
-local function makeThrellMesh(tpl, esp)
+rig.THRELL_ESP = {"cobre", "ferroso", "patinado", "esmeralda"}   -- na ordem de threllCols
+function rig.makeThrellMesh(tpl, esp)
 	local C = {}
-	for n, c in pairs(THRELL_C) do C[n .. "_" .. esp] = c end
+	for n, c in pairs(rig.THRELL_C) do C[n .. "_" .. esp] = c end
 	local m, idx = buildRig(tpl, C, "Escudo_" .. esp, "Abdomen2_" .. esp, "ThrellEsculpido")
 	local function i(n) return idx[n .. "_" .. esp] end
 	m.remos = {{i("RemoE"), -1}, {i("RemoD"), 1}}
@@ -1120,7 +1123,7 @@ local function makeThrellMesh(tpl, esp)
 	return m
 end
 -- nado do Threll: remos em braçadas, patas batendo rápido e o abdômen ondulando; k = agitação (1 a 2,5)
-local function animarThrell(m, t, ph, k)
+function rig.animarThrell(m, t, ph, k)
 	local w = t * (8 + 5 * k) + ph
 	for _, r in ipairs(m.remos) do
 		local sx = r[2]
@@ -1136,13 +1139,13 @@ local function animarThrell(m, t, ph, k)
 	m.offs[m.A2] = cfA1 * m.relA * CFrame.Angles(0, a2, 0) * m.locA2
 end
 -- ---------------------------------------------------------------- Broadthrell esculpido
-local BROAD_C = {Escudo = V(-0.0006, 0.0481, 0.1535),
+rig.BROAD_C = {Escudo = V(-0.0006, 0.0481, 0.1535),
 	Remo1E = V(-0.2982, -0.0722, 0.0171), Remo1D = V(0.3043, -0.0715, 0.0146), Remo2E = V(-0.2784, -0.0705, -0.1323),
 	Remo2D = V(0.2789, -0.0716, -0.1281), Remo3E = V(-0.2533, -0.0715, -0.2588), Remo3D = V(0.2540, -0.0707, -0.2494),
 	FranjaE = V(-0.0947, -0.1187, -0.0085), FranjaD = V(0.0982, -0.1213, -0.0068),
 	Abdomen1 = V(-0.0002, -0.0097, -0.3689), Abdomen2 = V(0.0109, -0.0104, -0.7402)}
-local function makeBroadMesh(tpl)
-	local m, idx = buildRig(tpl, BROAD_C, "Escudo", "Abdomen2", "BroadthrellEsculpido")
+function rig.makeBroadMesh(tpl)
+	local m, idx = buildRig(tpl, rig.BROAD_C, "Escudo", "Abdomen2", "BroadthrellEsculpido")
 	m.remos = {}
 	for k, z in ipairs({0.08, -0.07, -0.21}) do
 		for _, sx in ipairs({-1, 1}) do
@@ -1167,7 +1170,7 @@ local function makeBroadMesh(tpl)
 end
 -- nado do Broadthrell: remos em onda (de trás para a frente), franjas batendo e o abdômen ondulando.
 -- Envenenado na floração: espasmos, o abdômen se curva e o ritmo fica irregular.
-local function animarBroad(m, t, ph, k, envenenado)
+function rig.animarBroad(m, t, ph, k, envenenado)
 	local w = t * (5 + 3 * k) + ph
 	local espasmo = 0
 	if envenenado then
@@ -1190,16 +1193,16 @@ local function animarBroad(m, t, ph, k, envenenado)
 	m.offs[m.A2] = cfA1 * m.relA * CFrame.Angles(a2, math.sin(w * 0.25 - 0.8) * 0.15, 0) * m.locA2
 end
 -- ---------------------------------------------------------------- Urfa esculpido
-local URFA_C = {Corpo = V(0.0038, 1.5269, -0.0015), EspinhosE = V(-0.9634, 1.8660, 0.9806), EspinhosD = V(0.9659, 1.8684, 0.9836),
+rig.URFA_C = {Corpo = V(0.0038, 1.5269, -0.0015), EspinhosE = V(-0.9634, 1.8660, 0.9806), EspinhosD = V(0.9659, 1.8684, 0.9836),
 	Pescoco = V(0.0022, 1.7282, 1.5436), Cabeca = V(0.0003, 2.0098, 2.2098), Mandibula = V(-0.0003, 1.7899, 2.3032),
 	Cauda1 = V(0.0011, 1.2084, -1.6684), Cauda2 = V(-0.0025, 0.8573, -2.3777),
 	CoxaFE = V(-0.8038, 1.0166, 0.9510), CanelaFE = V(-0.8570, 0.3680, 1.0099), CoxaFD = V(0.8036, 1.0149, 0.9515), CanelaFD = V(0.8607, 0.3806, 1.0074),
 	CoxaTE = V(-0.8022, 0.9926, -0.9475), CanelaTE = V(-0.8617, 0.3759, -0.9645), CoxaTD = V(0.8085, 0.9942, -0.9459), CanelaTD = V(0.8570, 0.3740, -0.9651)}
-local URFA_PATAS = {{"FE", V(-0.78, 1.3, 0.92), V(-0.86, 0.66, 1.02), true}, {"FD", V(0.78, 1.3, 0.92), V(0.86, 0.66, 1.02), true},
+rig.URFA_PATAS = {{"FE", V(-0.78, 1.3, 0.92), V(-0.86, 0.66, 1.02), true}, {"FD", V(0.78, 1.3, 0.92), V(0.86, 0.66, 1.02), true},
 	{"TE", V(-0.78, 1.28, -0.9), V(-0.86, 0.64, -1.06), false}, {"TD", V(0.78, 1.28, -0.9), V(0.86, 0.64, -1.06), false}}
-local function makeUrfaMesh(tpl, pel, esc, espinhos)
+function rig.makeUrfaMesh(tpl, pel, esc, espinhos)
 	local C = {}
-	for n, c in pairs(URFA_C) do C[n .. "_" .. pel] = c end
+	for n, c in pairs(rig.URFA_C) do C[n .. "_" .. pel] = c end
 	local m, idx = buildRig(tpl, C, "Corpo_" .. pel, "Cabeca_" .. pel, "UrfaEsculpido", esc)
 	local function i(n) return idx[n .. "_" .. pel] end
 	local function P(v) return CFrame.new(v * S * esc) end
@@ -1212,7 +1215,7 @@ local function makeUrfaMesh(tpl, pel, esc, espinhos)
 	m.locC1 = m.T0piv:Inverse() * m.base[m.c1]
 	m.locC2 = m.T1piv:Inverse() * m.base[m.c2]
 	m.pernas = {}
-	for _, pt in ipairs(URFA_PATAS) do
+	for _, pt in ipairs(rig.URFA_PATAS) do
 		local coxa, canela = i("Coxa" .. pt[1]), i("Canela" .. pt[1])
 		local S0, K = P(pt[2]), P(pt[3])
 		animPart(m, coxa, S0)
@@ -1225,7 +1228,7 @@ local function makeUrfaMesh(tpl, pel, esc, espinhos)
 	return m
 end
 -- modos: "anda", "pasta" (cabeça no chão, mastigando), "nada" (boiando, patas remando), "duelo"
-local function animarUrfa(m, t, e)
+function rig.animarUrfa(m, t, e)
 	local modo = e.modo
 	local amp = clamp(e.spd / 1.2, 0, 1)
 	local nadando = modo == "nada"
@@ -1270,10 +1273,10 @@ local function animarUrfa(m, t, e)
 	m.offs[m.c2] = c1 * (m.T0piv:Inverse() * m.T1piv) * CFrame.Angles(nadando and -0.1 or 0.08, ty * 1.4, 0) * m.locC2
 end
 -- ---------------------------------------------------------------- Asa-de-Espada esculpida
-local ASA_C = {Corpo = V(-0.0001, 0.0178, 0.0901), Abdomen = V(0, 0, -0.1934), AsaAE = V(-0.3555, 0.0246, 0.0920),
+rig.ASA_C = {Corpo = V(-0.0001, 0.0178, 0.0901), Abdomen = V(0, 0, -0.1934), AsaAE = V(-0.3555, 0.0246, 0.0920),
 	AsaAD = V(0.3641, 0.0249, 0.0946), AsaPE = V(-0.2300, 0.0068, -0.1870), AsaPD = V(0.2121, 0.0065, -0.1747)}
-local function makeAsaMesh(tpl)
-	local m, idx = buildRig(tpl, ASA_C, "Corpo", "Abdomen", "AsaDeEspada")
+function rig.makeAsaMesh(tpl)
+	local m, idx = buildRig(tpl, rig.ASA_C, "Corpo", "Abdomen", "AsaDeEspada")
 	m.asas = {}
 	for _, d in ipairs({{"AsaAE", -1, true}, {"AsaAD", 1, true}, {"AsaPE", -1, false}, {"AsaPD", 1, false}}) do
 		local i = idx[d[1]]
@@ -1287,7 +1290,7 @@ local function makeAsaMesh(tpl)
 end
 -- voo de borboleta: batidas amplas (as posteriores um pouco atrasadas) alternadas com planeio de asas
 -- abertas; o abdômen acompanha a batida. Devolve o sobe-e-desce do corpo.
-local function animarAsa(m, a, dt)
+function rig.animarAsa(m, a, dt)
 	a.bate = lerp(a.bate or 1, a.glide and 0 or 1, math.min(1, dt * 3))
 	a.w = (a.w or 0) + dt * 7.5 * (0.35 + 0.65 * a.bate)
 	local k = a.bate
@@ -1302,10 +1305,10 @@ local function animarAsa(m, a, dt)
 	return -0.05 * math.sin(a.w) * k
 end
 -- ---------------------------------------------------------------- Cúpula-do-lodo esculpida
-local CUPULA_C = {Domo = V(0.0008, 0.5630, -0.0694), Cauda = V(0.0011, 0.3931, -1.2798), AntenasE = V(-0.8225, 0.7023, 1.3975),
+rig.CUPULA_C = {Domo = V(0.0008, 0.5630, -0.0694), Cauda = V(0.0011, 0.3931, -1.2798), AntenasE = V(-0.8225, 0.7023, 1.3975),
 	AntenasD = V(0.8188, 0.6679, 1.4018), PatasE = V(-0.8264, 0.0543, 0.0094), PatasD = V(0.8121, 0.0532, 0.0080)}
-local function makeCupulaMesh(tpl)
-	local m, idx = buildRig(tpl, CUPULA_C, "Domo", "Cauda", "CupulaDoLodo")
+function rig.makeCupulaMesh(tpl)
+	local m, idx = buildRig(tpl, rig.CUPULA_C, "Domo", "Cauda", "CupulaDoLodo")
 	m.antenas = {{idx.AntenasE, -1}, {idx.AntenasD, 1}}
 	m.patas = {{idx.PatasE, -1}, {idx.PatasD, 1}}
 	for _, a in ipairs(m.antenas) do animPart(m, a[1], OFF(a[2] * 0.3, 0.2, 0.9)) end
@@ -1317,7 +1320,7 @@ local function makeCupulaMesh(tpl)
 end
 -- anda (patas ondulando), pasta (tritura o lodo, antenas tateando) e se fecha (domo rente ao chão,
 -- patas recolhidas, antenas dobradas para trás). Devolve quanto o domo desce.
-local function animarCupula(m, t, c, dt)
+function rig.animarCupula(m, t, c, dt)
 	c.fecha = lerp(c.fecha or 0, (c.estado == "fecha") and 1 or 0, math.min(1, dt * 4))
 	local f = c.fecha
 	local anda = (c.estado == "anda") and 1 or 0
@@ -1337,7 +1340,7 @@ local function animarCupula(m, t, c, dt)
 	return -0.07 * f + mastiga
 end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
-local function animarTambor(tb, t)
+function rig.animarTambor(tb, t)
 	local m = tb.m
 	local amp = clamp((tb.spdNow or 0) / 3.4, 0, 1)
 	local andando = (tb.spdNow or 0) > 0.05
@@ -1368,7 +1371,7 @@ task.spawn(function()
 	for _, tpl in ipairs(pasta:GetChildren()) do
 		if tpl:GetAttribute("tipo") == "tambor" then
 			for _, tb in ipairs(tambores) do
-				local okT, novoT = pcall(makeTamborMesh, tpl)
+				local okT, novoT = pcall(rig.makeTamborMesh, tpl)
 				if okT and novoT then
 					local antigo = tb.m
 					setVisible(antigo, false)
@@ -1383,14 +1386,14 @@ task.spawn(function()
 		if tpl:GetAttribute("tipo") == "gulmar" then
 			local okG, errG = pcall(function()
 				for _, gm in ipairs(gulmars) do
-					local novo = makeGulmarMesh(tpl, 1)
+					local novo = rig.makeGulmarMesh(tpl, 1)
 					local vis = gm.m.visible
 					setVisible(gm.m, false)
 					gm.m.model:Destroy()
 					gm.m = novo
 					if not vis then setVisible(novo, false) end
 					for _, k in ipairs(gm.kids) do
-						local nk = makeGulmarMesh(tpl, 0.35)
+						local nk = rig.makeGulmarMesh(tpl, 0.35)
 						local kv = k.m.visible
 						setVisible(k.m, false)
 						k.m.model:Destroy()
@@ -1404,9 +1407,9 @@ task.spawn(function()
 		if tpl:GetAttribute("tipo") == "threll" then
 			local okT2, errT2 = pcall(function()
 				for si, sc in ipairs(schools) do
-					local esp = THRELL_ESP[(si - 1) % 4 + 1]
+					local esp = rig.THRELL_ESP[(si - 1) % 4 + 1]
 					for _, f in ipairs(sc.fish) do
-						local novo = makeThrellMesh(tpl, esp)
+						local novo = rig.makeThrellMesh(tpl, esp)
 						local vis = f.m.visible
 						setVisible(f.m, false)
 						f.m.model:Destroy()
@@ -1421,7 +1424,7 @@ task.spawn(function()
 		if tpl:GetAttribute("tipo") == "broad" then
 			local okB, errB = pcall(function()
 				for _, b in ipairs(broads) do
-					local novo = makeBroadMesh(tpl)
+					local novo = rig.makeBroadMesh(tpl)
 					local vis = b.m.visible
 					setVisible(b.m, false)
 					b.m.model:Destroy()
@@ -1434,7 +1437,7 @@ task.spawn(function()
 		if tpl:GetAttribute("tipo") == "urfa" then
 			local okU, errU = pcall(function()
 				for _, e in ipairs(urfas) do
-					local novo = makeUrfaMesh(tpl, e.pel, e.esc, e.espinhos)
+					local novo = rig.makeUrfaMesh(tpl, e.pel, e.esc, e.espinhos)
 					local vis = e.m.visible
 					setVisible(e.m, false)
 					e.m.model:Destroy()
@@ -1447,7 +1450,7 @@ task.spawn(function()
 		if tpl:GetAttribute("tipo") == "asa" then
 			local okA, errA = pcall(function()
 				for _, a in ipairs(asas) do
-					local novo = makeAsaMesh(tpl)
+					local novo = rig.makeAsaMesh(tpl)
 					local vis = a.m.visible
 					setVisible(a.m, false)
 					a.m.model:Destroy()
@@ -1460,7 +1463,7 @@ task.spawn(function()
 		if tpl:GetAttribute("tipo") == "cupula" then
 			local okC2, errC2 = pcall(function()
 				for _, c in ipairs(cupulas) do
-					local novo = makeCupulaMesh(tpl)
+					local novo = rig.makeCupulaMesh(tpl)
 					local vis = c.m.visible
 					setVisible(c.m, false)
 					c.m.model:Destroy()
@@ -1471,7 +1474,7 @@ task.spawn(function()
 			if not okC2 then showErr("Aviso (modelo da Cúpula-do-lodo): " .. tostring(errC2)) end
 		end
 		if tpl:GetAttribute("tipo") == "chul" then
-			local okC, novoC = pcall(makeChulMesh, tpl)
+			local okC, novoC = pcall(rig.makeChulMesh, tpl)
 			if okC and novoC then
 				setVisible(chul.m, false)
 				chul.m.model:Destroy()
@@ -1614,7 +1617,7 @@ task.spawn(function()
 	end)
 	for _, tpl in ipairs(pasta:GetChildren()) do
 		if tpl:GetAttribute("tipo") == "rafael" then
-			local okM, novo = pcall(makeRafaelMesh, tpl)
+			local okM, novo = pcall(rig.makeRafaelMesh, tpl)
 			if okM and novo then
 				local antigo = rafael
 				local estavaVisivel = antigo.visible
@@ -2453,7 +2456,7 @@ local function updateCreatures(dt, t)
 					f.pitch = lerp(f.pitch or 0, clamp(-math.atan2(d.Y, hor), -0.6, 0.6), math.min(1, dt * 5))
 				end
 				if f.m.visible and (W(f.pos) - camera.CFrame.Position).Magnitude < 45 * S then
-					animarThrell(f.m, t, f.ph, 1 + 1.5 * sc.medo)
+					rig.animarThrell(f.m, t, f.ph, 1 + 1.5 * sc.medo)
 				end
 				local roll = math.sin(ph * 2.3) * 0.15
 				pose(f.m, CFrame.new(W(f.pos)) * CFrame.Angles(0, f.yawS or yaw, 0) * CFrame.Angles(f.pitch or 0, 0, roll))
@@ -2497,9 +2500,9 @@ local function updateCreatures(dt, t)
 				b.yawS = (b.yawS or alvo) + dy * math.min(1, dt * (flor and 3 or 5))
 				local pitch = flor and math.sin(b.ph * 0.7) * 0.5 or -dir.Y * 0.5
 				if (W(b.pos) - camera.CFrame.Position).Magnitude < 60 * S then
-					animarBroad(b.m, t, b.ph, spd / 3.2, flor)
+					rig.animarBroad(b.m, t, b.ph, spd / 3.2, flor)
 				end
-				b.pos = contornaChul(b.pos, 0.6)
+				b.pos = rig.contornaChul(b.pos, 0.6)
 				pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, b.yawS, 0) * CFrame.Angles(pitch, 0, roll))
 			else
 				pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, math.atan2(dir.X, dir.Z), roll))
@@ -2528,7 +2531,7 @@ local function updateCreatures(dt, t)
 			if H(nx, nz) > -2.5 then c.yaw = c.yaw + math.pi nx, nz = c.pos.X, c.pos.Z end
 			c.pos = V(nx, chao(nx, nz) + 0.02, nz)
 			local desce = 0
-			if c.m.mesh and c.m.visible and (W(c.pos) - camera.CFrame.Position).Magnitude < 70 * S then desce = animarCupula(c.m, t, c, dt) end
+			if c.m.mesh and c.m.visible and (W(c.pos) - camera.CFrame.Position).Magnitude < 70 * S then desce = rig.animarCupula(c.m, t, c, dt) end
 			pose(c.m, CFrame.new(W(c.pos + V(0, desce, 0))) * CFrame.Angles(0, c.yaw, 0))
 		end
 	end
@@ -2585,16 +2588,16 @@ local function updateCreatures(dt, t)
 					k.pos = k.pos:Lerp(V(gm.pos.X + math.cos(t * 0.3 + i * 2) * 2, 0.04, gm.pos.Z + math.sin(t * 0.3 + i * 2) * 2), math.min(1, dt * 2))
 				end
 			end
-			animarGulmar(gm.m, t, gm.modo or "boia", 0)
+			rig.animarGulmar(gm.m, t, gm.modo or "boia", 0)
 			-- quando a Chulnogroth passa, a Gulmar nada para o lado (desvio guardado) e depois volta devagar
 			gm.fuga = gm.fuga or V(0, 0, 0)
-			local pd = contornaChul(gm.pos + gm.fuga, 0.8)
+			local pd = rig.contornaChul(gm.pos + gm.fuga, 0.8)
 			gm.fuga = V(pd.X - gm.pos.X, 0, pd.Z - gm.pos.Z) * (1 - math.min(1, dt * 0.25))
 			pose(gm.m, CFrame.new(W(gm.pos + gm.fuga)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.2) * 0.3, 0) * CFrame.Angles(tilt, 0, 0))
 			for i, k in ipairs(gm.kids) do
 				if k.alive then
-					animarGulmar(k.m, t * 1.3, flor and "boia" or "nado", i * 1.7)
-					local kf = contornaChul(k.pos + (gm.fuga or V(0, 0, 0)), 0.35)
+					rig.animarGulmar(k.m, t * 1.3, flor and "boia" or "nado", i * 1.7)
+					local kf = rig.contornaChul(k.pos + (gm.fuga or V(0, 0, 0)), 0.35)
 					pose(k.m, CFrame.new(W(kf)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.4 + i) * 0.5, 0))
 				end
 			end
@@ -2651,7 +2654,7 @@ local function updateCreatures(dt, t)
 		tb.pos = V(tb.pos.X, chaoPes(tb.pos.X, tb.pos.Z, tb.yaw or 0, 0.62, 0.62) - 0.03, tb.pos.Z)
 		local bob, pitch = 0, 0
 		if tb.m.mesh then
-			bob, pitch = animarTambor(tb, t)
+			bob, pitch = rig.animarTambor(tb, t)
 		else
 			for i, l in ipairs(tb.m.legs) do
 				local ph = (i == 1 or i == 4) and 0 or math.pi
@@ -2675,7 +2678,7 @@ local function updateCreatures(dt, t)
 		if a.m.mesh then
 			a.glide = glide
 			local bob = 0
-			if a.m.visible and (W(a.pos) - camera.CFrame.Position).Magnitude < 90 * S then bob = animarAsa(a.m, a, dt) end
+			if a.m.visible and (W(a.pos) - camera.CFrame.Position).Magnitude < 90 * S then bob = rig.animarAsa(a.m, a, dt) end
 			local giro = (((a.yaw - yaw0 + math.pi) % TAU) - math.pi) / math.max(dt, 1e-3)
 			a.roll = lerp(a.roll or 0, clamp(-giro * 0.35, -0.6, 0.6), math.min(1, dt * 3))
 			local hor = math.sqrt(d.X * d.X + d.Z * d.Z)
@@ -2720,7 +2723,7 @@ local function updateCreatures(dt, t)
 	if chul.m.mesh then
 		local pastando = bloom > 0.2
 		chul.pos = V(cx, bed - 0.1, cz)
-		local bob = animarChul(chul.m, t, dt, bed, pastando, true)
+		local bob = rig.animarChul(chul.m, t, dt, bed, pastando, true)
 		local ccf = CFrame.new(W(chul.pos + V(0, bob, 0))) * CFrame.Angles(0, ang, 0)
 		pose(chul.m, ccf)
 		chul.headPos = (ccf * chul.m.headOff).Position / S
@@ -2747,7 +2750,7 @@ local function updateCreatures(dt, t)
 	end
 	if (chul.pos - pl.pos).Magnitude < 14 then once("chul", "Uma Chulnogroth, a titã de Kappa. Ao pastar, ela abre o tapete, e salva quem está preso embaixo sem perceber.", 6) end
 	if chul.m.mesh and chul.ccf then
-		pl.pos = colideChul(chul.m, chul.ccf, pl.pos, 0.45)
+		pl.pos = rig.colideChul(chul.m, chul.ccf, pl.pos, 0.45)
 	else
 		local off = pl.pos - chul.pos
 		off = V(off.X, 0, off.Z)
@@ -2821,7 +2824,7 @@ local function updateCreatures(dt, t)
 		local np = e.pos
 		if d.Magnitude > 0.05 then np = e.pos + d.Unit * math.min(d.Magnitude, e.spd * dt) end
 		np = sairObst(np, 1.0 * e.esc)
-		np = contornaChul(np, 1.5 * e.esc)
+		np = rig.contornaChul(np, 1.5 * e.esc)
 		local h = H(np.X, np.Z)
 		local y
 		if h < -1.7 * e.esc then
@@ -2843,7 +2846,7 @@ local function updateCreatures(dt, t)
 		local vis = (W(e.pos) - camPos).Magnitude < 140 * S
 		setVisible(e.m, vis)
 		if vis then
-			if e.m.mesh and (W(e.pos) - camPos).Magnitude < 70 * S then animarUrfa(e.m, t, e) end
+			if e.m.mesh and (W(e.pos) - camPos).Magnitude < 70 * S then rig.animarUrfa(e.m, t, e) end
 			local inc = 0
 			if e.modo ~= "nada" then
 				local fw = V(math.sin(e.yaw), 0, math.cos(e.yaw))
