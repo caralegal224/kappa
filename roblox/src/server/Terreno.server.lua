@@ -1,5 +1,5 @@
 -- Kappa — Saga de Rafael (Roblox)
--- Servidor: monta o terreno da Bacia do Mybos (lama, solo negro e água de verdade),
+-- Servidor: monta o terreno da Bacia do Merbos (lama, solo negro e água de verdade),
 -- o céu nublado, e desliga o personagem padrão (o jogador controla o Rafael).
 
 local Players = game:GetService("Players")
@@ -165,6 +165,7 @@ local MODELOS = {
 	{id = 111340987548839, tipo = "broad"},
 	{id = 96601893167552, tipo = "urfa"},
 	{id = 119377688034246, tipo = "asa"},
+	{id = 72845660998855, tipo = "cupula"},
 	{id = 1789103495, tipo = "vitoria"}, -- vitória-régia (Creator Store) em parte do tapete
 	{id = 9069605580, tipo = "raiz"}, -- raízes que pendem sob o tapete e as Soberanas
 	{id = 16078553656, tipo = "gavinha"}, -- gavinhas, idem

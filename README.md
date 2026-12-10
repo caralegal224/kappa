@@ -1,7 +1,7 @@
 # Kappa — O Mundo das Tartarugas · A Saga de Rafael (jogo)
 
 Jogo single-player baseado no universo de biologia especulativa **Kappa: O Mundo das Tartarugas**.
-Você é **Rafael**, um Ossipteroth (*Comprimens archon*) na Bacia do Mybos: sobreviva ao ciclo do rio
+Você é **Rafael**, um Ossipteroth (*Comprimens archon*) na Bacia do Merbos: sobreviva ao ciclo do rio
 e fotografe as espécies para preencher o **caderno de campo**.
 
 O mesmo protótipo existe em duas versões, para comparar qual segue adiante:
@@ -79,6 +79,7 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Broadthrell (escudo com três olhos, três pares de remos em onda, franjas, abdômen e cauda bifurcada) | 111340987548839 | ~29 mil |
 | Urfa (pelagens cinza e bege; espinhos dos ombros só nos adultos; pernas com joelho, pescoço, cabeça, mandíbula e cauda em dois segmentos) | 96601893167552 | ~55 mil por pelagem |
 | Asa-de-Espada (asas em espada articuladas na base, abdômen, antenas com clava) | 119377688034246 | ~30 mil |
+| Cúpula-do-lodo (domo, antenas em chicote, franja de patas, cauda com cercos; anda, pasta e se fecha) | 72845660998855 | ~27 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.

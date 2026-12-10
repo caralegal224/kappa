@@ -10,7 +10,7 @@
 <style>
 /* VOICE  jogo de documentário de natureza: atmosfera densa, úmida, calma e perigosa
    IDEA   o caderno de campo de um naturalista no pântano de Kappa
-   PICTURE a própria cena 3D do Mybos ocupa a tela inteira; o HUD fica nas bordas
+   PICTURE a própria cena 3D do Merbos ocupa a tela inteira; o HUD fica nas bordas
    COLOUR fundo verde-pântano #0d1a14, texto #eef2e6, musgo #8fb04a, cobre de Threll #e08a3c, alerta #e0533c
    TYPE   Fraunces (títulos, narrador) + Nunito Sans (interface)
    LAYOUT tela cheia; medidores no topo à esquerda, fase no centro, caderno à direita; joystick embaixo à esquerda, ações embaixo à direita */
@@ -120,7 +120,7 @@ body.obs #obsTag{display:block}
   <div class="box">
     <h1>Kappa</h1>
     <h2>O Mundo das Tartarugas · A Saga de Rafael</h2>
-    <p>Bacia do Mybos, Litocariano. Uma curva de rio de água escura, turva e viva. Você é Rafael, um Ossipteroth ainda não adulto: o predador que esmaga presas blindadas. Sobreviva ao ciclo do rio e registre a vida do pântano no caderno de campo.</p>
+    <p>Bacia do Merbos, Litocariano. Uma curva de rio de água escura, turva e viva. Você é Rafael, um Ossipteroth ainda não adulto: o predador que esmaga presas blindadas. Sobreviva ao ciclo do rio e registre a vida do pântano no caderno de campo.</p>
     <div class="row"><button class="btn big hide" id="bCont">Continuar</button><button class="btn big" id="bPlay">Jogar</button><button class="btn ghost" id="bObs">Explorar livremente</button><button class="btn ghost" id="bCad2">Caderno de campo</button></div>
     <div class="keys">Celular: joystick para nadar, arraste a tela para olhar. Teclado: W A S D, Espaço sobe, Shift desce, E morde, F foto, C caderno, Esc pausa. "Explorar livremente" (ou Pausa, Modo observador) deixa você passear por terra, água e ar sem ser atacado nem sentir fome. Protótipo v0.3. O jogo salva sozinho neste navegador.</div>
   </div>
@@ -135,7 +135,7 @@ body.obs #obsTag{display:block}
 <div id="dead" class="over hide"><div class="box">
   <h2 class="t">Rafael morreu</h2>
   <p id="dWhy"></p>
-  <p>No Mybos, a complacência é mortal. O caderno de campo foi mantido.</p>
+  <p>No Merbos, a complacência é mortal. O caderno de campo foi mantido.</p>
   <div class="row"><button class="btn big" id="dGo">Tentar de novo</button><button class="btn ghost" id="dTitle">Tela inicial</button></div>
 </div></div>
 
@@ -189,7 +189,7 @@ function saveCad(){try{localStorage.setItem('kappa-caderno',JSON.stringify(cader
 let savedRun=null;try{savedRun=JSON.parse(localStorage.getItem('kappa-partida')||'null');}catch(e){}
 function saveRun(run){savedRun=run;try{if(run)localStorage.setItem('kappa-partida',JSON.stringify(run));else localStorage.removeItem('kappa-partida');}catch(e){}}
 
-// =============================================================== geografia do Mybos
+// =============================================================== geografia do Merbos
 const ZMIN=-150,ZMAX=150,XMIN=-100,XMAX=100;
 const cxAt=z=>26*Math.sin(z/46)+8*Math.sin(z/17+1);
 const hwAt=z=>13+4*Math.sin(z/29+2);
@@ -458,6 +458,22 @@ function asaEsculpida(P){
 function animarAsa(obj,a,dt){const u=obj.userData;a.bate=lerp(a.bate??1,a.glide?0:1,Math.min(1,dt*3));a.w=(a.w||0)+dt*7.5*(.35+.65*a.bate);const k=a.bate;
   u.asas.forEach(([w,sx,fr])=>{const f=fr?a.w:a.w-.3;const ang=(.14+.03*Math.sin(a.w*.3))*(1-k)+(.2+.85*Math.sin(f))*k;w.rotation.set(0,sx*(fr?.12*Math.cos(f)*k:0),sx*ang);});
   u.abd.rotation.x=.1*Math.sin(a.w+1)*k-.04;u.corpo.position.y=-.05*Math.sin(a.w)*k;}
+// Cúpula-do-lodo esculpida: domo, antenas, franja de patas e cauda articuladas
+function cupulaEsculpida(P){
+  const need=['Domo','Cauda','AntenasE','AntenasD','PatasE','PatasD'];if(!need.every(n=>P[n]))return null;
+  const g=new THREE.Group();const corpo=new THREE.Group();g.add(corpo);corpo.add(new THREE.Mesh(P.Domo.g,P.Domo.mat));
+  const junta=(n,piv)=>{const gr=new THREE.Group();gr.position.copy(piv);const m=new THREE.Mesh(P[n].g,P[n].mat);m.position.sub(piv);gr.add(m);corpo.add(gr);return gr;};
+  const antenas=[[junta('AntenasE',V(-.3,.2,.9)),-1],[junta('AntenasD',V(.3,.2,.9)),1]];
+  const patas=[[junta('PatasE',V(-.72,.1,0)),-1],[junta('PatasD',V(.72,.1,0)),1]];
+  const cauda=junta('Cauda',V(0,.18,-.98));
+  g.userData={esculpida:true,corpo,antenas,patas,cauda};return g;
+}
+function animarCupula(obj,t,c,dt){const u=obj.userData;c.fecha=lerp(c.fecha||0,c.estado==='fecha'?1:0,Math.min(1,dt*4));const f=c.fecha,anda=c.estado==='anda'?1:0,tat=c.estado==='pasta'?1:0;
+  c.passo=(c.passo||0)+dt*(2.5*anda+.6);
+  u.patas.forEach(([p,sx])=>p.rotation.set(Math.sin(c.passo*3+sx)*.25*(1-f),0,sx*(.15*Math.sin(c.passo*3)*anda-.5*f)));
+  u.antenas.forEach(([a,sx])=>{const varre=Math.sin(t*.9+sx*1.3+c.ph)*(.18+.2*tat);a.rotation.set(.25*tat+.15*Math.sin(t*1.7+sx),sx*(varre-1.1*f),0);});
+  u.cauda.rotation.set(-.1*f+.05*Math.sin(t*.8+c.ph),.12*Math.sin(c.passo*.7)*(1-f),0);
+  u.corpo.position.y=-.07*f+tat*Math.max(0,Math.sin(t*5+c.ph))*.025;}
 function makeBroad(){
   const g=new THREE.Group();
   const b=new THREE.Mesh(new THREE.SphereGeometry(1,10,6),P(0x2fb3a8,{shininess:100}));b.scale.set(.36,.12,.46);g.add(b);
@@ -651,6 +667,8 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
   urfas.forEach(e=>{const g=urfaEsculpido(P,e.pel,e.esc,e.espinhos);if(!g)return;g.position.copy(e.obj.position);g.rotation.copy(e.obj.rotation);g.visible=e.obj.visible;scene.remove(e.obj);e.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='asa_glb.js';sc.onload=()=>lerGlb(window.ASA_GLB,gl=>{try{const P=pecasGlb(gl);
   asas.forEach(a=>{const g=asaEsculpida(P);if(!g)return;g.position.copy(a.obj.position);g.rotation.copy(a.obj.rotation);g.visible=a.obj.visible;scene.remove(a.obj);a.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
+{const sc=document.createElement('script');sc.src='cupula_glb.js';sc.onload=()=>lerGlb(window.CUPULA_GLB,gl=>{try{const P=pecasGlb(gl);
+  cupulas.forEach(c=>{const g=cupulaEsculpida(P);if(!g)return;g.position.copy(c.obj.position);g.rotation.copy(c.obj.rotation);g.visible=c.obj.visible;scene.remove(c.obj);c.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
   tambores.forEach(tb=>{const g=tamborEsculpido(P);if(!g)return;g.position.copy(tb.obj.position);g.rotation.copy(tb.obj.rotation);g.visible=tb.obj.visible;scene.remove(tb.obj);tb.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
@@ -711,7 +729,7 @@ const drops=[];for(let i=0;i<RAIN;i++)drops.push(V(R(-40,40),R(0,30),R(-40,40)))
 
 // =============================================================== ciclo do rio
 const FASES=[
- {id:'aberto',n:'Rio aberto',d:150,msg:'Mybos. A correnteza arrasta as plantas e mantém a água aberta: escura, turva e viva.'},
+ {id:'aberto',n:'Rio aberto',d:150,msg:'Merbos. A correnteza arrasta as plantas e mantém a água aberta: escura, turva e viva.'},
  {id:'calmaria',n:'Calmaria',d:60,msg:'Meses sem tempestade. Os Lírios-Lança começam a se multiplicar sobre o rio.'},
  {id:'floracao',n:'Floração podre',d:170,msg:'Os tapetes bloqueiam a luz e o ar. O leito vira um túmulo verde. Só os buracos da Gulmar levam à superfície.'},
  {id:'furacao',n:'Furacão',d:45,msg:'O furacão rasga os tapetes. Folhas e pétalas por toda parte: o rio volta a se abrir.'}
@@ -747,7 +765,7 @@ let toastT=0;function toast(m,s=4){$('toast').textContent=m;$('toast').classList
 const seen={};function once(k,m,s){if(seen[k])return;seen[k]=1;toast(m,s);}
 function cadCount(){const n=ESP.filter(e=>caderno[e.id]).length;$('bCad').textContent='Caderno '+n+'/'+ESP.length;return n;}
 function renderCad(){
-  const n=cadCount();$('cadCount').textContent=n+' de '+ESP.length+' espécies registradas na Bacia do Mybos.';
+  const n=cadCount();$('cadCount').textContent=n+' de '+ESP.length+' espécies registradas na Bacia do Merbos.';
   $('cadList').innerHTML='';
   for(const e of ESP){const d=document.createElement('div');d.className='ent'+(caderno[e.id]?'':' lock');
     const h=document.createElement('h4');h.textContent=caderno[e.id]?e.n:'???';const s=document.createElement('em');s.textContent=caderno[e.id]?e.s:'Ainda não fotografada';
@@ -962,8 +980,11 @@ function updateCreatures(dt,t){
   // Cúpulas
   cupulas.forEach(c=>{
     if(!c.alive){c.respawn-=dt;c.obj.visible=false;if(c.respawn<=0){c.alive=true;const p=waterPoint(.6,-3.5);p.y=H(p.x,p.z);c.pos=p;}return;}
-    c.obj.visible=true;c.yaw+=Math.sin(t*.2+c.pos.x)*dt*.3;c.pos.x+=Math.sin(c.yaw)*dt*.25;c.pos.z+=Math.cos(c.yaw)*dt*.25;
-    if(H(c.pos.x,c.pos.z)>-2.5){c.yaw+=Math.PI;}c.pos.y=H(c.pos.x,c.pos.z)+.05;c.obj.position.copy(c.pos);c.obj.rotation.y=c.yaw;
+    c.obj.visible=true;c.ph=c.ph??R(0,TAU);c.ciclo=(c.ciclo??R(0,20))+dt;
+    c.estado=c.pos.distanceTo(pl.pos)<5?'fecha':(c.ciclo%20)<12?'anda':'pasta';const vel=c.estado==='anda'?.25:0;
+    if(vel>0)c.yaw+=Math.sin(t*.2+c.pos.x)*dt*.3;c.pos.x+=Math.sin(c.yaw)*dt*vel;c.pos.z+=Math.cos(c.yaw)*dt*vel;
+    if(H(c.pos.x,c.pos.z)>-2.5){c.yaw+=Math.PI;}c.pos.y=H(c.pos.x,c.pos.z)+.02;c.obj.position.copy(c.pos);c.obj.rotation.y=c.yaw;
+    if(c.obj.userData.esculpida&&c.obj.position.distanceTo(camera.position)<70)animarCupula(c.obj,t,c,dt);
   });
   carcG.visible=flor&&faseT>25;
   // Gulmares
@@ -1156,7 +1177,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};

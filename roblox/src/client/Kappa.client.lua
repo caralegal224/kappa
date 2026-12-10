@@ -650,10 +650,10 @@ for i, c in ipairs(cells) do
 	local p = Instance.new("Part")
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 	p.Shape = Enum.PartType.Cylinder
-	p.Size = Vector3.new(0.15, 2.7 * S, 2.7 * S)
+	p.Size = Vector3.new(0.15, 2.45 * S, 2.45 * S)
 	p.Material = Enum.Material.Grass
 	p.Color = col
-	p.CFrame = at(c.x + R(-0.4, 0.4), 0.05, c.z + R(-0.4, 0.4)) * CFrame.Angles(0, R(0, TAU), math.rad(90))
+	p.CFrame = at(c.x + R(-0.2, 0.2), 0.05, c.z + R(-0.2, 0.2)) * CFrame.Angles(0, R(0, TAU), math.rad(90))
 	p.Transparency = 1
 	p.Parent = padFolder
 	c.part = p
@@ -661,16 +661,35 @@ for i, c in ipairs(cells) do
 end
 local function cellAt(x, z) return cellMap[math.floor(x / CELL + 0.5) .. "," .. math.floor(z / CELL + 0.5)] end
 local padCount, bloom = 0, 0
+-- só desenha as folhas perto da câmera (c.perto, atualizado a cada 0,4 s); a lógica do tapete vale no rio todo
+local function aplicarCell(c)
+	local vis = (c.shown == true) and (c.perto ~= false)
+	if vis == c.vis then return end
+	c.vis = vis
+	c.part.Parent = vis and padFolder or nil   -- fora da cena: nem Decal aparece, nem pesa
+	if c.modelos then for _, m in ipairs(c.modelos) do m.Parent = vis and padFolder or nil end end
+end
 local function refreshCell(c)
 	local on = c.i <= padCount and not c.hole and c.cleared <= 0
 	if on ~= c.shown then
 		c.shown = on
-		-- esconde tirando da cena: um Decal (textura) continua visível numa peça só transparente
 		c.part.Transparency = (on and not c.marcador) and 0 or 1
-		c.part.Parent = on and padFolder or nil
-		if c.modelos then for _, m in ipairs(c.modelos) do m.Parent = on and padFolder or nil end end
 	end
+	aplicarCell(c)
 end
+task.spawn(function()
+	while true do
+		task.wait(0.4)
+		local cp = camera.CFrame.Position / S
+		local R2 = 80 * 80
+		for n, c in ipairs(cells) do
+			local dx, dz = c.x - cp.X, c.z - cp.Z
+			c.perto = dx * dx + dz * dz < R2
+			aplicarCell(c)
+			if n % 500 == 0 then task.wait() end
+		end
+	end
+end)
 local function covered(x, z)
 	local c = cellAt(x, z)
 	return c ~= nil and c.i <= padCount and (not c.hole) and c.cleared <= 0
@@ -1282,6 +1301,41 @@ local function animarAsa(m, a, dt)
 	setAnim(m, m.abd, CFrame.Angles(0.1 * math.sin(a.w + 1) * k - 0.04, 0, 0))
 	return -0.05 * math.sin(a.w) * k
 end
+-- ---------------------------------------------------------------- Cúpula-do-lodo esculpida
+local CUPULA_C = {Domo = V(0.0008, 0.5630, -0.0694), Cauda = V(0.0011, 0.3931, -1.2798), AntenasE = V(-0.8225, 0.7023, 1.3975),
+	AntenasD = V(0.8188, 0.6679, 1.4018), PatasE = V(-0.8264, 0.0543, 0.0094), PatasD = V(0.8121, 0.0532, 0.0080)}
+local function makeCupulaMesh(tpl)
+	local m, idx = buildRig(tpl, CUPULA_C, "Domo", "Cauda", "CupulaDoLodo")
+	m.antenas = {{idx.AntenasE, -1}, {idx.AntenasD, 1}}
+	m.patas = {{idx.PatasE, -1}, {idx.PatasD, 1}}
+	for _, a in ipairs(m.antenas) do animPart(m, a[1], OFF(a[2] * 0.3, 0.2, 0.9)) end
+	for _, a in ipairs(m.patas) do animPart(m, a[1], OFF(a[2] * 0.72, 0.1, 0)) end
+	m.cauda = idx.Cauda
+	animPart(m, m.cauda, OFF(0, 0.18, -0.98))
+	m.parts[idx.Domo].Reflectance = 0.08
+	return m
+end
+-- anda (patas ondulando), pasta (tritura o lodo, antenas tateando) e se fecha (domo rente ao chão,
+-- patas recolhidas, antenas dobradas para trás). Devolve quanto o domo desce.
+local function animarCupula(m, t, c, dt)
+	c.fecha = lerp(c.fecha or 0, (c.estado == "fecha") and 1 or 0, math.min(1, dt * 4))
+	local f = c.fecha
+	local anda = (c.estado == "anda") and 1 or 0
+	c.passo = (c.passo or 0) + dt * (2.5 * anda + 0.6)
+	for _, a in ipairs(m.patas) do
+		local sx = a[2]
+		setAnim(m, a[1], CFrame.Angles(math.sin(c.passo * 3 + sx) * 0.25 * (1 - f), 0, sx * (0.15 * math.sin(c.passo * 3) * anda - 0.5 * f)))
+	end
+	local tateia = (c.estado == "pasta") and 1 or 0
+	for _, a in ipairs(m.antenas) do
+		local sx = a[2]
+		local varre = math.sin(t * 0.9 + sx * 1.3 + c.ph) * (0.18 + 0.2 * tateia)
+		setAnim(m, a[1], CFrame.Angles(0.25 * tateia + 0.15 * math.sin(t * 1.7 + sx), sx * (varre - 1.1 * f), 0))
+	end
+	setAnim(m, m.cauda, CFrame.Angles(-0.1 * f + 0.05 * math.sin(t * 0.8 + c.ph), 0.12 * math.sin(c.passo * 0.7) * (1 - f), 0))
+	local mastiga = tateia * math.max(0, math.sin(t * 5 + c.ph)) * 0.025
+	return -0.07 * f + mastiga
+end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 local function animarTambor(tb, t)
 	local m = tb.m
@@ -1403,6 +1457,19 @@ task.spawn(function()
 			end)
 			if not okA then showErr("Aviso (modelo da Asa-de-Espada): " .. tostring(errA)) end
 		end
+		if tpl:GetAttribute("tipo") == "cupula" then
+			local okC2, errC2 = pcall(function()
+				for _, c in ipairs(cupulas) do
+					local novo = makeCupulaMesh(tpl)
+					local vis = c.m.visible
+					setVisible(c.m, false)
+					c.m.model:Destroy()
+					c.m = novo
+					if not vis then setVisible(novo, false) end
+				end
+			end)
+			if not okC2 then showErr("Aviso (modelo da Cúpula-do-lodo): " .. tostring(errC2)) end
+		end
 		if tpl:GetAttribute("tipo") == "chul" then
 			local okC, novoC = pcall(makeChulMesh, tpl)
 			if okC and novoC then
@@ -1421,16 +1488,17 @@ task.spawn(function()
 				local rot = CFrame.new()
 				if sz.Z < sz.Y and sz.Z <= sz.X then rot = CFrame.Angles(math.rad(90), 0, 0) sz = Vector3.new(sz.X, sz.Z, sz.Y)
 				elseif sz.X < sz.Y and sz.X <= sz.Z then rot = CFrame.Angles(0, 0, math.rad(90)) sz = Vector3.new(sz.Y, sz.X, sz.Z) end
-				local f = 2.7 * S / math.max(sz.X, sz.Z)
+				local f = 2.45 * S / math.max(sz.X, sz.Z)
 				for n, c in ipairs(cells) do
 					local np = src:Clone()
 					np.Size = src.Size * f
 					np.Anchored, np.CanCollide, np.CanQuery, np.CanTouch, np.CastShadow = true, false, false, false, false
 					np.CFrame = CFrame.new(c.part.Position.X, 0.05 * S + sz.Y * f / 2, c.part.Position.Z) * CFrame.Angles(0, R(0, TAU), 0) * rot
 					np.Transparency = c.shown and 0 or 1
-					np.Parent = c.shown and padFolder or nil
 					c.part:Destroy()
 					c.part = np
+					c.vis = nil
+					aplicarCell(c)
 					if n % 150 == 0 then task.wait() end
 				end
 			end
@@ -1474,7 +1542,7 @@ task.spawn(function()
 		for _, tp in ipairs({"raiz", "gavinha"}) do for _, t in ipairs(porTipo[tp] or {}) do pend[#pend + 1] = t end end
 		local nPend = 0
 		for n, c in ipairs(cells) do
-			if vit and n % 5 == 2 and H(c.x, c.z) < -1.5 then   -- só em água funda: na beira a folha some no barranco e a flor fica de fora
+			if vit and n % 9 == 2 and H(c.x, c.z) < -1.5 then   -- só em água funda: na beira a folha some no barranco e a flor fica de fora
 				pcall(function()
 					local m = vit:Clone()
 					local partes = {}
@@ -1500,7 +1568,7 @@ task.spawn(function()
 					local p0 = folha.Position
 					local yaw = CFrame.Angles(0, R(0, TAU), 0)
 					m:PivotTo(CFrame.new(p0) * yaw * giro * CFrame.new(-p0) * m:GetPivot())
-					if w > 0.01 then m:ScaleTo(m:GetScale() * (2.9 * S) / w) end
+					if w > 0.01 then m:ScaleTo(m:GetScale() * (2.6 * S) / w) end
 					local alvo = Vector3.new(c.part.Position.X, 0.06 * S, c.part.Position.Z)
 					m:PivotTo(m:GetPivot() + (alvo - folha.Position) + Vector3.new(0, math.min(folha.Size.X, folha.Size.Y, folha.Size.Z) / 2, 0))
 					for _, d in ipairs(partes) do
@@ -1517,6 +1585,7 @@ task.spawn(function()
 					table.insert(c.modelos, m)
 					m.Parent = padFolder
 					c.shown = nil
+					c.vis = nil
 					refreshCell(c)
 				end)
 			end
@@ -1527,6 +1596,7 @@ task.spawn(function()
 				c.modelos = c.modelos or {}
 				table.insert(c.modelos, m)
 				c.shown = nil
+				c.vis = nil
 				refreshCell(c)
 			end
 			if n % 60 == 0 then task.wait() end
@@ -1563,7 +1633,7 @@ local pl = {pos = V(cxAt(-110), -1.6, -110), yaw = 0, vida = 100, fome = 85, ar 
 
 -- ================================================================ ciclo do rio
 local FASES = {
-	{id = "aberto", n = "Rio aberto", d = 150, msg = "Mybos. A correnteza arrasta as plantas e mantém a água aberta: escura, turva e viva."},
+	{id = "aberto", n = "Rio aberto", d = 150, msg = "Merbos. A correnteza arrasta as plantas e mantém a água aberta: escura, turva e viva."},
 	{id = "calmaria", n = "Calmaria", d = 60, msg = "Meses sem tempestade. Os Lírios-Lança começam a se multiplicar sobre o rio."},
 	{id = "floracao", n = "Floração podre", d = 170, msg = "Os tapetes bloqueiam a luz e o ar. O leito vira um túmulo verde. Só os buracos da Gulmar levam à superfície."},
 	{id = "furacao", n = "Furacão", d = 45, msg = "O furacão rasga os tapetes. Folhas e pétalas por toda parte: o rio volta a se abrir."},
@@ -1677,7 +1747,7 @@ local titleO = overlay()
 titleO.Visible = true
 label(titleO, "Kappa", UDim2.new(0.9, 0, 0, 90), UDim2.new(0.05, 0, 0.12, 0), Enum.Font.Merriweather, 80).TextXAlignment = Enum.TextXAlignment.Left
 label(titleO, "O Mundo das Tartarugas · A Saga de Rafael", UDim2.new(0.9, 0, 0, 30), UDim2.new(0.05, 0, 0.12, 92), Enum.Font.Merriweather, 22, Color3.fromRGB(169, 184, 160)).TextXAlignment = Enum.TextXAlignment.Left
-local intro = label(titleO, "Bacia do Mybos, Litocariano. Uma curva de rio de água escura, turva e viva. Você é Rafael, um Ossipteroth ainda não adulto: o predador que esmaga presas blindadas. Sobreviva ao ciclo do rio e registre a vida do pântano no caderno de campo.", UDim2.new(0.9, 0, 0, 110), UDim2.new(0.05, 0, 0.12, 130), Enum.Font.SourceSans, 19)
+local intro = label(titleO, "Bacia do Merbos, Litocariano. Uma curva de rio de água escura, turva e viva. Você é Rafael, um Ossipteroth ainda não adulto: o predador que esmaga presas blindadas. Sobreviva ao ciclo do rio e registre a vida do pântano no caderno de campo.", UDim2.new(0.9, 0, 0, 110), UDim2.new(0.05, 0, 0.12, 130), Enum.Font.SourceSans, 19)
 intro.TextXAlignment = Enum.TextXAlignment.Left
 intro.TextYAlignment = Enum.TextYAlignment.Top
 local bPlay = corner(button(titleO, "Carregando o pântano…", UDim2.fromOffset(220, 54), UDim2.new(0.05, 0, 0.12, 250), MOSS), 27)
@@ -1784,7 +1854,7 @@ local function cadN()
 	return n
 end
 local function renderCad()
-	cadCount.Text = cadN() .. " de " .. #ESP .. " espécies registradas na Bacia do Mybos."
+	cadCount.Text = cadN() .. " de " .. #ESP .. " espécies registradas na Bacia do Merbos."
 	for _, ch in ipairs(cadList:GetChildren()) do if ch:IsA("Frame") then ch:Destroy() end end
 	for i, e in ipairs(ESP) do
 		local ok = caderno[e.id]
@@ -2013,7 +2083,7 @@ local function die(why)
 	if pl.dead then return end
 	pl.dead = true
 	state = "morto"
-	dWhy.Text = why .. "\n\nNo Mybos, a complacência é mortal. O caderno de campo foi mantido."
+	dWhy.Text = why .. "\n\nNo Merbos, a complacência é mortal. O caderno de campo foi mantido."
 	deadO.Visible = true
 	hud.Visible = false
 	savedRun = nil
@@ -2447,11 +2517,19 @@ local function updateCreatures(dt, t)
 			end
 		else
 			setVisible(c.m, true)
-			c.yaw = c.yaw + math.sin(t * 0.2 + c.pos.X) * dt * 0.3
-			local nx, nz = c.pos.X + math.sin(c.yaw) * dt * 0.25, c.pos.Z + math.cos(c.yaw) * dt * 0.25
+			-- anda, para e pasta; com o Rafael perto, se fecha no chão
+			c.ph = c.ph or R(0, TAU)
+			c.ciclo = (c.ciclo or R(0, 20)) + dt
+			if (c.pos - pl.pos).Magnitude < 5 then c.estado = "fecha"
+			elseif (c.ciclo % 20) < 12 then c.estado = "anda" else c.estado = "pasta" end
+			local vel = (c.estado == "anda") and 0.25 or 0
+			c.yaw = c.yaw + math.sin(t * 0.2 + c.pos.X) * dt * 0.3 * ((vel > 0) and 1 or 0)
+			local nx, nz = c.pos.X + math.sin(c.yaw) * dt * vel, c.pos.Z + math.cos(c.yaw) * dt * vel
 			if H(nx, nz) > -2.5 then c.yaw = c.yaw + math.pi nx, nz = c.pos.X, c.pos.Z end
-			c.pos = V(nx, H(nx, nz) + 0.05, nz)
-			pose(c.m, CFrame.new(W(c.pos)) * CFrame.Angles(0, c.yaw, 0))
+			c.pos = V(nx, chao(nx, nz) + 0.02, nz)
+			local desce = 0
+			if c.m.mesh and c.m.visible and (W(c.pos) - camera.CFrame.Position).Magnitude < 70 * S then desce = animarCupula(c.m, t, c, dt) end
+			pose(c.m, CFrame.new(W(c.pos + V(0, desce, 0))) * CFrame.Angles(0, c.yaw, 0))
 		end
 	end
 	for _, cc in ipairs(carcasses) do
