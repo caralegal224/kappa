@@ -180,6 +180,7 @@ const ESP=[
  {id:'chul',n:'Chulnogroth',s:'Palupondicollum nicoleii',t:'A primeira verdadeira titã de Kappa: 15 m e 22 t. Caminha pelo leito do rio e estica o pescoço até a superfície; o "chifre" é um snorkel. Ao pastar o tapete, abre clareiras para os outros.'},
  {id:'soberana',n:'Soberana do Pântano',s:'Asclepias regalis',t:'A gigante de dez metros das margens. As raízes pretas e roxas descem ao leito e abrigam vida aquática. É tóxica: destruída, espalha veneno.'},
  {id:'urfa',n:'Urfa',s:'linhagem dos andarilhos',t:'Herbívoros em grupos familiares. Ao amadurecer ganham espinhos nos ombros, que os jovens adultos batem uns contra os outros, "como troncos colidindo num rio". Os pulmões no topo da carapaça os fazem flutuar: entram nas águas que a Chulnogroth abre.'},
+ {id:'nohu',n:'Nohu',s:'Nohochklao caseyii',t:'Herbívoro gigante que flutua quase submerso, com os pulmões no topo da carapaça. O macho, do tamanho de um barco, carrega um jardim de orquídeas e uma cortina de plantas onde os Thrells se abrigam; a fêmea, de até 2 m, é uma predadora ágil de pescoço de cobra.'},
  {id:'lirio',n:'Lírio-Lança',s:'Hastillium inundata',t:'Brotos que perfuram a vegetação com uma ponta endurecida e abrem folhas do tamanho de pratos. Em anos calmos, cobre o rio por dezenas de quilômetros e causa o túmulo verde.'}
 ];
 const ESPmap=Object.fromEntries(ESP.map(e=>[e.id,e]));
@@ -474,6 +475,35 @@ function animarCupula(obj,t,c,dt){const u=obj.userData;c.fecha=lerp(c.fecha||0,c
   u.antenas.forEach(([a,sx])=>{const varre=Math.sin(t*.9+sx*1.3+c.ph)*(.18+.2*tat);a.rotation.set(.25*tat+.15*Math.sin(t*1.7+sx),sx*(varre-1.1*f),0);});
   u.cauda.rotation.set(-.1*f+.05*Math.sin(t*.8+c.ph),.12*Math.sin(c.passo*.7)*(1-f),0);
   u.corpo.position.y=-.07*f+tat*Math.max(0,Math.sin(t*5+c.ph))*.025;}
+// Nohu esculpido: macho (casco com jardim, cortina, pescoço, cabeça, nadadeiras) e fêmea (pescoço de cobra)
+function nohuMachoEsc(P){const nomes=['Casco','Jardim','Cortina','Pescoco','Cabeca','Mandibula','NadFE','NadFD','NadTE','NadTD'];if(!nomes.every(n=>P[n]))return null;
+  const g=new THREE.Group();g.rotation.order='YXZ';const mesh=(n,piv)=>{const m=new THREE.Mesh(P[n].g,P[n].mat);if(piv)m.position.sub(piv);return m;};
+  g.add(mesh('Casco'));g.add(mesh('Jardim'));
+  const junta=(n,piv,pai,pp)=>{const gr=new THREE.Group();gr.position.copy(piv).sub(pp||V(0,0,0));gr.add(mesh(n,piv));pai.add(gr);return gr;};
+  const N0=V(0,-.62,3.05),HD=V(0,-1,6.4),J0=V(0,-1.28,6.65);
+  const pesc=junta('Pescoco',N0,g),cab=junta('Cabeca',HD,pesc,N0),jaw=junta('Mandibula',J0,cab,HD),cortina=junta('Cortina',V(0,-.45,0),g);
+  const nad=[['NadFE',-1,V(-2.1,-.78,1.9),true],['NadFD',1,V(2.1,-.78,1.9),true],['NadTE',-1,V(-1.85,-.72,-2.3),false],['NadTD',1,V(1.85,-.72,-2.3),false]].map(([n,sx,pv,fr])=>[junta(n,pv,g),sx,fr]);
+  const boca=new THREE.Object3D();boca.position.set(0,-.3,1);cab.add(boca);
+  g.userData={esc:true,pesc,cab,jaw,cortina,nad,boca};return g;}
+function nohuFemeaEsc(P){const nomes=['FCasco','FPescoco1','FPescoco2','FCabeca','FNadFE','FNadFD','FNadTE','FNadTD'];if(!nomes.every(n=>P[n]))return null;
+  const g=new THREE.Group();g.rotation.order='YXZ';const mesh=(n,piv)=>{const m=new THREE.Mesh(P[n].g,P[n].mat);if(piv)m.position.sub(piv);return m;};
+  g.add(mesh('FCasco'));const junta=(n,piv,pai,pp)=>{const gr=new THREE.Group();gr.position.copy(piv).sub(pp||V(0,0,0));gr.add(mesh(n,piv));pai.add(gr);return gr;};
+  const P0=V(0,.03,.52),P1=V(0,.06,.98),PH=V(0,.07,1.44);
+  const n1=junta('FPescoco1',P0,g),n2=junta('FPescoco2',P1,n1,P0),cab=junta('FCabeca',PH,n2,P1);
+  const nad=[['FNadFE',-1,V(-.38,-.03,.32),true],['FNadFD',1,V(.38,-.03,.32),true],['FNadTE',-1,V(-.33,-.03,-.42),false],['FNadTD',1,V(.33,-.03,-.42),false]].map(([n,sx,pv,fr])=>[junta(n,pv,g),sx,fr]);
+  g.userData={esc:true,n1,n2,cab,nad};return g;}
+function animarNohuMacho(obj,t,e){const u=obj.userData,w=t*.6+e.ph;
+  u.nad.forEach(([n,sx,fr])=>{const f=fr?w:w+1.2;n.rotation.set(0,sx*Math.sin(f)*.3,sx*Math.cos(f)*(fr?.22:.15));});
+  const pasta=Math.pow(Math.max(0,Math.sin(t*.25+e.ph)),2);
+  u.pesc.rotation.set(.12*pasta+.04*Math.sin(t*.4),Math.sin(t*.18+e.ph)*.25,0);u.cab.rotation.set(.25*pasta,Math.sin(t*.3)*.15,0);
+  u.jaw.rotation.x=pasta*Math.max(0,Math.sin(t*2.4))*.25;u.cortina.rotation.set(Math.sin(t*.5+e.ph)*.03,0,Math.sin(t*.37)*.03);}
+function animarNohuFemea(obj,t,e,dt){const u=obj.userData;e.w=(e.w||0)+dt*(e.estado==='caca'?7:3.5);const w=e.w;
+  u.nad.forEach(([n,sx,fr])=>{const f=fr?w:w+1.5;n.rotation.set(0,sx*Math.sin(f)*.45,sx*Math.cos(f)*.3);});
+  const caca=e.estado==='caca'?1:0,a1=Math.sin(t*2.2+e.ph)*.35*(1-caca*.7),a2=Math.sin(t*2.2+e.ph-1.3)*.5*(1-caca*.7);
+  u.n1.rotation.set(.05*Math.sin(t*1.3),a1,0);u.n2.rotation.set(.05*Math.sin(t*1.7),a2,0);u.cab.rotation.set(0,-(a1+a2)*.6,0);}
+function colideNohu(e,pos,r){const o=e.obj;o.updateMatrixWorld(true);const p=o.worldToLocal(pos.clone());if(p.y>1.2||p.y<-3.2||Math.abs(p.x)>9||Math.abs(p.z)>12)return pos;
+  const dx=p.x/(3+r),dz=(p.z+.1)/(3.7+r),d=Math.hypot(dx,dz);if(d<1&&d>1e-4){p.x=dx/d*(3+r);p.z=dz/d*(3.7+r)-.1;}
+  const q=new THREE.Vector3(p.x,-.8,p.z);sairCapsula(q,V(0,-.8,3),V(0,-.8,7.2),.85+r);p.x=q.x;p.z=q.z;const w=o.localToWorld(p);pos.x=w.x;pos.z=w.z;return pos;}
 function makeBroad(){
   const g=new THREE.Group();
   const b=new THREE.Mesh(new THREE.SphereGeometry(1,10,6),P(0x2fb3a8,{shininess:100}));b.scale.set(.36,.12,.46);g.add(b);
@@ -674,6 +704,8 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
   const nomes=['Raizes','Caule','Folhas','FolhasAgua','Flores','Vagens'];if(!nomes.every(n=>P[n]))return;
   sobGrupos.forEach((q,n)=>{const g=new THREE.Group();nomes.forEach(nm=>g.add(new THREE.Mesh(P[nm].g,P[nm].mat)));
     g.scale.setScalar(.85+((n*37)%10)/40);g.position.set(q.x,0,q.z);g.rotation.y=n*2.1;scene.remove(q.g);q.g=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
+{const sc=document.createElement('script');sc.src='nohu_glb.js';sc.onload=()=>lerGlb(window.NOHU_GLB,gl=>{try{const P=pecasGlb(gl);
+  nohus.forEach(e=>{const g=e.macho?nohuMachoEsc(P):nohuFemeaEsc(P);if(!g)return;g.position.copy(e.obj.position);g.rotation.copy(e.obj.rotation);g.visible=e.obj.visible;scene.remove(e.obj);e.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
   tambores.forEach(tb=>{const g=tamborEsculpido(P);if(!g)return;g.position.copy(tb.obj.position);g.rotation.copy(tb.obj.rotation);g.visible=tb.obj.visible;scene.remove(tb.obj);tb.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
@@ -715,6 +747,14 @@ const chul={sp:'chul',obj:chulObj,z:-20,dir:1,alive:true,pos:V(),yaw:0,clearT:0}
 function makeUrfa(esc,pel){const g=new THREE.Group();g.rotation.order='YXZ';const casco=pel==='bege'?0xa7977f:0x5d6573,pele=pel==='bege'?0x8f8574:0x626468;
   const c=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),M(casco));c.scale.set(1.05*esc,.75*esc,1.5*esc);c.position.y=1.7*esc;g.add(c);
   [[-.85,1],[.85,1],[-.85,-1],[.85,-1]].forEach(([x,z])=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(.27*esc,.3*esc,1.3*esc,7),M(pele));l.position.set(x*esc,.65*esc,z*esc);g.add(l);});return g;}
+// Nohu: dois machos (barcos vivos com jardim no casco) e suas fêmeas, pequenas e caçadoras
+function makeNohuProv(macho){const g=new THREE.Group();g.rotation.order='YXZ';const e=(sx,sy,sz,y,z,c)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),M(c));m.scale.set(sx,sy,sz);m.position.set(0,y,z);g.add(m);};
+  if(macho){e(2.6,.7,3.3,-.4,0,0x3e5747);e(2.3,.15,2.9,.25,0,0x96be50);e(.7,.6,2,-.8,5,0x3e5747);}else{e(.5,.16,.65,0,0,0x2e8f7c);e(.11,.11,.5,.05,1,0x2e8f7c);}return g;}
+const nohus=[];
+[-45,75].forEach(zc=>{const x=cxAt(zc);const mo=makeNohuProv(true),fo=makeNohuProv(false);scene.add(mo);scene.add(fo);
+  const macho={sp:'nohu',macho:true,obj:mo,zc,pos:V(x,0,zc),yaw:0,ph:R(0,TAU),alive:true,clearT:0};
+  const femea={sp:'nohu',macho:false,obj:fo,par:macho,pos:V(x+4,-1.5,zc),yaw:0,ph:R(0,TAU),alive:true,estado:'segue',cool:3};
+  nohus.push(macho,femea);ents.push(macho,femea);});
 const urfaG={ph:0,lado:-1,modo:'pasto',dueloT:25,duelo:0,c:V(cxAt(95)-(hwAt(95)+7),0,95)};
 const urfas=[[1,true,V(0,0,0)],[1,true,V(4,0,-3.5)],[.85,true,V(-3.5,0,3)],[.85,true,V(3,0,4)],[.45,false,V(1.6,0,1.4)],[.45,false,V(-1.4,0,-2.2)]].map(([esc,esp,off],k)=>{
   const pel=rnd()<.5?'bege':'cinza',p=urfaG.c.clone().add(off),obj=makeUrfa(esc,pel);scene.add(obj);
@@ -853,7 +893,7 @@ $('dGo').onclick=()=>startGame(true,false);$('dTitle').onclick=()=>{$('dead').cl
 // =============================================================== foto
 function photoMode(on){if(on){camYawOff=0;camPitch=obs.on?.32+camPitch:.32;state='foto';$('hud').classList.add('hide');$('photoUI').classList.remove('hide');}else{if(obs.on){obs.yaw+=camYawOff;camYawOff=0;camPitch=clamp(camPitch-.32,-1.1,1.1);}state='jogo';$('photoUI').classList.add('hide');$('hud').classList.remove('hide');}}
 $('bPhoto').onclick=()=>photoMode(true);$('bShotX').onclick=()=>photoMode(false);$('bShot').onclick=()=>takePhoto();
-const RAIO={urfa:2,threll:.35,broad:.7,cupula:1,gulmar:1.1,tambor:1.4,asa:1.3,chul:8,soberana:5,lirio:1.6};
+const RAIO={nohu:3,urfa:2,threll:.35,broad:.7,cupula:1,gulmar:1.1,tambor:1.4,asa:1.3,chul:8,soberana:5,lirio:1.6};
 function entPos(e){if(e.sp==='chul')return camera.position.y>0&&e.headPos?e.headPos.clone():e.obj.position.clone().add(V(0,4.5,0));return e.fixed?e.pos:e.obj?e.obj.getWorldPosition(new THREE.Vector3()):e.pos;}
 function takePhoto(){
   sfx('shot');const f=$('flash');f.style.transition='none';f.style.opacity=.9;requestAnimationFrame(()=>{f.style.transition='opacity .5s';f.style.opacity=0;});
@@ -875,7 +915,7 @@ function headPos(){const f=V(Math.sin(pl.yaw),0,Math.cos(pl.yaw));return pl.pos.
 function doBite(){
   if(pl.biteT>0)return;pl.biteT=.55;pl.bite=.3;sfx('bite');
   const hp=headPos();let hit=null,hd=2.6;
-  for(const e of ents){if(!e.alive||e.fixed||e.sp==='asa'||e.sp==='chul'||e.sp==='urfa'||(e.obj&&!e.obj.visible))continue;const p=entPos(e);const d=p.distanceTo(hp);const r=e.sp==='tambor'?3:e.sp==='cupula'?2.3:e.kid?1.5:e.sp==='gulmar'?2.2:1.8;if(d<r&&d<hd){hd=d;hit=e;}}
+  for(const e of ents){if(!e.alive||e.fixed||e.sp==='asa'||e.sp==='chul'||e.sp==='urfa'||e.sp==='nohu'||(e.obj&&!e.obj.visible))continue;const p=entPos(e);const d=p.distanceTo(hp);const r=e.sp==='tambor'?3:e.sp==='cupula'?2.3:e.kid?1.5:e.sp==='gulmar'?2.2:1.8;if(d<r&&d<hd){hd=d;hit=e;}}
   if(hit){
     if(hit.sp==='tambor'){hit.hp-=15;sfx('crunch');hit.cool=1;toast(hit.hp<=0?'A Tambor-mordedora recua, ferida.':'Na água, a mordida de Rafael é a mais forte do pântano.',3);if(hit.hp<=0){hit.flee=8;hit.hp=30;}return;}
     if(hit.sp==='cupula'){hit.hp--;sfx('crunch');if(hit.hp>0){toast('A carapaça racha. Mais uma mordida.',2);return;}}
@@ -905,12 +945,15 @@ function updatePlayer(dt){
   const fwd=V(Math.sin(pl.yaw),0,Math.cos(pl.yaw));
   let sp=pl.mode==='agua'?6.2*cold*weak:1.3*weak;
   if(FASES[fase].id==='furacao'&&pl.mode==='agua'&&pl.pos.y>-3)pl.pos.z+=dt*2.2;   // a correnteza do furacão
-  const qo=sairObst({x:pl.pos.x+fwd.x*iy*sp*dt,z:pl.pos.z+fwd.z*iy*sp*dt},.9),nx=qo.x,nz=qo.z;
+  const qo=sairObst({x:pl.pos.x+fwd.x*iy*sp*dt,z:pl.pos.z+fwd.z*iy*sp*dt},.9);let nx=qo.x,nz=qo.z;
+  // na superfície, as folhas do tapete barram o caminho (para passar: mergulhar ou morder)
+  const naSup=pl.pos.y>-1;
+  if(pl.mode==='agua'&&naSup&&(covered(nx+fwd.x*2.4,nz+fwd.z*2.4)||covered(nx,nz))&&!covered(pl.pos.x,pl.pos.z)){nx=pl.pos.x;nz=pl.pos.z;once('trava','As folhas do tapete barram o caminho na superfície. Mergulhe para passar por baixo, ou morda para abrir.',5);}
   pl.pos.x=clamp(nx,XMIN+3,XMAX-3);pl.pos.z=clamp(nz,ZMIN+3,ZMAX-3);
   const g2=H(pl.pos.x,pl.pos.z);
   if(pl.mode==='agua'&&g2<=-.7){
     pl.pos.y+=(up-down)*3.2*dt;
-    const cov=covered(pl.pos.x,pl.pos.z)||covered(pl.pos.x+fwd.x*2.4,pl.pos.z+fwd.z*2.4);
+    const cov=covered(pl.pos.x,pl.pos.z)||(!naSup&&covered(pl.pos.x+fwd.x*2.4,pl.pos.z+fwd.z*2.4));
     const top=cov?-1.25:-.3;pl.pos.y=clamp(pl.pos.y,g2+.75,top);
     if(cov&&pl.pos.y>-1.35&&up)once('bate','O tapete de Lírios-Lança fecha a superfície. Procure uma fresta, ou rompa-o com uma mordida.',5);
   }else{pl.pos.y=lerp(pl.pos.y,Math.max(g2+.5,-.3),Math.min(1,dt*6));}
@@ -1103,6 +1146,24 @@ function updateCreatures(dt,t){
     const corpos=[...tambores.map(tb=>[tb,.9]),...urfas.map(e=>[e,1.45*e.esc])];
     for(let i=0;i<corpos.length;i++)for(let j=i+1;j<corpos.length;j++){const a=corpos[i][0].pos,b=corpos[j][0].pos,dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),m=corpos[i][1]+corpos[j][1];
       if(d<m&&d>1e-3){const k=(m-d)/d*.5;a.x-=dx*k;a.z-=dz*k;b.x+=dx*k;b.z+=dz*k;}}}
+  // os Nohu: o macho deriva pelo meio do rio pastando (na floração abre o tapete); a fêmea caça Thrells
+  nohus.forEach(e=>{
+    if(e.macho){e.ph+=dt*.012;const tz=e.zc+Math.sin(e.ph)*40,ax=cxAt(tz)+Math.sin(e.ph*3)*2,dx=ax-e.pos.x,dz=tz-e.pos.z,dl=Math.hypot(dx,dz);
+      if(dl>.5){const st=Math.min(dl,.6*dt);e.pos.x+=dx/dl*st;e.pos.z+=dz/dl*st;const ya=Math.atan2(dx,dz);e.yaw+=((((ya-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*.4);}
+      e.pos.y=.02*Math.sin(t*.5+e.ph*9);e.obj.position.copy(e.pos);e.obj.rotation.set(0,e.yaw,.015*Math.sin(t*.4));
+      const dc=e.pos.distanceTo(camera.position);e.obj.visible=dc<150;if(e.obj.userData.esc&&dc<90)animarNohuMacho(e.obj,t,e);
+      e.clearT-=dt;if(e.clearT<=0&&bloom>0){e.clearT=1;clearAround(e.pos.x+Math.sin(e.yaw)*7.2,e.pos.z+Math.cos(e.yaw)*7.2,3,30);}
+      colideNohu(e,pl.pos,.6);if(e.pos.distanceTo(pl.pos)<16)once('nohu','Um Nohu macho, do tamanho de um barco: um jardim de orquídeas no casco e uma cortina de plantas embaixo, onde os Thrells se abrigam.',7);
+    }else{const par=e.par;e.cool-=dt;let alvo;
+      if(e.estado==='caca'&&e.presa&&e.presa.alive&&e.presa.obj.visible){alvo=e.presa.obj.position.clone();if(alvo.distanceTo(e.pos)<.9){e.presa.alive=false;e.presa.respawn=25;e.estado='segue';e.presa=null;e.cool=8;}}
+      else{e.estado='segue';e.presa=null;const a=t*.12+e.ph;alvo=par.pos.clone().add(V(Math.cos(a)*7,-1.6+Math.sin(t*.3)*.5,Math.sin(a)*7));
+        if(e.cool<=0){let melhor=null,md=10;for(const sc of schools){if(sc.c.distanceTo(e.pos)>16)continue;for(const f of sc.fish){if(!f.alive||!f.obj.visible)continue;const dd=f.obj.position.distanceTo(e.pos);if(dd<md){md=dd;melhor=f;}}}
+          if(melhor){e.estado='caca';e.presa=melhor;}e.cool=1;}}
+      const d=alvo.clone().sub(e.pos),vel=e.estado==='caca'?4.5:1.6,dl=d.length();if(dl>.05)e.pos.addScaledVector(d,Math.min(dl,vel*dt)/dl);
+      e.pos.y=clamp(e.pos.y,H(e.pos.x,e.pos.z)+.4,-.4);colideNohu(par,e.pos,.5);const hor=Math.hypot(d.x,d.z);
+      if(hor>.05)e.yaw+=((((Math.atan2(d.x,d.z)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*3);e.pitch=lerp(e.pitch||0,clamp(-Math.atan2(d.y,Math.max(hor,.1)),-.5,.5),Math.min(1,dt*3));
+      const dc=e.pos.distanceTo(camera.position);e.obj.visible=dc<90;if(e.obj.visible){if(e.obj.userData.esc)animarNohuFemea(e.obj,t,e,dt);e.obj.position.copy(e.pos);e.obj.rotation.set(e.pitch,e.yaw,0);}}
+  });
 }
 
 // =============================================================== mundo: fase, chuva, água, câmera
@@ -1182,7 +1243,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};

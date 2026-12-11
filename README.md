@@ -81,6 +81,7 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Asa-de-Espada (asas em espada articuladas na base, abdômen, antenas com clava) | 119377688034246 | ~30 mil |
 | Cúpula-do-lodo (domo, antenas em chicote, franja de patas, cauda com cercos; anda, pasta e se fecha) | 72845660998855 | ~27 mil |
 | Soberana do Pântano (procedural: raízes em labirinto, caule com arcos, folhas em pares, buquês de florzinhas, flor-coroa, vagens, folhas flutuantes) | 83606086239502 | ~48 mil |
+| Nohu (macho com jardim e cortina procedurais, pescoço, cabeça, nadadeiras serrilhadas; fêmea de pescoço de cobra) | 132500643897764 | ~95 mil (os dois) |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.

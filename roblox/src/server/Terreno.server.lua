@@ -167,6 +167,7 @@ local MODELOS = {
 	{id = 119377688034246, tipo = "asa"},
 	{id = 72845660998855, tipo = "cupula"},
 	{id = 83606086239502, tipo = "soberana"},
+	{id = 132500643897764, tipo = "nohu"},
 	{id = 1789103495, tipo = "vitoria"}, -- vitória-régia (Creator Store) em parte do tapete
 	{id = 9069605580, tipo = "raiz"}, -- raízes que pendem sob o tapete e as Soberanas
 	{id = 16078553656, tipo = "gavinha"}, -- gavinhas, idem

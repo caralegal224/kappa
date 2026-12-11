@@ -131,6 +131,7 @@ local ESP = {
 	{id = "chul", n = "Chulnogroth", s = "Palupondicollum nicoleii", t = "A primeira verdadeira titã de Kappa: 15 m e 22 t. Caminha pelo leito e estica o pescoço até a superfície; o \"chifre\" é um snorkel. Ao pastar o tapete, abre clareiras."},
 	{id = "soberana", n = "Soberana do Pântano", s = "Asclepias regalis", t = "A gigante de dez metros das margens. As raízes pretas e roxas descem ao leito e abrigam vida aquática. É tóxica: destruída, espalha veneno."},
 	{id = "urfa", n = "Urfa", s = "linhagem dos andarilhos", t = "Herbívoros em grupos familiares. Ao amadurecer ganham espinhos nos ombros, que os jovens adultos batem uns contra os outros, \"como troncos colidindo num rio\". Os pulmões no topo da carapaça os fazem flutuar: entram nas águas que a Chulnogroth abre."},
+	{id = "nohu", n = "Nohu", s = "Nohochklao caseyii", t = "Herbívoro gigante que flutua quase submerso, com os pulmões no topo da carapaça. O macho, do tamanho de um barco, carrega um jardim de orquídeas e uma cortina de plantas onde os Thrells se abrigam; a fêmea, de até 2 m, é uma predadora ágil de pescoço de cobra."},
 	{id = "lirio", n = "Lírio-Lança", s = "Hastillium inundata", t = "Brotos que perfuram a vegetação com uma ponta endurecida e abrem folhas do tamanho de pratos. Em anos calmos, cobre o rio e causa o túmulo verde."},
 }
 local ESPmap = {}
@@ -806,6 +807,29 @@ do
 		ents[#ents + 1] = e
 	end
 end
+-- Nohu: dois machos (barcos vivos com jardim no casco) e suas fêmeas, pequenas e caçadoras
+function rig.makeNohuProv(macho)
+	local m = newModel(macho and "NohuMacho" or "NohuFemea")
+	if macho then
+		addPart(m, "ell", V(5.2, 1.4, 6.6), Color3.fromRGB(62, 87, 71), OFF(0, -0.4, 0))
+		addPart(m, "ell", V(4.6, 0.3, 5.8), Color3.fromRGB(150, 190, 80), OFF(0, 0.25, 0), Enum.Material.Grass)
+		addPart(m, "ell", V(1.4, 1.2, 4.0), Color3.fromRGB(62, 87, 71), OFF(0, -0.8, 5.0))
+	else
+		addPart(m, "ell", V(1.0, 0.32, 1.3), Color3.fromRGB(46, 143, 124), OFF(0, 0, 0))
+		addPart(m, "ell", V(0.22, 0.22, 1.0), Color3.fromRGB(46, 143, 124), OFF(0, 0.05, 1.0))
+	end
+	return m
+end
+local nohus = {}
+for k, zc in ipairs({-45, 75}) do
+	local x = cxAt(zc)
+	local macho = {sp = "nohu", macho = true, m = rig.makeNohuProv(true), zc = zc, pos = V(x, 0, zc), yaw = 0, ph = R(0, TAU), alive = true, clearT = 0}
+	local femea = {sp = "nohu", macho = false, m = rig.makeNohuProv(false), par = macho, pos = V(x + 4, -1.5, zc), yaw = 0, ph = R(0, TAU), alive = true, estado = "segue", cool = 3}
+	nohus[#nohus + 1] = macho
+	nohus[#nohus + 1] = femea
+	ents[#ents + 1] = macho
+	ents[#ents + 1] = femea
+end
 local asas = {}
 for k = 1, 6 do
 	local e = {sp = "asa", m = rig.makeAsa(), ph = R(0, TAU), r = R(10, 25), h = R(6, 14), zc = R(-120, 120), sp2 = R(0.08, 0.16), alive = true, pos = V(0, 10, 0), yaw = 0}
@@ -1345,6 +1369,93 @@ function rig.animarCupula(m, t, c, dt)
 	local mastiga = tateia * math.max(0, math.sin(t * 5 + c.ph)) * 0.025
 	return -0.07 * f + mastiga
 end
+-- ---------------------------------------------------------------- Nohu esculpido (macho e fêmea no mesmo arquivo)
+rig.NOHU_M = {Casco = V(0.0183, -0.6003, -0.1841), Jardim = V(0.0246, 0.5899, -0.0446), Cortina = V(0.0024, -2.7957, -0.2764),
+	Pescoco = V(-0.0008, -0.7334, 4.6395), Cabeca = V(0.0112, -0.9663, 6.7744), Mandibula = V(0.0026, -1.2891, 6.8985),
+	NadFE = V(-2.8885, -1.71, 1.3939), NadFD = V(2.8818, -1.709, 1.401), NadTE = V(-2.2688, -1.0296, -2.9366), NadTD = V(2.2768, -1.0359, -2.9513)}
+rig.NOHU_F = {FCasco = V(0.0024, 0.0007, -0.0767), FPescoco1 = V(0.0002, 0.0342, 0.7135), FPescoco2 = V(0.0008, 0.0597, 1.1835),
+	FCabeca = V(-0.0005, 0.0707, 1.5252), FNadFE = V(-0.6745, -0.0706, 0.141), FNadFD = V(0.6664, -0.0731, 0.1564),
+	FNadTE = V(-0.4437, -0.0428, -0.5709), FNadTD = V(0.4477, -0.0469, -0.577)}
+function rig.makeNohuMacho(tpl)
+	local m, idx = buildRig(tpl, rig.NOHU_M, "Casco", "Cabeca", "NohuMacho")
+	m.Npiv, m.Hpiv, m.Jpiv = OFF(0, -0.62, 3.05), OFF(0, -1.0, 6.4), OFF(0, -1.28, 6.65)
+	m.neck, m.head, m.jaw = idx.Pescoco, idx.Cabeca, idx.Mandibula
+	m.locN = m.Npiv:Inverse() * m.base[m.neck]
+	m.locH = m.Hpiv:Inverse() * m.base[m.head]
+	m.locJ = m.Jpiv:Inverse() * m.base[m.jaw]
+	m.nad = {}
+	for _, d in ipairs({{"NadFE", -1, OFF(-2.1, -0.78, 1.9), true}, {"NadFD", 1, OFF(2.1, -0.78, 1.9), true},
+			{"NadTE", -1, OFF(-1.85, -0.72, -2.3), false}, {"NadTD", 1, OFF(1.85, -0.72, -2.3), false}}) do
+		animPart(m, idx[d[1]], d[3])
+		m.nad[#m.nad + 1] = {idx[d[1]], d[2], d[4]}
+	end
+	m.cortina = idx.Cortina
+	animPart(m, m.cortina, OFF(0, -0.45, 0))
+	return m
+end
+function rig.makeNohuFemea(tpl)
+	local m, idx = buildRig(tpl, rig.NOHU_F, "FCasco", "FCabeca", "NohuFemea")
+	m.P0, m.P1, m.PH = OFF(0, 0.03, 0.52), OFF(0, 0.06, 0.98), OFF(0, 0.07, 1.44)
+	m.n1, m.n2, m.head = idx.FPescoco1, idx.FPescoco2, idx.FCabeca
+	m.loc1 = m.P0:Inverse() * m.base[m.n1]
+	m.loc2 = m.P1:Inverse() * m.base[m.n2]
+	m.locH = m.PH:Inverse() * m.base[m.head]
+	m.nad = {}
+	for _, d in ipairs({{"FNadFE", -1, OFF(-0.38, -0.03, 0.32), true}, {"FNadFD", 1, OFF(0.38, -0.03, 0.32), true},
+			{"FNadTE", -1, OFF(-0.33, -0.03, -0.42), false}, {"FNadTD", 1, OFF(0.33, -0.03, -0.42), false}}) do
+		animPart(m, idx[d[1]], d[3])
+		m.nad[#m.nad + 1] = {idx[d[1]], d[2], d[4]}
+	end
+	return m
+end
+-- macho: remadas lentas, pescoço balançando, cabeça baixando para pastar; a cortina balança na água
+function rig.animarNohuMacho(m, t, e)
+	local w = t * 0.6 + e.ph
+	for _, n in ipairs(m.nad) do
+		local sx, frente = n[2], n[3]
+		local f = frente and w or (w + 1.2)
+		setAnim(m, n[1], CFrame.Angles(0, sx * math.sin(f) * 0.3, sx * math.cos(f) * (frente and 0.22 or 0.15)))
+	end
+	local pasta = math.max(0, math.sin(t * 0.25 + e.ph)) ^ 2
+	local cfN = m.Npiv * CFrame.Angles(0.12 * pasta + 0.04 * math.sin(t * 0.4), math.sin(t * 0.18 + e.ph) * 0.25, 0)
+	m.offs[m.neck] = cfN * m.locN
+	local hcf = cfN * (m.Npiv:Inverse() * m.Hpiv) * CFrame.Angles(0.25 * pasta, math.sin(t * 0.3) * 0.15, 0)
+	m.offs[m.head] = hcf * m.locH
+	m.offs[m.jaw] = hcf * (m.Hpiv:Inverse() * m.Jpiv) * CFrame.Angles(pasta * math.max(0, math.sin(t * 2.4)) * 0.25, 0, 0) * m.locJ
+	setAnim(m, m.cortina, CFrame.Angles(math.sin(t * 0.5 + e.ph) * 0.03, 0, math.sin(t * 0.37) * 0.03))
+	m.cabeca = hcf * OFF(0, -0.3, 1.0)
+end
+-- fêmea: o pescoço de cobra ondula em S; no bote, estica para a frente; nadadeiras batem rápido
+function rig.animarNohuFemea(m, t, e, dt)
+	e.w = (e.w or 0) + dt * (e.estado == "caca" and 7 or 3.5)
+	local w = e.w
+	for _, n in ipairs(m.nad) do
+		local sx, frente = n[2], n[3]
+		local f = frente and w or (w + 1.5)
+		setAnim(m, n[1], CFrame.Angles(0, sx * math.sin(f) * 0.45, sx * math.cos(f) * 0.3))
+	end
+	local caca = (e.estado == "caca") and 1 or 0
+	local a1 = math.sin(t * 2.2 + e.ph) * 0.35 * (1 - caca * 0.7)
+	local a2 = math.sin(t * 2.2 + e.ph - 1.3) * 0.5 * (1 - caca * 0.7)
+	local c1 = m.P0 * CFrame.Angles(0.05 * math.sin(t * 1.3), a1, 0)
+	m.offs[m.n1] = c1 * m.loc1
+	local c2 = c1 * (m.P0:Inverse() * m.P1) * CFrame.Angles(0.05 * math.sin(t * 1.7), a2, 0)
+	m.offs[m.n2] = c2 * m.loc2
+	m.offs[m.head] = c2 * (m.P1:Inverse() * m.PH) * CFrame.Angles(0, -(a1 + a2) * 0.6, 0) * m.locH
+end
+-- ninguém atravessa o macho: casco (elipse) e pescoço, no plano
+function rig.colideNohu(e, pos, r)
+	if not e.cf then return pos end
+	local p = e.cf:PointToObjectSpace(W(pos)) / S
+	if p.Y > 1.2 or p.Y < -3.2 or math.abs(p.X) > 9 or math.abs(p.Z) > 12 then return pos end
+	local dx, dz = p.X / (3.0 + r), (p.Z + 0.1) / (3.7 + r)
+	local d = math.sqrt(dx * dx + dz * dz)
+	if d < 1 and d > 1e-4 then p = V(dx / d * (3.0 + r), p.Y, dz / d * (3.7 + r) - 0.1) end
+	local q = rig.sairCapsula(V(p.X, -0.8, p.Z), V(0, -0.8, 3.0), V(0, -0.8, 7.2), 0.85 + r)
+	p = V(q.X, p.Y, q.Z)
+	local w = e.cf:PointToWorldSpace(p * S) / S
+	return V(w.X, pos.Y, w.Z)
+end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 function rig.animarTambor(tb, t)
 	local m = tb.m
@@ -1511,6 +1622,19 @@ task.spawn(function()
 				end)
 			end)
 			if not okS then showErr("Aviso (modelo da Soberana): " .. tostring(errS)) end
+		end
+		if tpl:GetAttribute("tipo") == "nohu" then
+			local okN, errN = pcall(function()
+				for _, e in ipairs(nohus) do
+					local novo = e.macho and rig.makeNohuMacho(tpl) or rig.makeNohuFemea(tpl)
+					local vis = e.m.visible
+					setVisible(e.m, false)
+					e.m.model:Destroy()
+					e.m = novo
+					if not vis then setVisible(novo, false) end
+				end
+			end)
+			if not okN then showErr("Aviso (modelo do Nohu): " .. tostring(errN)) end
 		end
 		if tpl:GetAttribute("tipo") == "chul" then
 			local okC, novoC = pcall(rig.makeChulMesh, tpl)
@@ -2173,7 +2297,7 @@ dGo.MouseButton1Click:Connect(function() startGame(false) end)
 dTitle.MouseButton1Click:Connect(toTitle)
 
 -- ================================================================ foto
-local RAIO = {urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
+local RAIO = {nohu = 3, urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
 local function entPos(e)
 	if e.sp == "chul" then
 		if camera.CFrame.Position.Y > 0 then return e.headPos end
@@ -2303,7 +2427,7 @@ local function doBite()
 	local hp = headPos()
 	local hit, hd = nil, 2.6
 	for _, e in ipairs(ents) do
-		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.m.visible then
+		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.m.visible then
 			local d = (e.pos - hp).Magnitude
 			local r = 1.8
 			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" and e.kid then r = 1.5 elseif e.sp == "gulmar" then r = 2.2 end
@@ -2373,8 +2497,16 @@ local function updatePlayer(dt)
 	end
 	local g2 = H(nx, nz)
 	if pl.mode == "agua" and g2 <= -0.7 then
+		-- na superfície, as folhas do tapete barram o caminho (para passar: mergulhar ou morder)
+		local naSup = pl.pos.Y > -1.0
+		local frente = covered(nx + f.X * 2.4, nz + f.Z * 2.4) or covered(nx, nz)
+		if naSup and frente and not covered(pl.pos.X, pl.pos.Z) then
+			nx, nz = pl.pos.X, pl.pos.Z
+			g2 = H(nx, nz)
+			once("trava", "As folhas do tapete barram o caminho na superfície. Mergulhe para passar por baixo, ou morda para abrir.", 5)
+		end
 		ny = ny + (up - down) * 3.2 * dt
-		local cov = covered(nx, nz) or covered(nx + f.X * 2.4, nz + f.Z * 2.4)
+		local cov = covered(nx, nz) or ((not naSup) and covered(nx + f.X * 2.4, nz + f.Z * 2.4))
 		local top = cov and -1.25 or -0.3
 		ny = clamp(ny, g2 + 0.75, top)
 		if cov and ny > -1.35 and up == 1 then once("bate", "O tapete de Lírios-Lança fecha a superfície. Procure uma fresta, ou rompa-o com uma mordida.", 5) end
@@ -2906,6 +3038,86 @@ local function updateCreatures(dt, t)
 				local k = (m - d) / d * 0.5
 				a.pos = V(a.pos.X - dx * k, a.pos.Y, a.pos.Z - dz * k)
 				b.pos = V(b.pos.X + dx * k, b.pos.Y, b.pos.Z + dz * k)
+			end
+		end
+	end
+	-- os Nohu: o macho deriva devagar pelo meio do rio, pastando (na floração abre o tapete por onde passa);
+	-- a fêmea nada em volta dele e caça Thrells
+	local camP = camera.CFrame.Position
+	for _, e in ipairs(nohus) do
+		if e.macho then
+			e.ph = e.ph + dt * 0.012
+			local tz = e.zc + math.sin(e.ph) * 40
+			local alvo = V(cxAt(tz) + math.sin(e.ph * 3) * 2, 0, tz)
+			local d = V(alvo.X - e.pos.X, 0, alvo.Z - e.pos.Z)
+			if d.Magnitude > 0.5 then
+				e.pos = e.pos + d.Unit * math.min(d.Magnitude, 0.6 * dt)
+				local ya = math.atan2(d.X, d.Z)
+				e.yaw = e.yaw + ((((ya - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 0.4)
+			end
+			e.pos = V(e.pos.X, 0.02 * math.sin(t * 0.5 + e.ph * 9), e.pos.Z)
+			e.cf = CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(0, 0, 0.015 * math.sin(t * 0.4))
+			local vis = (W(e.pos) - camP).Magnitude < 150 * S
+			setVisible(e.m, vis)
+			if vis then
+				if e.m.mesh and (W(e.pos) - camP).Magnitude < 90 * S then rig.animarNohuMacho(e.m, t, e) end
+				pose(e.m, e.cf)
+			end
+			e.clearT = e.clearT - dt
+			if e.clearT <= 0 and bloom > 0 then
+				e.clearT = 1
+				local cab = e.cf * OFF(0, 0, 7.2)
+				clearAround(cab.Position.X / S, cab.Position.Z / S, 3, 30)
+			end
+			pl.pos = rig.colideNohu(e, pl.pos, 0.6)
+			if (e.pos - pl.pos).Magnitude < 16 then once("nohu", "Um Nohu macho, do tamanho de um barco: um jardim de orquídeas no casco e uma cortina de plantas embaixo, onde os Thrells se abrigam.", 7) end
+		else
+			local par = e.par
+			e.cool = e.cool - dt
+			local alvo
+			if e.estado == "caca" and e.presa and e.presa.alive and e.presa.m.visible then
+				alvo = e.presa.pos
+				if (alvo - e.pos).Magnitude < 0.9 then
+					e.presa.alive = false
+					e.presa.respawn = 25
+					e.estado, e.presa, e.cool = "segue", nil, 8
+				end
+			else
+				e.estado, e.presa = "segue", nil
+				local a = t * 0.12 + e.ph
+				alvo = par.pos + V(math.cos(a) * 7, -1.6 + math.sin(t * 0.3) * 0.5, math.sin(a) * 7)
+				if e.cool <= 0 then   -- procura um Threll por perto
+					local melhor, md = nil, 10
+					for _, sc in ipairs(schools) do
+						if (sc.c - e.pos).Magnitude < 16 then
+							for _, f in ipairs(sc.fish) do
+								if f.alive and f.m.visible then
+									local dd = (f.pos - e.pos).Magnitude
+									if dd < md then melhor, md = f, dd end
+								end
+							end
+						end
+					end
+					if melhor then e.estado, e.presa = "caca", melhor end
+					e.cool = 1
+				end
+			end
+			local d = alvo - e.pos
+			local vel = (e.estado == "caca") and 4.5 or 1.6
+			if d.Magnitude > 0.05 then e.pos = e.pos + d.Unit * math.min(d.Magnitude, vel * dt) end
+			local gh = H(e.pos.X, e.pos.Z)
+			e.pos = V(e.pos.X, clamp(e.pos.Y, gh + 0.4, -0.4), e.pos.Z)
+			e.pos = rig.colideNohu(par, e.pos, 0.5)
+			local hor = math.sqrt(d.X * d.X + d.Z * d.Z)
+			if hor > 0.05 then
+				e.yaw = e.yaw + ((((math.atan2(d.X, d.Z) - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 3)
+			end
+			e.pitch = lerp(e.pitch or 0, clamp(-math.atan2(d.Y, math.max(hor, 0.1)), -0.5, 0.5), math.min(1, dt * 3))
+			local vis = (W(e.pos) - camP).Magnitude < 90 * S
+			setVisible(e.m, vis)
+			if vis then
+				if e.m.mesh then rig.animarNohuFemea(e.m, t, e, dt) end
+				pose(e.m, CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(e.pitch, 0, 0))
 			end
 		end
 	end
