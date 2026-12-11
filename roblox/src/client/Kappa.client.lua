@@ -134,6 +134,7 @@ local ESP = {
 	{id = "nohu", n = "Nohu", s = "Nohochklao caseyii", t = "Herbívoro gigante que flutua quase submerso, com os pulmões no topo da carapaça. O macho, do tamanho de um barco, carrega um jardim de orquídeas e uma cortina de plantas onde os Thrells se abrigam; a fêmea, de até 2 m, é uma predadora ágil de pescoço de cobra."},
 	{id = "jacinto", n = "Jacinto-Palácio", s = "Palatornia turrita", t = "Uma planta em forma de torre que se ergue três metros acima do tapete. Muitas são uma iguaria rica em energia; outras escondem uma guarnição de Mariposas-lança, com ninhos construídos dentro da planta."},
 	{id = "mariposa", n = "Mariposa-lança", s = "Phalangopteris custodia", t = "Descendente da monarca. Vive em grandes grupos sem rainha dentro do Jacinto-Palácio e o defende com a própria vida, mordendo e picando com peças bucais de seringa e ovipositores farpados."},
+	{id = "blundrith", n = "Blundrith", s = "Siphonopodus baleii", t = "Descendente dos Triops, parecido com uma centopeia de 5,5 m. Detritívoro: come os restos que os necrófagos maiores deixam. Na floração, rasga o tapete com a ponta afiada da cauda e estende um tubo respiratório."},
 	{id = "lirio", n = "Lírio-Lança", s = "Hastillium inundata", t = "Brotos que perfuram a vegetação com uma ponta endurecida e abrem folhas do tamanho de pratos. Em anos calmos, cobre o rio e causa o túmulo verde."},
 }
 local ESPmap = {}
@@ -874,6 +875,21 @@ do
 		end
 	end
 end
+-- Blundriths: centopeias de 5,5 m que andam pelo leito como um trem de carga
+function rig.makeBlundrithProv()
+	local m = newModel("Blundrith")
+	for k = 0, 5 do addPart(m, "ell", V(1.0, 0.4, 1.0), Color3.fromRGB(217, 201, 192), OFF(0, 0.45, 2.2 - k * 0.9)) end
+	return m
+end
+local blundriths = {}
+for k, z0 in ipairs({-70, 40}) do
+	local x0 = cxAt(z0)
+	local e = {sp = "blundrith", m = rig.makeBlundrithProv(), pos = V(x0, H(x0, z0), z0), yaw = 0, trilha = {}, alive = true, ph = R(0, TAU),
+		alvo = V(x0, 0, z0 + 10), estado = "anda", respT = R(10, 30), passo = 0, lift = 0}
+	for i = 0, 60 do e.trilha[#e.trilha + 1] = V(x0, e.pos.Y, z0 - i * 0.12) end
+	blundriths[#blundriths + 1] = e
+	ents[#ents + 1] = e
+end
 local asas = {}
 for k = 1, 6 do
 	local e = {sp = "asa", m = rig.makeAsa(), ph = R(0, TAU), r = R(10, 25), h = R(6, 14), zc = R(-120, 120), sp2 = R(0.08, 0.16), alive = true, pos = V(0, 10, 0), yaw = 0}
@@ -1549,6 +1565,70 @@ function rig.deitarNaAgua(tpl, x, z, largura, pai)
 	m.Parent = pai
 	return m
 end
+-- ---------------------------------------------------------------- Blundrith esculpido (segmentos que seguem a trilha da cabeça)
+rig.BLU = {Z0 = 2.2, PASSO = 0.36, ALT = 0.42, ZH = 2.62, ZT = -2.6}
+function rig.makeBlundrithMesh(tpl)
+	local C = {Cabeca = V(-0.0012, 0.4042, 2.7783), Cauda = V(-0.0005, 0.5479, -2.8404), Sifao = V(0, 0.49, -3.47)}
+	for i = 1, 14 do
+		local nome = string.format("%02d", i)
+		C["Seg" .. nome] = V(0, 0.436, rig.BLU.Z0 - (i - 1) * 0.36)
+		C["Pernas" .. nome] = V(0, 0.23, rig.BLU.Z0 - (i - 1) * 0.36)
+	end
+	local m, idx = buildRig(tpl, C, "Cabeca", "Cauda", "Blundrith")
+	-- peças em ordem da cabeça para a cauda: {índice, z do quadro, índice das pernas}
+	m.pecas = {{idx.Cabeca, rig.BLU.ZH}}
+	for i = 1, 14 do
+		local nome = string.format("%02d", i)
+		m.pecas[#m.pecas + 1] = {idx["Seg" .. nome], rig.BLU.Z0 - (i - 1) * 0.36, idx["Pernas" .. nome]}
+	end
+	m.pecas[#m.pecas + 1] = {idx.Cauda, rig.BLU.ZT}
+	m.sifao = idx.Sifao
+	for _, pc in ipairs(m.pecas) do
+		pc.loc = OFF(0, 0, pc[2]):Inverse() * m.base[pc[1]]
+		if pc[3] then pc.locP = OFF(0, 0, pc[2]):Inverse() * m.base[pc[3]] end
+	end
+	m.locS = OFF(0, rig.BLU.ALT + 0.05, -2.88):Inverse() * m.base[m.sifao]
+	return m
+end
+-- ponto da trilha a uma distância s (m) atrás da cabeça (a trilha guarda um ponto a cada 0,12 m)
+function rig.trilhaEm(tr, s)
+	local f = s / 0.12 + 1
+	local i = math.floor(f)
+	if i >= #tr then return tr[#tr] end
+	if i < 1 then return tr[1] end
+	return tr[i]:Lerp(tr[i + 1], f - i)
+end
+-- monta as peças ao longo da trilha; e.lift ergue o fim do corpo (respirar na floração)
+function rig.poseBlundrith(e, t, anda)
+	local m = e.m
+	local n = #m.pecas
+	local pts = {}
+	local zh = m.pecas[1][2]
+	for j, pc in ipairs(m.pecas) do
+		local p = rig.trilhaEm(e.trilha, zh - pc[2])
+		local k = (j - (n - 7)) / 7
+		if e.lift > 0 and k > 0 then p = p + V(0, e.lift * (k * k * (3 - 2 * k)), 0) end
+		pts[j] = p
+	end
+	for j, pc in ipairs(m.pecas) do
+		local a, b = pts[math.max(1, j - 1)], pts[math.min(n, j + 1)]
+		local d = a - b
+		if d.Magnitude < 1e-3 then d = V(math.sin(e.yaw), 0, math.cos(e.yaw)) end
+		local cf = CFrame.lookAt(W(pts[j]), W(pts[j] + d)) * CFrame.Angles(0, math.pi, 0)   -- frente para +Z local
+		cf = cf * CFrame.new(0, math.sin(t * 3 + j * 0.6) * 0.015 * S * (anda and 1 or 0), 0)
+		m.offs[pc[1]] = cf * pc.loc
+		if pc[3] then
+			local sw = anda and math.sin(e.passo - j * 0.65) * 0.35 or 0
+			m.offs[pc[3]] = cf * OFF(0, rig.BLU.ALT - 0.12, 0) * CFrame.Angles(sw, 0, 0) * OFF(0, -(rig.BLU.ALT - 0.12), 0) * pc.locP
+		end
+		if j == n then
+			local ergue = math.clamp(e.lift / 1.5, 0, 1)
+			m.offs[m.sifao] = cf * OFF(0, rig.BLU.ALT + 0.05, -0.28) * CFrame.Angles(ergue * math.pi / 2, 0, 0) * m.locS
+			e.pontaCauda = pts[j]
+		end
+	end
+	e.pts = pts
+end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 function rig.animarTambor(tb, t)
 	local m = tb.m
@@ -1786,15 +1866,26 @@ task.spawn(function()
 			end)
 		end
 		if tpl:GetAttribute("tipo") == "borboletas" then
-			pcall(function()   -- borboletas cor-de-rosa voando alto, do tamanho de pássaros
+			pcall(function()   -- borboletas do tamanho de pássaros; as asas são as peças dos lados, e batem por aqui
 				local voos = {}
 				for k = 1, 8 do
 					local m = tpl:Clone()
-					local _, sz = m:GetBoundingBox()
+					local cf0, sz = m:GetBoundingBox()
 					local maior = math.max(sz.X, sz.Y, sz.Z)
-					if maior > 0.01 then m:ScaleTo(m:GetScale() * (1.1 * S) / maior) end
+					if maior > 0.01 then m:ScaleTo(m:GetScale() * (1.0 * S) / maior) end
+					cf0, sz = m:GetBoundingBox()
+					local eixoX = sz.X >= sz.Z
+					local asasB = {}
+					for _, d in ipairs(m:GetDescendants()) do
+						if d:IsA("BasePart") then
+							local loc = cf0:PointToObjectSpace(d.Position)
+							local lado = eixoX and loc.X or loc.Z
+							local meia = (eixoX and sz.X or sz.Z) / 2
+							if math.abs(lado) > meia * 0.2 then asasB[#asasB + 1] = {d, (lado > 0) and 1 or -1, cf0:ToObjectSpace(d.CFrame)} end
+						end
+					end
 					m.Parent = world
-					voos[#voos + 1] = {m = m, zc = R(-120, 120), r = R(8, 22), h = R(7, 15), ph = R(0, TAU), v = R(0.12, 0.25)}
+					voos[#voos + 1] = {m = m, cf0 = cf0, rel = cf0:ToObjectSpace(m:GetPivot()), asas = asasB, eixoX = eixoX, zc = R(-120, 120), r = R(8, 22), h = R(6, 14), ph = R(0, TAU), v = R(0.12, 0.25)}
 				end
 				RunService.Heartbeat:Connect(function()
 					local tt0 = os.clock()
@@ -1802,9 +1893,38 @@ task.spawn(function()
 						local a = tt0 * b.v + b.ph
 						local z = b.zc + math.sin(a * 0.6) * 25
 						local p = V(cxAt(z) + math.cos(a) * b.r, b.h + math.sin(tt0 * 1.7 + b.ph) * 0.8, z + math.sin(a) * b.r * 0.4)
-						b.m:PivotTo(CFrame.new(W(p)) * CFrame.Angles(0, -a, math.sin(tt0 * 9 + b.ph) * 0.15))
+						local cf = CFrame.new(W(p)) * CFrame.Angles(0, -a, 0)
+						b.m:PivotTo(cf * b.rel)
+						local ang = 0.15 + 0.75 * math.sin(tt0 * 11 + b.ph * 5)
+						for _, w in ipairs(b.asas) do
+							local rot = b.eixoX and CFrame.Angles(0, 0, w[2] * ang) or CFrame.Angles(-w[2] * ang, 0, 0)
+							w[1].CFrame = cf * rot * w[3]
+						end
 					end
 				end)
+			end)
+		end
+		if tpl:GetAttribute("tipo") == "blundrith" then
+			local okB2, errB2 = pcall(function()
+				for _, e in ipairs(blundriths) do
+					local novo = rig.makeBlundrithMesh(tpl)
+					local vis = e.m.visible
+					setVisible(e.m, false)
+					e.m.model:Destroy()
+					e.m = novo
+					if not vis then setVisible(novo, false) end
+				end
+			end)
+			if not okB2 then showErr("Aviso (modelo do Blundrith): " .. tostring(errB2)) end
+		end
+		if tpl:GetAttribute("tipo") == "grama" then
+			pcall(function()   -- tufos de grama baixa nas margens
+				for k = 1, 60 do
+					local z = R(ZMIN + 6, ZMAX - 6)
+					local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * (hwAt(z) + R(0.5, 14))
+					if x > XMIN + 3 and x < XMAX - 3 and H(x, z) > 0 then pcall(rig.plantarModelo, tpl, x, H(x, z) - 0.05, z, R(0.35, 0.7), R(0, TAU), 0) end
+					if k % 10 == 0 then task.wait() end
+				end
 			end)
 		end
 		if tpl:GetAttribute("tipo") == "chul" then
@@ -2468,7 +2588,7 @@ dGo.MouseButton1Click:Connect(function() startGame(false) end)
 dTitle.MouseButton1Click:Connect(toTitle)
 
 -- ================================================================ foto
-local RAIO = {jacinto = 2.5, mariposa = 0.4, nohu = 3, urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
+local RAIO = {blundrith = 2, jacinto = 2.5, mariposa = 0.4, nohu = 3, urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
 local function entPos(e)
 	if e.sp == "chul" then
 		if camera.CFrame.Position.Y > 0 then return e.headPos end
@@ -2598,7 +2718,7 @@ local function doBite()
 	local hp = headPos()
 	local hit, hd = nil, 2.6
 	for _, e in ipairs(ents) do
-		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.sp ~= "mariposa" and e.m.visible then
+		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.sp ~= "mariposa" and e.sp ~= "blundrith" and e.m.visible then
 			local d = (e.pos - hp).Magnitude
 			local r = 1.8
 			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" and e.kid then r = 1.5 elseif e.sp == "gulmar" then r = 2.2 end
@@ -3351,6 +3471,74 @@ local function updateCreatures(dt, t)
 		pl.poison = math.max(pl.poison, 1.5)
 		once("mariposa", "Picadas! A guarnição de Mariposas-lança defende o Jacinto-Palácio. Afaste-se.", 5)
 		if pl.vida <= 0 then die("Picado pela guarnição de um Jacinto-Palácio. Nem todo palácio é uma iguaria.") end
+	end
+	-- Blundriths: andam pelo leito como um trem; na floração vão ao raso, erguem a cauda, rasgam o tapete
+	-- e estendem o sifão para respirar
+	local flora = F == "floracao" or bloom > 0.2
+	for _, e in ipairs(blundriths) do
+		e.respT = e.respT - dt
+		if e.estado == "anda" and flora and e.respT <= 0 then
+			e.estado = "vaiRespirar"
+			for _ = 1, 60 do   -- um ponto com ~2,6 m de fundo, onde a cauda alcança a superfície
+				local z = clamp(e.pos.Z + R(-40, 40), ZMIN + 10, ZMAX - 10)
+				local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * hwAt(z) * R(0.4, 0.95)
+				local h = H(x, z)
+				if h < -1.8 and h > -3.2 then e.alvo = V(x, 0, z) break end
+			end
+		end
+		local d = V(e.alvo.X - e.pos.X, 0, e.alvo.Z - e.pos.Z)
+		local anda = false
+		if e.estado == "respira" then
+			e.respiraT = e.respiraT - dt
+			local bed = e.pos.Y
+			e.lift = lerp(e.lift, clamp(-bed - 0.6, 0, 2.6), math.min(1, dt * 0.8))
+			if e.pontaCauda and e.lift > 1 then clearAround(e.pontaCauda.X, e.pontaCauda.Z, 2, 25) end
+			if e.respiraT <= 0 then e.estado, e.respT = "anda", R(35, 55) end
+		else
+			e.lift = lerp(e.lift, 0, math.min(1, dt * 0.8))
+			if d.Magnitude < 1.5 then
+				if e.estado == "vaiRespirar" and e.pos.Y < -3.4 then
+					e.estado, e.respT = "anda", 0   -- fundo demais: procura outro lugar
+				elseif e.estado == "vaiRespirar" then
+					e.estado, e.respiraT = "respira", 12
+					if (e.pos - pl.pos).Magnitude < 30 then once("blundrith_resp", "Um Blundrith prendeu o fôlego até não ter escolha: rasga o tapete com a ponta da cauda e estende o tubo respiratório.", 7) end
+				else
+					local p = waterPoint(0.6, -2.5)
+					e.alvo = V(p.X, 0, p.Z)
+				end
+			else
+				anda = true
+				local ya = math.atan2(d.X, d.Z)
+				e.yaw = e.yaw + ((((ya - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 0.6)
+				local v = (F == "aberto") and 0.45 or 0.7
+				local nx, nz = e.pos.X + math.sin(e.yaw) * v * dt, e.pos.Z + math.cos(e.yaw) * v * dt
+				e.pos = V(nx, chao(nx, nz), nz)
+				e.passo = e.passo + dt * 6
+				if (e.pos - e.trilha[1]).Magnitude > 0.12 then
+					table.insert(e.trilha, 1, e.pos)
+					if #e.trilha > 62 then table.remove(e.trilha) end
+				end
+			end
+		end
+		local vis = (W(e.pos) - camP).Magnitude < 90 * S
+		setVisible(e.m, vis)
+		if e.m.mesh then
+			if vis then
+				rig.poseBlundrith(e, t, anda)
+				pose(e.m, CFrame.new())
+			end
+			-- ninguém atravessa o Blundrith
+			if e.pts then
+				for _, q in ipairs(e.pts) do
+					local c = q + V(0, rig.BLU.ALT, 0)
+					local off = pl.pos - c
+					if off.Magnitude < 1.1 and off.Magnitude > 0.01 then pl.pos = c + off.Unit * 1.1 end
+				end
+			end
+		else
+			pose(e.m, CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0))
+		end
+		if (e.pos - pl.pos).Magnitude < 10 then once("blundrith", "Um Blundrith passa como um trem de carga: uma centopeia de 5,5 m, parente distante dos Triops.", 6) end
 	end
 end
 

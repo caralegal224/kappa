@@ -84,6 +84,7 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Nohu (macho com jardim e cortina procedurais, pescoço, cabeça, nadadeiras serrilhadas; fêmea de pescoço de cobra) | 132500643897764 | ~95 mil (os dois) |
 | Jacinto-Palácio (procedural: torre de 64 folhas, espiga de 110 flores, hastes laterais, bocas de ninho, boias, raízes plumosas; 3,15 m acima da água) | 89371863232933 | ~28 mil |
 | Mariposa-lança (corpo esculpido, pernas articuladas, asas abertas que se dobram ao pousar) | 121795574959430 | ~4,5 mil |
+| Blundrith (14 segmentos que seguem a trilha da cabeça, pernas em onda, cauda que se ergue e sifão) | 71779943541568 | ~36 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.
