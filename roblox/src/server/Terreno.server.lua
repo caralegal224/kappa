@@ -168,6 +168,11 @@ local MODELOS = {
 	{id = 72845660998855, tipo = "cupula"},
 	{id = 83606086239502, tipo = "soberana"},
 	{id = 132500643897764, tipo = "nohu"},
+	{id = 89371863232933, tipo = "jacinto"},
+	{id = 121795574959430, tipo = "mariposa"},
+	{id = 15524357856, tipo = "lirio_loja"}, -- "Lily" (Creator Store), flutuando perto das margens
+	{id = 499666652, tipo = "superficie"}, -- enfeite de superfície (Creator Store)
+	{id = 216385127, tipo = "borboletas"}, -- "Pink Butterflies" (Creator Store), no céu
 	{id = 1789103495, tipo = "vitoria"}, -- vitória-régia (Creator Store) em parte do tapete
 	{id = 9069605580, tipo = "raiz"}, -- raízes que pendem sob o tapete e as Soberanas
 	{id = 16078553656, tipo = "gavinha"}, -- gavinhas, idem

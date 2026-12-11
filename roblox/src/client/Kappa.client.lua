@@ -132,6 +132,8 @@ local ESP = {
 	{id = "soberana", n = "Soberana do Pântano", s = "Asclepias regalis", t = "A gigante de dez metros das margens. As raízes pretas e roxas descem ao leito e abrigam vida aquática. É tóxica: destruída, espalha veneno."},
 	{id = "urfa", n = "Urfa", s = "linhagem dos andarilhos", t = "Herbívoros em grupos familiares. Ao amadurecer ganham espinhos nos ombros, que os jovens adultos batem uns contra os outros, \"como troncos colidindo num rio\". Os pulmões no topo da carapaça os fazem flutuar: entram nas águas que a Chulnogroth abre."},
 	{id = "nohu", n = "Nohu", s = "Nohochklao caseyii", t = "Herbívoro gigante que flutua quase submerso, com os pulmões no topo da carapaça. O macho, do tamanho de um barco, carrega um jardim de orquídeas e uma cortina de plantas onde os Thrells se abrigam; a fêmea, de até 2 m, é uma predadora ágil de pescoço de cobra."},
+	{id = "jacinto", n = "Jacinto-Palácio", s = "Palatornia turrita", t = "Uma planta em forma de torre que se ergue três metros acima do tapete. Muitas são uma iguaria rica em energia; outras escondem uma guarnição de Mariposas-lança, com ninhos construídos dentro da planta."},
+	{id = "mariposa", n = "Mariposa-lança", s = "Phalangopteris custodia", t = "Descendente da monarca. Vive em grandes grupos sem rainha dentro do Jacinto-Palácio e o defende com a própria vida, mordendo e picando com peças bucais de seringa e ovipositores farpados."},
 	{id = "lirio", n = "Lírio-Lança", s = "Hastillium inundata", t = "Brotos que perfuram a vegetação com uma ponta endurecida e abrem folhas do tamanho de pratos. Em anos calmos, cobre o rio e causa o túmulo verde."},
 }
 local ESPmap = {}
@@ -830,6 +832,48 @@ for k, zc in ipairs({-45, 75}) do
 	ents[#ents + 1] = macho
 	ents[#ents + 1] = femea
 end
+-- Jacintos-Palácio: torres de 3 m sobre o tapete; metade abriga uma colônia de Mariposas-lança
+function rig.makeMariposaProv()
+	local m = newModel("MariposaLanca")
+	addPart(m, "ell", V(0.05, 0.05, 0.17), Color3.fromRGB(229, 72, 30))
+	for _, sx in ipairs({-1, 1}) do addPart(m, "ell", V(0.16, 0.01, 0.12), Color3.fromRGB(208, 71, 143), OFF(sx * 0.09, 0.012, 0)) end
+	return m
+end
+local jacintos = {}
+do
+	local pasta0 = plantFolder
+	for k = 1, 6 do
+		for _ = 1, 12 do
+			local z = -125 + k * 38 + R(-8, 8)
+			local x = cxAt(z) + ((k % 2 == 0) and 1 or -1) * hwAt(z) * R(0.2, 0.55)
+			if H(x, z) < -1.6 then
+				local jac = {x = x, z = z, colonia = (k % 2 == 1), ataque = 0, cool = 0, mariposas = {}}
+				jac.prov = Instance.new("Folder")
+				jac.prov.Name = "JacintoProvisorio"
+				jac.prov.Parent = world
+				plantFolder = jac.prov
+				staticPart("cyl", V(1.8, 0.9, 0.9), Color3.fromRGB(60, 110, 45), at(x, 0.9, z) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Grass)
+				staticPart("ell", V(0.5, 1.3, 0.5), Color3.fromRGB(223, 60, 207), at(x, 2.4, z))
+				plantFolder = pasta0
+				jac.ent = {sp = "jacinto", pos = V(x, 2, z), fixed = true, alive = true}
+				fixedEnts[#fixedEnts + 1] = jac.ent
+				addObst(x, z, 0.8)
+				if jac.colonia then
+					for i = 1, 8 do
+						local a, h = R(0, TAU), R(0.5, 1.5)
+						local e = {sp = "mariposa", m = rig.makeMariposaProv(), jac = jac, ph = R(0, 1), alive = true, pousa = (i % 3 == 0),
+							poso = V(math.cos(a) * (0.12 + 0.55 * (1 - h / 1.8)), h, math.sin(a) * (0.12 + 0.55 * (1 - h / 1.8))),
+							pos = V(x, 1.5, z), yaw = 0, troca = R(5, 15)}
+						jac.mariposas[#jac.mariposas + 1] = e
+						ents[#ents + 1] = e
+					end
+				end
+				jacintos[#jacintos + 1] = jac
+				break
+			end
+		end
+	end
+end
 local asas = {}
 for k = 1, 6 do
 	local e = {sp = "asa", m = rig.makeAsa(), ph = R(0, TAU), r = R(10, 25), h = R(6, 14), zc = R(-120, 120), sp2 = R(0.08, 0.16), alive = true, pos = V(0, 10, 0), yaw = 0}
@@ -1456,6 +1500,55 @@ function rig.colideNohu(e, pos, r)
 	local w = e.cf:PointToWorldSpace(p * S) / S
 	return V(w.X, pos.Y, w.Z)
 end
+-- ---------------------------------------------------------------- Mariposa-lança esculpida
+rig.MARIPOSA_C = {Corpo = V(0, -0.0124, -0.0074), AsaE = V(-0.0948, 0.0111, -0.0013), AsaD = V(0.0946, 0.0111, -0.0013)}
+function rig.makeMariposaMesh(tpl)
+	local m, idx = buildRig(tpl, rig.MARIPOSA_C, "Corpo", "AsaE", "MariposaLanca")
+	m.asas = {{idx.AsaE, -1}, {idx.AsaD, 1}}
+	for _, a in ipairs(m.asas) do animPart(m, a[1], OFF(a[2] * 0.012, 0.012, 0.02)) end
+	return m
+end
+-- voando, as asas batem rápido (mais ainda no ataque); pousada, ficam erguidas e juntas, tremendo
+function rig.animarMariposa(m, e, t)
+	for _, a in ipairs(m.asas) do
+		local ang
+		if e.modo == "pousada" then ang = 1.25 + 0.05 * math.sin(t * 3 + e.ph * 20)
+		else ang = 0.25 + 0.95 * math.sin(t * ((e.modo == "ataque") and 38 or 24) + e.ph * 30) end
+		setAnim(m, a[1], CFrame.Angles(0, 0, a[2] * ang))
+	end
+end
+-- deita um modelo da loja na água pela própria geometria: a maior peça (a folha) fica com a normal para
+-- cima, do lado das outras peças (flores); escala pela largura e apoia na linha d'água
+function rig.deitarNaAgua(tpl, x, z, largura, pai)
+	local m = tpl:Clone()
+	local partes = {}
+	for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then partes[#partes + 1] = d end end
+	if #partes == 0 then m:Destroy() return nil end
+	table.sort(partes, function(p1, p2) return p1.Size.Magnitude > p2.Size.Magnitude end)
+	local folha = partes[1]
+	local sz = folha.Size
+	local n, w = folha.CFrame.YVector, math.max(sz.X, sz.Z)
+	if sz.X <= sz.Y and sz.X <= sz.Z then n, w = folha.CFrame.XVector, math.max(sz.Y, sz.Z)
+	elseif sz.Z <= sz.Y and sz.Z <= sz.X then n, w = folha.CFrame.ZVector, math.max(sz.X, sz.Y) end
+	local resto = Vector3.new()
+	for k = 2, #partes do resto = resto + (partes[k].Position - folha.Position) end
+	if #partes > 1 then
+		if resto:Dot(n) < 0 then n = -n end
+	elseif n.Y < 0 then n = -n end
+	local up = Vector3.new(0, 1, 0)
+	local giro = CFrame.new()
+	local eixo = n:Cross(up)
+	if eixo.Magnitude > 1e-4 then giro = CFrame.fromAxisAngle(eixo.Unit, math.acos(clamp(n:Dot(up), -1, 1)))
+	elseif n.Y < 0 then giro = CFrame.Angles(math.pi, 0, 0) end
+	local p0 = folha.Position
+	m:PivotTo(CFrame.new(p0) * CFrame.Angles(0, R(0, TAU), 0) * giro * CFrame.new(-p0) * m:GetPivot())
+	if w > 0.01 then m:ScaleTo(m:GetScale() * (largura * S) / w) end
+	local alvo = Vector3.new(x * S, 0.04 * S + math.min(folha.Size.X, folha.Size.Y, folha.Size.Z) / 2, z * S)
+	m:PivotTo(m:GetPivot() + (alvo - folha.Position))
+	for _, d in ipairs(partes) do d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false end
+	m.Parent = pai
+	return m
+end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 function rig.animarTambor(tb, t)
 	local m = tb.m
@@ -1605,6 +1698,9 @@ task.spawn(function()
 					m:PivotTo(m:GetPivot() + Vector3.new(0, -7.31 * esc * S - (cf.Position.Y - sz.Y / 2), 0))
 					m.Parent = world
 					modelos[#modelos + 1] = {m, sp}
+					for _, fe in ipairs(fixedEnts) do   -- o cartão da foto mostra este modelo
+						if fe.sp == "soberana" and math.abs(fe.pos.X - sp.X) < 0.01 and math.abs(fe.pos.Z - sp.Z) < 0.01 then fe.retrato = m end
+					end
 					task.wait()
 				end
 				sobFolder:Destroy()
@@ -1635,6 +1731,81 @@ task.spawn(function()
 				end
 			end)
 			if not okN then showErr("Aviso (modelo do Nohu): " .. tostring(errN)) end
+		end
+		if tpl:GetAttribute("tipo") == "jacinto" then
+			pcall(function()
+				local _, sz0 = tpl:GetBoundingBox()
+				local modelos = {}
+				for _, jac in ipairs(jacintos) do
+					local m = tpl:Clone()
+					m:ScaleTo(m:GetScale() * (4.408 * S) / sz0.Y)
+					m:PivotTo(CFrame.new(jac.x * S, 0, jac.z * S) * CFrame.Angles(0, R(0, TAU), 0))
+					local cf, sz = m:GetBoundingBox()
+					m:PivotTo(m:GetPivot() + Vector3.new(0, -1.26 * S - (cf.Position.Y - sz.Y / 2), 0))
+					m.Parent = world
+					jac.prov:Destroy()
+					jac.ent.retrato = m
+					modelos[#modelos + 1] = {m, jac}
+				end
+				task.spawn(function()   -- só desenha os jacintos perto da câmera
+					while true do
+						local cp = camera.CFrame.Position / S
+						for _, q in ipairs(modelos) do
+							local dx, dz = q[2].x - cp.X, q[2].z - cp.Z
+							local perto = dx * dx + dz * dz < 110 * 110
+							if (q[1].Parent ~= nil) ~= perto then q[1].Parent = perto and world or nil end
+						end
+						task.wait(1)
+					end
+				end)
+			end)
+		end
+		if tpl:GetAttribute("tipo") == "mariposa" then
+			pcall(function()
+				for _, jac in ipairs(jacintos) do
+					for _, e in ipairs(jac.mariposas) do
+						local novo = rig.makeMariposaMesh(tpl)
+						local vis = e.m.visible
+						setVisible(e.m, false)
+						e.m.model:Destroy()
+						e.m = novo
+						if not vis then setVisible(novo, false) end
+					end
+				end
+			end)
+		end
+		if tpl:GetAttribute("tipo") == "lirio_loja" or tpl:GetAttribute("tipo") == "superficie" then
+			pcall(function()   -- enfeites flutuantes perto das margens, onde a água é calma
+				local lirio = tpl:GetAttribute("tipo") == "lirio_loja"
+				for k = 1, lirio and 18 or 22 do
+					local z = R(ZMIN + 8, ZMAX - 8)
+					local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * hwAt(z) * R(0.6, 0.92)
+					if H(x, z) < -0.8 then rig.deitarNaAgua(tpl, x, z, lirio and R(1.0, 1.6) or R(1.2, 2.2), plantFolder) end
+					if k % 6 == 0 then task.wait() end
+				end
+			end)
+		end
+		if tpl:GetAttribute("tipo") == "borboletas" then
+			pcall(function()   -- borboletas cor-de-rosa voando alto, do tamanho de pássaros
+				local voos = {}
+				for k = 1, 8 do
+					local m = tpl:Clone()
+					local _, sz = m:GetBoundingBox()
+					local maior = math.max(sz.X, sz.Y, sz.Z)
+					if maior > 0.01 then m:ScaleTo(m:GetScale() * (1.1 * S) / maior) end
+					m.Parent = world
+					voos[#voos + 1] = {m = m, zc = R(-120, 120), r = R(8, 22), h = R(7, 15), ph = R(0, TAU), v = R(0.12, 0.25)}
+				end
+				RunService.Heartbeat:Connect(function()
+					local tt0 = os.clock()
+					for _, b in ipairs(voos) do
+						local a = tt0 * b.v + b.ph
+						local z = b.zc + math.sin(a * 0.6) * 25
+						local p = V(cxAt(z) + math.cos(a) * b.r, b.h + math.sin(tt0 * 1.7 + b.ph) * 0.8, z + math.sin(a) * b.r * 0.4)
+						b.m:PivotTo(CFrame.new(W(p)) * CFrame.Angles(0, -a, math.sin(tt0 * 9 + b.ph) * 0.15))
+					end
+				end)
+			end)
 		end
 		if tpl:GetAttribute("tipo") == "chul" then
 			local okC, novoC = pcall(rig.makeChulMesh, tpl)
@@ -2297,7 +2468,7 @@ dGo.MouseButton1Click:Connect(function() startGame(false) end)
 dTitle.MouseButton1Click:Connect(toTitle)
 
 -- ================================================================ foto
-local RAIO = {nohu = 3, urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
+local RAIO = {jacinto = 2.5, mariposa = 0.4, nohu = 3, urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
 local function entPos(e)
 	if e.sp == "chul" then
 		if camera.CFrame.Position.Y > 0 then return e.headPos end
@@ -2360,7 +2531,7 @@ local function takePhoto()
 		cTxt.Text = info.t
 		cOk.Text = novo and "Guardar no caderno" or "Fechar"
 		-- o retrato: uma cópia do modelo dentro do cartão
-		local src = best.m and best.m.model
+		local src = (best.m and best.m.model) or best.retrato
 		if src then
 			local clone = src:Clone()
 			clone.Parent = vp
@@ -2427,7 +2598,7 @@ local function doBite()
 	local hp = headPos()
 	local hit, hd = nil, 2.6
 	for _, e in ipairs(ents) do
-		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.m.visible then
+		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.sp ~= "mariposa" and e.m.visible then
 			local d = (e.pos - hp).Magnitude
 			local r = 1.8
 			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" and e.kid then r = 1.5 elseif e.sp == "gulmar" then r = 2.2 end
@@ -3120,6 +3291,66 @@ local function updateCreatures(dt, t)
 				pose(e.m, CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(e.pitch, 0, 0))
 			end
 		end
+	end
+	-- Jacintos-Palácio: a guarnição de Mariposas-lança patrulha, pousa e defende o palácio
+	local picadas = 0
+	for _, jac in ipairs(jacintos) do
+		if jac.colonia then
+			jac.cool = jac.cool - dt
+			jac.ataque = math.max(0, jac.ataque - dt)
+			local dxp, dzp = pl.pos.X - jac.x, pl.pos.Z - jac.z
+			if dxp * dxp + dzp * dzp < 3.5 * 3.5 and pl.pos.Y > -2 then jac.ataque, jac.alvo = 8, "rafael" end
+			local hp = chul.headPos
+			if hp then
+				local dxc, dzc = hp.X - jac.x, hp.Z - jac.z
+				if dxc * dxc + dzc * dzc < 7 * 7 then
+					jac.ataque, jac.alvo = 8, "chul"
+					if jac.cool <= 0 then   -- a titã é repelida e dá meia-volta
+						jac.cool = 40
+						chul.dir = -chul.dir
+						if (V(jac.x, 0, jac.z) - pl.pos).Magnitude < 40 then once("mariposa_chul", "A Chulnogroth invadiu a fortaleza: as Mariposas-lança se aglomeram e picam até a titã recuar.", 7) end
+					end
+				end
+			end
+			local base = V(jac.x, 0, jac.z)
+			for _, e in ipairs(jac.mariposas) do
+				local alvo, vel
+				e.troca = e.troca - dt
+				if e.troca <= 0 then e.troca, e.pousa = R(6, 16), rnd() < 0.35 end
+				if jac.ataque > 0 then
+					e.modo = "ataque"
+					local cen = (jac.alvo == "chul" and hp) or (pl.pos + V(0, 0.7, 0))
+					local a = t * 4 + e.ph * 6.3
+					alvo, vel = cen + V(math.cos(a) * 1.3, math.sin(t * 3 + e.ph * 9) * 0.6, math.sin(a) * 1.3), 7
+					if jac.alvo == "rafael" and (e.pos - cen).Magnitude < 2.2 then picadas = picadas + 1 end
+				elseif e.pousa then
+					e.modo, alvo, vel = "pousada", base + e.poso, 1.5
+				else
+					e.modo = "patrulha"
+					local a = t * 0.8 + e.ph * 6.3
+					local r = 1.2 + 0.8 * math.sin(e.ph * 19)
+					alvo, vel = base + V(math.cos(a) * r, 1.7 + math.sin(t * 0.7 + e.ph * 7) * 0.9, math.sin(a) * r), 2.5
+				end
+				local d = alvo - e.pos
+				local dist = d.Magnitude
+				if dist > 0.01 then e.pos = e.pos + d / dist * math.min(dist, vel * dt) end
+				local hor = math.sqrt(d.X * d.X + d.Z * d.Z)
+				if hor > 0.05 and e.modo ~= "pousada" then e.yaw = e.yaw + ((((math.atan2(d.X, d.Z) - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 6) end
+				local vis = (W(e.pos) - camP).Magnitude < 70 * S
+				setVisible(e.m, vis)
+				if vis then
+					if e.m.mesh then rig.animarMariposa(e.m, e, t) end
+					pose(e.m, CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0))
+				end
+			end
+		end
+	end
+	if picadas > 0 and state == "jogo" and not obs.on then
+		pl.vida = pl.vida - math.min(4, picadas * 0.8) * dt
+		pl.hurtT = math.max(pl.hurtT, 0.25)
+		pl.poison = math.max(pl.poison, 1.5)
+		once("mariposa", "Picadas! A guarnição de Mariposas-lança defende o Jacinto-Palácio. Afaste-se.", 5)
+		if pl.vida <= 0 then die("Picado pela guarnição de um Jacinto-Palácio. Nem todo palácio é uma iguaria.") end
 	end
 end
 

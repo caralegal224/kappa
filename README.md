@@ -82,6 +82,8 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Cúpula-do-lodo (domo, antenas em chicote, franja de patas, cauda com cercos; anda, pasta e se fecha) | 72845660998855 | ~27 mil |
 | Soberana do Pântano (procedural: raízes em labirinto, caule com arcos, folhas em pares, buquês de florzinhas, flor-coroa, vagens, folhas flutuantes) | 83606086239502 | ~48 mil |
 | Nohu (macho com jardim e cortina procedurais, pescoço, cabeça, nadadeiras serrilhadas; fêmea de pescoço de cobra) | 132500643897764 | ~95 mil (os dois) |
+| Jacinto-Palácio (procedural: torre de 64 folhas, espiga de 110 flores, hastes laterais, bocas de ninho, boias, raízes plumosas; 3,15 m acima da água) | 89371863232933 | ~28 mil |
+| Mariposa-lança (corpo esculpido, pernas articuladas, asas abertas que se dobram ao pousar) | 121795574959430 | ~4,5 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.
