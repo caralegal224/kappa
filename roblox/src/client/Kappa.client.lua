@@ -580,8 +580,13 @@ end
 local CAULE, RAIZ, FOLHA_S, FLOR = Color3.fromRGB(28, 40, 28), Color3.fromRGB(52, 28, 50), Color3.fromRGB(40, 84, 40), Color3.fromRGB(196, 92, 200)
 local nSob = 0
 local soberanasPos = {}
+local sobFolder = Instance.new("Folder")   -- as Soberanas provisórias (peças simples) ficam juntas, para sumir
+sobFolder.Name = "SoberanasProvisorias"    -- quando o modelo esculpido carregar
+sobFolder.Parent = world
+local pastaPlantas = plantFolder
+plantFolder = sobFolder
 for i = 0, 40 do
-	if nSob >= 16 then break end
+	if nSob >= 10 then break end
 	local z = ZMIN + 10 + (i / 40) * (ZMAX - ZMIN - 20) + R(-3, 3)
 	local side = (i % 2 == 1) and 1 or -1
 	local x = cxAt(z) + side * hwAt(z) * R(0.42, 0.7)
@@ -618,9 +623,10 @@ for i = 0, 40 do
 		for q = 1, 4 do   -- folhas flutuando em volta
 			staticPart("cyl", V(0.05, 1.3, 1.3), FOLHA_S, at(x + R(-3, 3), 0.04, z + R(-3, 3)) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Grass)
 		end
-		fixedEnts[#fixedEnts + 1] = {sp = "soberana", pos = crown}
+		fixedEnts[#fixedEnts + 1] = {sp = "soberana", pos = V(x, 5, z)}
 	end
 end
+plantFolder = pastaPlantas
 -- Miriofilo de Gavinhas no leito
 for i = 1, 260 do
 	local z = R(ZMIN + 5, ZMAX - 5)
@@ -1473,6 +1479,39 @@ task.spawn(function()
 			end)
 			if not okC2 then showErr("Aviso (modelo da Cúpula-do-lodo): " .. tostring(errC2)) end
 		end
+		if tpl:GetAttribute("tipo") == "soberana" then
+			-- Soberana do Pântano esculpida: y = 0 do modelo é a linha d'água (raízes até -7,3 m, flor a ~10 m)
+			local okS, errS = pcall(function()
+				local _, sz0 = tpl:GetBoundingBox()
+				local alturaM = 17.27
+				local modelos = {}
+				for n, sp in ipairs(soberanasPos) do
+					local esc = 0.85 + ((n * 37) % 10) / 40
+					local m = tpl:Clone()
+					m:ScaleTo(m:GetScale() * (alturaM * esc * S) / sz0.Y)
+					m:PivotTo(CFrame.new(sp.X * S, 0, sp.Z * S) * CFrame.Angles(0, n * 2.1, 0))
+					local cf, sz = m:GetBoundingBox()
+					m:PivotTo(m:GetPivot() + Vector3.new(0, -7.31 * esc * S - (cf.Position.Y - sz.Y / 2), 0))
+					m.Parent = world
+					modelos[#modelos + 1] = {m, sp}
+					task.wait()
+				end
+				sobFolder:Destroy()
+				-- só desenha as Soberanas perto da câmera
+				task.spawn(function()
+					while true do
+						local cp = camera.CFrame.Position / S
+						for _, q in ipairs(modelos) do
+							local dx, dz = q[2].X - cp.X, q[2].Z - cp.Z
+							local perto = dx * dx + dz * dz < 120 * 120
+							if (q[1].Parent ~= nil) ~= perto then q[1].Parent = perto and world or nil end
+						end
+						task.wait(1)
+					end
+				end)
+			end)
+			if not okS then showErr("Aviso (modelo da Soberana): " .. tostring(errS)) end
+		end
 		if tpl:GetAttribute("tipo") == "chul" then
 			local okC, novoC = pcall(rig.makeChulMesh, tpl)
 			if okC and novoC then
@@ -1603,16 +1642,6 @@ task.spawn(function()
 				refreshCell(c)
 			end
 			if n % 60 == 0 then task.wait() end
-		end
-		if #pend > 0 then
-			for _, sp in ipairs(soberanasPos) do
-				for _ = 1, 2 do
-					local a0 = R(0, TAU)
-					local m = pendurar(pend[math.floor(rnd() * #pend) + 1], sp.X + math.cos(a0) * R(1, 2.5), sp.Z + math.sin(a0) * R(1, 2.5), -0.2, R(2, 3.8))
-					partesDe(m)
-				end
-				task.wait()
-			end
 		end
 	end)
 	for _, tpl in ipairs(pasta:GetChildren()) do

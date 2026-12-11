@@ -308,13 +308,13 @@ const lirioPts=[];
 }
 // --- Soberanas do Pântano: plantas aquáticas gigantes (lâmina do dossiê): caules escuros e finos
 // sobem emaranhados do leito até acima da água, onde ficam a coroa de folhas e as flores roxas
-const soberanas=[];
+const soberanas=[],sobGrupos=[];
 {
   const caule=M(0x1c281c),raiz=M(0x341c32),folha=M(0x285428),flor=M(0xc45cc8);
   const cyl=new THREE.CylinderGeometry(1,1,1,6),leafG=new THREE.SphereGeometry(1,8,4),flG=new THREE.SphereGeometry(.22,6,4),padG=new THREE.CylinderGeometry(.65,.65,.04,9);
   const seg=(g,a,b,r,mat)=>{const d=b.clone().sub(a),L=d.length();if(L<.01)return;const m=new THREE.Mesh(cyl,mat);m.scale.set(r,L,r);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());g.add(m);};
   let n=0;
-  for(let i=0;i<=40&&n<16;i++){
+  for(let i=0;i<=40&&n<10;i++){
     const z=ZMIN+10+i/40*(ZMAX-ZMIN-20)+R(-3,3),side=i%2?1:-1,x=cxAt(z)+side*hwAt(z)*R(.42,.7),h=H(x,z);
     if(h>=-2.5)continue;n++;
     const g=new THREE.Group();const top=R(5,7),crown=V(x+R(-.5,.5),top,z+R(-.5,.5));
@@ -326,7 +326,7 @@ const soberanas=[];
     for(let l=0;l<6;l++){const a0=l/6*TAU+R(0,.5);const lf=new THREE.Mesh(leafG,folha);lf.scale.set(1.8,.09,.55);lf.position.set(crown.x+Math.cos(a0)*1.6,crown.y+R(-.6,.2),crown.z+Math.sin(a0)*1.6);lf.rotation.y=-a0;lf.rotation.z=R(-.45,-.15);g.add(lf);}
     for(let f=0;f<3;f++){const c=crown.clone().add(V(R(-.8,.8),R(.2,.8),R(-.8,.8)));for(let q=0;q<3;q++){const fl=new THREE.Mesh(flG,flor);fl.position.copy(c).add(V(R(-.3,.3),R(-.1,.2),R(-.3,.3)));g.add(fl);}}
     for(let q=0;q<4;q++){const pd=new THREE.Mesh(padG,folha);pd.position.set(x+R(-3,3),.05,z+R(-3,3));g.add(pd);}
-    scene.add(g);soberanas.push(crown);
+    scene.add(g);soberanas.push(V(x,5,z));sobGrupos.push({g,x,z});
   }
 }
 
@@ -669,6 +669,11 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
   asas.forEach(a=>{const g=asaEsculpida(P);if(!g)return;g.position.copy(a.obj.position);g.rotation.copy(a.obj.rotation);g.visible=a.obj.visible;scene.remove(a.obj);a.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='cupula_glb.js';sc.onload=()=>lerGlb(window.CUPULA_GLB,gl=>{try{const P=pecasGlb(gl);
   cupulas.forEach(c=>{const g=cupulaEsculpida(P);if(!g)return;g.position.copy(c.obj.position);g.rotation.copy(c.obj.rotation);g.visible=c.obj.visible;scene.remove(c.obj);c.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
+// Soberana do Pântano esculpida: y = 0 do modelo é a linha d'água (raízes até -7,3 m, flor a ~10 m)
+{const sc=document.createElement('script');sc.src='soberana_glb.js';sc.onload=()=>lerGlb(window.SOBERANA_GLB,gl=>{try{const P=pecasGlb(gl);
+  const nomes=['Raizes','Caule','Folhas','FolhasAgua','Flores','Vagens'];if(!nomes.every(n=>P[n]))return;
+  sobGrupos.forEach((q,n)=>{const g=new THREE.Group();nomes.forEach(nm=>g.add(new THREE.Mesh(P[nm].g,P[nm].mat)));
+    g.scale.setScalar(.85+((n*37)%10)/40);g.position.set(q.x,0,q.z);g.rotation.y=n*2.1;scene.remove(q.g);q.g=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
   tambores.forEach(tb=>{const g=tamborEsculpido(P);if(!g)return;g.position.copy(tb.obj.position);g.rotation.copy(tb.obj.rotation);g.visible=tb.obj.visible;scene.remove(tb.obj);tb.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
 const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
@@ -1177,7 +1182,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};
