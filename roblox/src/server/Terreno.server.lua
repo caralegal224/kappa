@@ -160,7 +160,7 @@ local MODELOS = {
 	{id = 132329658813849, tipo = "rafael"},
 	{id = 136181930550215, tipo = "tambor"},
 	{id = 91389887040236, tipo = "gulmar"},
-	{id = 136219661470772, tipo = "chul"},
+	{id = 99914574822932, tipo = "chul"},
 	{id = 79052198141408, tipo = "threll"},
 	{id = 111340987548839, tipo = "broad"},
 	{id = 96601893167552, tipo = "urfa"},
@@ -170,9 +170,11 @@ local MODELOS = {
 	{id = 132500643897764, tipo = "nohu"},
 	{id = 89371863232933, tipo = "jacinto"},
 	{id = 121795574959430, tipo = "mariposa"},
-	{id = 71779943541568, tipo = "blundrith"},
+	{id = 108916333070025, tipo = "blundrith"},
+	{id = 110220222925331, tipo = "glorm"},
 	{id = 15524357856, tipo = "lirio_loja"}, -- "Lily" (Creator Store), flutuando perto das margens
 	{id = 449666652, tipo = "grama"}, -- "short grass" (Creator Store), nas margens
+	{id = 290276836, tipo = "caule"}, -- "Stem" (Creator Store): caules saindo da água rasa nas margens
 	{id = 646309370, tipo = "borboletas"}, -- "Animated Butterfly" (Creator Store), no céu; as asas batem pelo jogo
 	{id = 1789103495, tipo = "vitoria"}, -- vitória-régia (Creator Store) em parte do tapete
 	{id = 9069605580, tipo = "raiz"}, -- raízes que pendem sob o tapete e as Soberanas

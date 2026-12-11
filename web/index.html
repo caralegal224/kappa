@@ -183,6 +183,7 @@ const ESP=[
  {id:'nohu',n:'Nohu',s:'Nohochklao caseyii',t:'Herbívoro gigante que flutua quase submerso, com os pulmões no topo da carapaça. O macho, do tamanho de um barco, carrega um jardim de orquídeas e uma cortina de plantas onde os Thrells se abrigam; a fêmea, de até 2 m, é uma predadora ágil de pescoço de cobra.'},
  {id:'jacinto',n:'Jacinto-Palácio',s:'Palatornia turrita',t:'Uma planta em forma de torre que se ergue três metros acima do tapete. Muitas são uma iguaria rica em energia; outras escondem uma guarnição de Mariposas-lança, com ninhos construídos dentro da planta.'},
  {id:'mariposa',n:'Mariposa-lança',s:'Phalangopteris custodia',t:'Descendente da monarca. Vive em grandes grupos sem rainha dentro do Jacinto-Palácio e o defende com a própria vida, mordendo e picando com peças bucais de seringa e ovipositores farpados.'},
+ {id:'glorm',n:'Glorm',s:'Necrochelus parksihuii',t:'O maior dos carniceiros: quase do comprimento do Rafael e meia tonelada mais pesado, peito largo e patas curtas de hipopótamo, e quase tão feroz quanto um. Esconde-se sob as cortinas de raízes. Com o enorme bico curvo, força as carcaças blindadas e abre caminho para a Gulmar e o Blundrith.'},
  {id:'blundrith',n:'Blundrith',s:'Siphonopodus baleii',t:'Descendente dos Triops, parecido com uma centopeia de 5,5 m. Detritívoro: come os restos que os necrófagos maiores deixam. Na floração, rasga o tapete com a ponta afiada da cauda e estende um tubo respiratório.'},
  {id:'lirio',n:'Lírio-Lança',s:'Hastillium inundata',t:'Brotos que perfuram a vegetação com uma ponta endurecida e abrem folhas do tamanho de pratos. Em anos calmos, cobre o rio por dezenas de quilômetros e causa o túmulo verde.'}
 ];
@@ -497,8 +498,8 @@ function nohuFemeaEsc(P){const nomes=['FCasco','FPescoco1','FPescoco2','FCabeca'
   g.userData={esc:true,n1,n2,cab,nad};return g;}
 function animarNohuMacho(obj,t,e){const u=obj.userData,w=t*.6+e.ph;
   u.nad.forEach(([n,sx,fr])=>{const f=fr?w:w+1.2;n.rotation.set(0,sx*Math.sin(f)*.3,sx*Math.cos(f)*(fr?.22:.15));});
-  const pasta=Math.pow(Math.max(0,Math.sin(t*.25+e.ph)),2);
-  u.pesc.rotation.set(.12*pasta+.04*Math.sin(t*.4),Math.sin(t*.18+e.ph)*.25,0);u.cab.rotation.set(.25*pasta,Math.sin(t*.3)*.15,0);
+  const sobe=e.subir||0,pasta=Math.pow(Math.max(0,Math.sin(t*.25+e.ph)),2)*(1-sobe);
+  u.pesc.rotation.set(.12*pasta+.04*Math.sin(t*.4)-.3*sobe,Math.sin(t*.18+e.ph)*.25*(1-.6*sobe),0);u.cab.rotation.set(.25*pasta+.12*sobe,Math.sin(t*.3)*.15,0);
   u.jaw.rotation.x=pasta*Math.max(0,Math.sin(t*2.4))*.25;u.cortina.rotation.set(Math.sin(t*.5+e.ph)*.03,0,Math.sin(t*.37)*.03);}
 function animarNohuFemea(obj,t,e,dt){const u=obj.userData;e.w=(e.w||0)+dt*(e.estado==='caca'?7:3.5);const w=e.w;
   u.nad.forEach(([n,sx,fr])=>{const f=fr?w:w+1.5;n.rotation.set(0,sx*Math.sin(f)*.45,sx*Math.cos(f)*.3);});
@@ -631,7 +632,7 @@ function chulEsculpida(P){
   const need=['Corpo','Pescoco1','Pescoco2','Pescoco3','Cabeca','Mandibula','CoxaFE','CanelaFE','CoxaFD','CanelaFD','CoxaTE','CanelaTE','CoxaTD','CanelaTD'];if(!need.every(n=>P[n]))return null;
   const mesh=(n,piv)=>{const m=new THREE.Mesh(P[n].g,P[n].mat);if(piv)m.position.sub(piv);return m;};
   const g=new THREE.Group();g.add(mesh('Corpo'));
-  const PV=[V(0,4.6,4.5),V(0,5.9,6.5),V(0,7.1,8.1),V(0,7.9,9.4)],J0=V(0,7.55,10.1);
+  const PV=[V(0,4.6,4.5),V(0,5.9,6.5),V(0,7.1,8.1),V(0,7.9,9.4)],J0=V(0,7.44,9.65);   // J0: canto da boca, sob a borda do bico superior
   const nomes=['Pescoco1','Pescoco2','Pescoco3','Cabeca'];let parent=g,prevP=V(0,0,0);const seg=[];
   for(let i=0;i<4;i++){const gr=new THREE.Group();gr.position.copy(PV[i]).sub(prevP);gr.add(mesh(nomes[i],PV[i]));parent.add(gr);seg.push(gr);parent=gr;prevP=PV[i];}
   const jaw=new THREE.Group();jaw.position.copy(J0).sub(PV[3]);jaw.add(mesh('Mandibula',J0));seg[3].add(jaw);
@@ -672,10 +673,13 @@ function animarChul(obj,t,dt,bed,pastando){
   u.pernas.forEach((pn,i)=>{const ph=(i===0||i===3)?0:Math.PI;pn.coxa.rotation.x=Math.sin(u.step+ph)*.16;pn.canela.rotation.x=Math.max(0,Math.cos(u.step+ph))*.22;});
   // de tempos em tempos ergue o pescoço num arco alto e olha em volta; no resto do tempo os olhos ficam
   // pouco acima da água; ao pastar, a boca desce até a superfície (realimentação sobre o quadro anterior)
-  u.ciclo=(u.ciclo||0)+dt;const erguer=pastando?(u.ciclo%30)<5:(u.ciclo%26)<9;
+  u.ciclo=(u.ciclo||0)+dt;let erguer=pastando?(u.ciclo%30)<5:(u.ciclo%26)<9;
+  // mergulho: de vez em quando (e sempre que as Mariposas-lança atacam) ela afunda a cabeça
+  u.mergulhoT=Math.max(0,(u.mergulhoT||0)-dt);u.mergulho=lerp(u.mergulho||0,u.mergulhoT>0?1:0,Math.min(1,dt*1.2));if(u.mergulho>.05)erguer=false;
   u.arco=lerp(u.arco||0,erguer?1:0,Math.min(1,dt*.45));const arco=u.arco;
   let ref=u.olho,alvo=lerp(.6+.12*Math.sin(t*.25),3.4,arco);if(pastando&&arco<.5){ref=u.boca;alvo=.02;}
-  if(u.iniciada){const erro=ref.getWorldPosition(_tmpV).y-alvo;u.theta=clamp(u.theta+clamp(erro*.5,-.4,.4)*dt,-.85,1.3);}
+  if(u.mergulho>.05){ref=u.olho;alvo=lerp(alvo,-1.5,u.mergulho);}
+  if(u.iniciada){const erro=ref.getWorldPosition(_tmpV).y-alvo,rap=1+2*u.mergulho;u.theta=clamp(u.theta+clamp(erro*.5*rap,-.4*rap,.4*rap)*dt,-.85,1.3);}
   u.iniciada=true;
   const yaw=(pastando?Math.sin(t*.45)*.35:Math.sin(t*.2)*.12)*(1-arco)+arco*Math.sin(t*.3)*.55,aceno=(pastando?Math.sin(t*1.1)*.08:0)*(1-arco);
   const parts=[lerp(.6,1.3,arco),.25,lerp(.15,-.55,arco)],total=u.theta*(parts[0]+parts[1]+parts[2]);
@@ -713,6 +717,8 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
   jacintos.forEach(j=>{const g=new THREE.Group();nomes.forEach(n=>g.add(new THREE.Mesh(P[n].g,P[n].mat)));g.position.set(j.x,0,j.z);g.rotation.y=R(0,TAU);scene.remove(j.obj);j.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='mariposa_glb.js';sc.onload=()=>lerGlb(window.MARIPOSA_GLB,gl=>{try{const P=pecasGlb(gl);
   jacintos.forEach(j=>j.mariposas.forEach(e=>{const g=mariposaEsc(P);if(!g)return;g.position.copy(e.obj.position);scene.remove(e.obj);e.obj=g;scene.add(g);}));}catch(err){console.warn(err);}});document.body.appendChild(sc);}
+{const sc=document.createElement('script');sc.src='glorm_glb.js';sc.onload=()=>lerGlb(window.GLORM_GLB,gl=>{try{const P=pecasGlb(gl);
+  glorms.forEach(e=>{const g=glormEsc(P);if(!g)return;g.visible=e.obj.visible;scene.remove(e.obj);e.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='blundrith_glb.js';sc.onload=()=>lerGlb(window.BLUNDRITH_GLB,gl=>{try{const P=pecasGlb(gl);
   blundriths.forEach(e=>{const g=blundrithEsc(P);if(!g)return;scene.remove(e.obj);e.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
@@ -772,20 +778,91 @@ const urfas=[[1,true,V(0,0,0)],[1,true,V(4,0,-3.5)],[.85,true,V(-3.5,0,3)],[.85,
 soberanas.forEach(p=>ents.push({sp:'soberana',pos:p,alive:true,fixed:true}));
 // Blundriths: centopeias de 5,5 m que andam pelo leito como um trem de carga (cada peça segue a trilha da cabeça)
 const blundriths=[-70,40].map(z0=>{const x0=cxAt(z0),g=new THREE.Group();for(let k=0;k<6;k++){const b=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),M(0xd9c9c0));b.scale.set(.5,.2,.5);b.position.set(0,.45,2.2-k*.9);g.add(b);}scene.add(g);
-  const e={sp:'blundrith',obj:g,pos:V(x0,H(x0,z0),z0),yaw:0,trilha:[],alive:true,alvo:V(x0,0,z0+10),estado:'anda',respT:R(10,30),passo:0,lift:0};for(let i=0;i<=60;i++)e.trilha.push(V(x0,e.pos.y,z0-i*.12));ents.push(e);return e;});
+  const e={sp:'blundrith',obj:g,pos:V(x0,H(x0,z0),z0),yaw:0,ph:R(0,TAU),trilha:[],alive:true,alvo:V(x0,0,z0+10),estado:'anda',respT:R(10,30),passo:0,lift:0};for(let i=0;i<=60;i++)e.trilha.push(V(x0,e.pos.y,z0-i*.12));ents.push(e);return e;});
 function blundrithEsc(P){const nomes=['Cabeca','Cauda','Sifao'];for(let i=1;i<=14;i++){const n=String(i).padStart(2,'0');nomes.push('Seg'+n,'Pernas'+n);}if(!nomes.every(n=>P[n]))return null;
   const raiz=new THREE.Group();const pecas=[];const mk=(n,z,pivY)=>{const gr=new THREE.Group();const m=new THREE.Mesh(P[n].g,P[n].mat);m.position.set(0,0,-z);gr.add(m);raiz.add(gr);return gr;};
   pecas.push({g:mk('Cabeca',2.62),z:2.62});
   for(let i=1;i<=14;i++){const n=String(i).padStart(2,'0'),z=2.2-(i-1)*.36,g=mk('Seg'+n,z);const pg=new THREE.Group();pg.position.set(0,.3,0);const pm=new THREE.Mesh(P['Pernas'+n].g,P['Pernas'+n].mat);pm.position.set(0,-.3,-z);pg.add(pm);g.add(pg);pecas.push({g,z,pernas:pg});}
   const cauda=mk('Cauda',-2.6);pecas.push({g:cauda,z:-2.6});const sg=new THREE.Group();sg.position.set(0,.47,-.28);const sm=new THREE.Mesh(P.Sifao.g,P.Sifao.mat);sm.position.set(0,-.47,2.88);sg.add(sm);cauda.add(sg);   // sifão com a base no pivô (z do modelo -2,88)
   raiz.userData={esc:true,pecas,sifao:sg};return raiz;}
-function trilhaEm(tr,s){const f=s/.12;const i=Math.floor(f);if(i>=tr.length-1)return tr[tr.length-1].clone();if(i<0)return tr[0].clone();return tr[i].clone().lerp(tr[i+1],f-i);}
+// com "cab" (a posição atual da cabeça), o trecho entre ela e o último ponto guardado entra na conta:
+// o corpo desliza contínuo em vez de pular de ponto em ponto
+function trilhaEm(tr,s,cab){if(cab){const l0=cab.distanceTo(tr[0]);if(s<=l0)return l0>1e-4?cab.clone().lerp(tr[0],s/l0):cab.clone();s-=l0;}const f=s/.12;const i=Math.floor(f);if(i>=tr.length-1)return tr[tr.length-1].clone();if(i<0)return tr[0].clone();return tr[i].clone().lerp(tr[i+1],f-i);}
 function poseBlundrith(e,t,anda){const u=e.obj.userData,n=u.pecas.length,pts=[];
-  u.pecas.forEach((pc,j)=>{const p=trilhaEm(e.trilha,2.62-pc.z);const k=(j-(n-7))/7;if(e.lift>0&&k>0)p.y+=e.lift*(k*k*(3-2*k));pts.push(p);});
+  const amt=e.andaAmt||0;
+  u.pecas.forEach((pc,j)=>{const p=trilhaEm(e.trilha,2.62-pc.z,e.pos);const k=(j-(n-7))/7;if(e.lift>0&&k>0)p.y+=e.lift*(k*k*(3-2*k));pts.push(p);});
   u.pecas.forEach((pc,j)=>{const a=pts[Math.max(0,j-1)],b=pts[Math.min(n-1,j+1)],d=a.clone().sub(b);if(d.lengthSq()<1e-6)d.set(Math.sin(e.yaw),0,Math.cos(e.yaw));
-    pc.g.position.copy(pts[j]);pc.g.position.y+=anda?Math.sin(t*3+j*.6)*.015:0;pc.g.lookAt(pts[j].clone().add(d));
-    if(pc.pernas)pc.pernas.rotation.x=anda?Math.sin(e.passo-j*.65)*.35:0;});
+    pc.g.position.copy(pts[j]);pc.g.lookAt(pts[j].clone().add(d));
+    // ondulação: uma onda lateral suave corre da cabeça à cauda; o corpo sobe e desce de leve
+    const onda=e.passo*.35-j*.45;pc.g.translateX(Math.sin(onda)*.05*amt);pc.g.translateY(Math.sin(e.passo*.5+j*.6)*.012*amt);pc.g.rotateY(Math.cos(onda)*.06*amt);pc.g.rotateZ(Math.sin(onda)*.03*amt);
+    // onda metacrônica nas pernas, com volta mais rápida que a ida
+    if(pc.pernas){const fs=e.passo-j*.55;pc.pernas.rotation.x=(Math.sin(fs)+.25*Math.sin(2*fs))*.3*amt;}});
   u.sifao.rotation.x=Math.min(1,e.lift/1.5)*Math.PI/2;e.pontaCauda=pts[n-1];e.pts=pts;}
+// Glorm: o maior dos carniceiros; esconde-se sob as raízes, abre as carcaças blindadas e não tolera o Rafael
+function makeGlormProv(){const g=new THREE.Group();g.rotation.order='YXZ';const pele=0x24414c;
+  const el=(sx,sy,sz,x,y,z,c)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),M(c));m.scale.set(sx,sy,sz);m.position.set(x,y,z);g.add(m);};
+  el(1.6,.95,2.3,0,1.5,-.1,pele);el(.65,.55,.8,0,1.65,2.9,pele);el(.28,.25,.45,0,1.5,3.9,0xdccaa0);
+  [[-1.25,1.4],[1.25,1.4],[-1.2,-1.6],[1.2,-1.6]].forEach(([x,z])=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(.4,.42,1.3,8),M(pele));l.position.set(x,.6,z);g.add(l);});return g;}
+function glormEsc(P){const need=['Corpo','Cabeca','Mandibula','CoxaFE','CanelaFE','CoxaFD','CanelaFD','CoxaTE','CanelaTE','CoxaTD','CanelaTD','Cauda'];if(!need.every(n=>P[n]))return null;
+  const mesh=(n,piv)=>{const m=new THREE.Mesh(P[n].g,P[n].mat);if(piv)m.position.sub(piv);return m;};
+  const g=new THREE.Group();g.rotation.order='YXZ';g.add(mesh('Corpo'));
+  const H0=V(0,1.5,2.55),J0=V(0,1.32,2.85);
+  const head=new THREE.Group();head.position.copy(H0);head.add(mesh('Cabeca',H0));g.add(head);
+  const jaw=new THREE.Group();jaw.position.copy(J0).sub(H0);jaw.add(mesh('Mandibula',J0));head.add(jaw);
+  const pernas=[['FE',V(-1.12,1.25,1.3),V(-1.3,.62,1.42)],['FD',V(1.12,1.25,1.3),V(1.3,.62,1.42)],['TE',V(-1.08,1.2,-1.55),V(-1.26,.6,-1.72)],['TD',V(1.08,1.2,-1.55),V(1.26,.6,-1.72)]].map(([n,Sp,K])=>{
+    const coxa=new THREE.Group();coxa.position.copy(Sp);coxa.add(mesh('Coxa'+n,Sp));g.add(coxa);
+    const canela=new THREE.Group();canela.position.copy(K).sub(Sp);canela.add(mesh('Canela'+n,K));coxa.add(canela);return {coxa,canela};});
+  const T0=V(0,1.15,-2.35),cauda=new THREE.Group();cauda.position.copy(T0);cauda.add(mesh('Cauda',T0));g.add(cauda);
+  g.userData={esc:true,head,jaw,pernas,cauda,H0,step:0};return g;}
+// passada pesada de hipopótamo (pares em diagonal); a cabeça espreita, rasga carcaças, ou ameaça com o bico escancarado
+function animarGlorm(obj,t,dt,e){const u=obj.userData,amp=clamp((e.vel||0)/1.2,0,1.4);
+  if((e.vel||0)>.05)u.step+=dt*(1.2+2.4*amp);
+  u.pernas.forEach((pn,i)=>{const ph=(i===0||i===3)?0:Math.PI;pn.coxa.rotation.x=Math.sin(u.step+ph)*.28*Math.min(1,amp);pn.canela.rotation.x=-Math.max(0,Math.cos(u.step+ph))*.35*Math.min(1,amp);});
+  u.cauda.rotation.y=Math.sin(u.step*.5+t*.3)*.15;
+  let pitch=.05+Math.sin(t*.4+e.ph)*.04,yaw=Math.sin(t*.25+e.ph)*.2,jaw=.02,puxa=0;
+  if(e.estado==='come'){const c=t*2.2+e.ph;pitch=.42+Math.sin(c)*.12;yaw=Math.sin(c*.5)*.25;jaw=Math.max(0,Math.sin(c+1.6))*.45;puxa=Math.max(0,-Math.sin(c))*.15;}
+  else if(e.estado==='ameaca'){pitch=-.12;yaw=Math.sin(t*6)*.05;jaw=.62;}
+  else if(e.estado==='ataca'){const k=clamp(e.atkT/.9,0,1);pitch=.1-.15*k;yaw=0;jaw=k>.35?.6:.02;}
+  else if(e.estado==='esconde'){pitch=.18+Math.sin(t*.3+e.ph)*.03;yaw=Math.sin(t*.15+e.ph)*.35;}
+  u.pitch=lerp(u.pitch==null?pitch:u.pitch,pitch,Math.min(1,dt*5));u.yawH=lerp(u.yawH==null?yaw:u.yawH,yaw,Math.min(1,dt*4));
+  u.jawA=lerp(u.jawA||0,jaw,Math.min(1,dt*(jaw<(u.jawA||0)?14:6)));   // fecha rápido, abre devagar
+  u.head.position.set(u.H0.x,u.H0.y,u.H0.z-puxa);u.head.rotation.set(u.pitch,u.yawH,0);u.jaw.rotation.x=u.jawA;
+  return Math.abs(Math.sin(u.step))*.03*Math.min(1,amp);}
+const glorms=[1,2].map(k=>{let home=null;const sob=soberanas.length?soberanas[(k*3)%soberanas.length]:null;
+  if(sob)for(let i=0;i<20;i++){const q=V(sob.x+R(-6,6),0,sob.z+R(-6,6));if(H(q.x,q.z)<-2.8){home=q;break;}}
+  if(!home){const p=waterPoint(.5,-3);home=V(p.x,0,p.z);}
+  const obj=makeGlormProv();scene.add(obj);
+  const e={sp:'glorm',obj,pos:V(home.x,H(home.x,home.z),home.z),home,alvo:home.clone(),yaw:R(0,TAU),ph:R(0,TAU),alive:true,estado:'esconde',t:R(10,40),cool:0,atkT:0,vel:0};ents.push(e);return e;});
+function atualizarGlorms(dt,t,flor){
+  glorms.forEach(e=>{e.t-=dt;e.cool=Math.max(0,e.cool-dt);let alvo=null,vel=.7;const dp=Math.hypot(pl.pos.x-e.pos.x,pl.pos.z-e.pos.z),naAgua=pl.mode==='agua'&&pl.pos.y<-.6&&pl.pos.y<e.pos.y+4;   // dp: no plano; naAgua: mergulhado e perto da altura dele
+    let carc=null;if(carcG.visible){let md=70;carcG.children.forEach(c=>{const d=c.position.distanceTo(e.pos);if(d<md){md=d;carc=c;}});}
+    if((e.estado==='ameaca'||e.estado==='ataca')&&(state!=='jogo'||obs.on)){e.estado='ronda';e.t=3;}
+    if(e.estado==='ameaca'){vel=0;if(e.t<=0){if(dp<6&&naAgua){e.estado='ataca';e.atkT=.9;e.golpe=true;}else{e.estado='ronda';e.t=4;}}}
+    else if(e.estado==='ataca'){e.atkT-=dt;alvo=pl.pos;vel=3.6;
+      if(e.golpe&&e.atkT<.35){e.golpe=false;if(dp<3.4&&naAgua){pl.vida-=14;pl.hurtT=.6;once('glorm_ataque','O Glorm investiu! Quase tão feroz quanto um hipopótamo: não chegue perto do esconderijo dele.',6);if(pl.vida<=0)die('Esmagado pelo bico de um Glorm. O maior dos carniceiros não divide o território.');}}
+      if(e.atkT<=0){e.estado='ronda';e.t=4;e.cool=6;}}
+    else if(dp<6.5&&naAgua&&e.cool<=0&&state==='jogo'&&!obs.on){e.estado='ameaca';e.t=1.4;once('glorm_ameaca','Um Glorm escancara o bico: é um aviso. Afaste-se!',5);}
+    else if(carc){const cp=carc.position;if(Math.hypot(cp.x-e.pos.x,cp.z-e.pos.z)>3){e.estado='vaiCarcaca';alvo=cp;}
+      else{e.estado='come';vel=0;e.yawAlvo=Math.atan2(cp.x-e.pos.x,cp.z-e.pos.z);if(dp<25)once('glorm_come','O Glorm força a carcaça blindada com o bico. Depois dele vêm a Gulmar e o Blundrith.',7);}}
+    else if(e.estado==='esconde'){if(e.t<=0){e.estado='ronda';e.t=R(25,45);let p=waterPoint(.5,-2.5);if(p.distanceTo(e.home)>45)p=e.home.clone().add(V(R(-15,15),0,R(-15,15)));e.alvo=V(p.x,0,p.z);}alvo=e.home;}
+    else{if(e.estado!=='ronda'){e.estado='ronda';e.t=R(20,40);}
+      if(e.t<=0){e.estado='esconde';e.t=R(30,60);}else if(Math.hypot(e.alvo.x-e.pos.x,e.alvo.z-e.pos.z)<1.5){const p=e.home.clone().add(V(R(-25,25),0,R(-25,25)));e.alvo=V(p.x,0,p.z);}
+      alvo=e.alvo;}
+    e.vel=0;
+    if(alvo){const dx=alvo.x-e.pos.x,dz=alvo.z-e.pos.z;if(Math.hypot(dx,dz)>.6){e.yaw+=((((Math.atan2(dx,dz)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*(vel>2?3:.9));
+      const nx=e.pos.x+Math.sin(e.yaw)*vel*dt,nz=e.pos.z+Math.cos(e.yaw)*vel*dt;
+      if(H(nx,nz)<-1.8){e.pos.x=nx;e.pos.z=nz;e.vel=vel;}else{e.yaw+=dt*1.5;if(e.estado==='ronda')e.alvo=V(e.home.x,0,e.home.z);}}}
+    else if(e.yawAlvo!=null)e.yaw+=((((e.yawAlvo-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*1.5);
+    if(e.estado==='ameaca')e.yaw+=((((Math.atan2(pl.pos.x-e.pos.x,pl.pos.z-e.pos.z)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*4);
+    sairObst(e.pos,1.4);contornaChul(e.pos,2);e.pos.y=lerp(e.pos.y,chaoPes(e.pos.x,e.pos.z,e.yaw,1.2,1.4)-.05,Math.min(1,dt*3));
+    const dc=e.pos.distanceTo(camera.position);e.obj.visible=dc<90;
+    if(e.obj.visible){const bob=e.obj.userData.esc?animarGlorm(e.obj,t,dt,e):0,bal=e.estado==='come'?Math.sin(t*2.2+e.ph)*.03:0;
+      e.obj.position.set(e.pos.x,e.pos.y+bob,e.pos.z);e.obj.rotation.set(.04+bal,e.yaw,0);}
+    // ninguém atravessa o Glorm (corpo como elipse, mais a cabeça)
+    e.obj.updateMatrixWorld(true);const p=e.obj.worldToLocal(pl.pos.clone());
+    if(p.y>-.6&&p.y<3.2){const dx=p.x/2.15,dz=(p.z+.1)/2.85,dd=Math.hypot(dx,dz);if(dd<1&&dd>1e-4){p.x=dx/dd*2.15;p.z=dz/dd*2.85-.1;}
+      const q=V(p.x,0,p.z);sairCapsula(q,V(0,0,2.3),V(0,0,4.2),1.2);p.x=q.x;p.z=q.z;const w=e.obj.localToWorld(p);pl.pos.x=w.x;pl.pos.z=w.z;}
+    if(dp<14)once('glorm','Um Glorm, o maior dos carniceiros: quase do tamanho do Rafael, peito largo e patas de hipopótamo. Esconde-se sob as cortinas de raízes.',7);});}
 // Jacintos-Palácio: torres de 3 m sobre o tapete; metade abriga uma colônia de Mariposas-lança
 const jacintos=[];
 for(let k=1;k<=6;k++){for(let tent=0;tent<12;tent++){const z=-125+k*38+R(-8,8),x=cxAt(z)+(k%2===0?1:-1)*hwAt(z)*R(.2,.55);if(H(x,z)>=-1.6)continue;
@@ -930,7 +1007,7 @@ $('dGo').onclick=()=>startGame(true,false);$('dTitle').onclick=()=>{$('dead').cl
 // =============================================================== foto
 function photoMode(on){if(on){camYawOff=0;camPitch=obs.on?.32+camPitch:.32;state='foto';$('hud').classList.add('hide');$('photoUI').classList.remove('hide');}else{if(obs.on){obs.yaw+=camYawOff;camYawOff=0;camPitch=clamp(camPitch-.32,-1.1,1.1);}state='jogo';$('photoUI').classList.add('hide');$('hud').classList.remove('hide');}}
 $('bPhoto').onclick=()=>photoMode(true);$('bShotX').onclick=()=>photoMode(false);$('bShot').onclick=()=>takePhoto();
-const RAIO={blundrith:2,jacinto:2.5,mariposa:.4,nohu:3,urfa:2,threll:.35,broad:.7,cupula:1,gulmar:1.1,tambor:1.4,asa:1.3,chul:8,soberana:5,lirio:1.6};
+const RAIO={glorm:2.6,blundrith:2,jacinto:2.5,mariposa:.4,nohu:3,urfa:2,threll:.35,broad:.7,cupula:1,gulmar:1.1,tambor:1.4,asa:1.3,chul:8,soberana:5,lirio:1.6};
 function entPos(e){if(e.sp==='chul')return camera.position.y>0&&e.headPos?e.headPos.clone():e.obj.position.clone().add(V(0,4.5,0));return e.fixed?e.pos:e.obj?e.obj.getWorldPosition(new THREE.Vector3()):e.pos;}
 function takePhoto(){
   sfx('shot');const f=$('flash');f.style.transition='none';f.style.opacity=.9;requestAnimationFrame(()=>{f.style.transition='opacity .5s';f.style.opacity=0;});
@@ -952,7 +1029,7 @@ function headPos(){const f=V(Math.sin(pl.yaw),0,Math.cos(pl.yaw));return pl.pos.
 function doBite(){
   if(pl.biteT>0)return;pl.biteT=.55;pl.bite=.3;sfx('bite');
   const hp=headPos();let hit=null,hd=2.6;
-  for(const e of ents){if(!e.alive||e.fixed||e.sp==='asa'||e.sp==='chul'||e.sp==='urfa'||e.sp==='nohu'||e.sp==='mariposa'||e.sp==='blundrith'||(e.obj&&!e.obj.visible))continue;const p=entPos(e);const d=p.distanceTo(hp);const r=e.sp==='tambor'?3:e.sp==='cupula'?2.3:e.kid?1.5:e.sp==='gulmar'?2.2:1.8;if(d<r&&d<hd){hd=d;hit=e;}}
+  for(const e of ents){if(!e.alive||e.fixed||e.sp==='asa'||e.sp==='chul'||e.sp==='urfa'||e.sp==='nohu'||e.sp==='mariposa'||e.sp==='blundrith'||e.sp==='glorm'||(e.obj&&!e.obj.visible))continue;const p=entPos(e);const d=p.distanceTo(hp);const r=e.sp==='tambor'?3:e.sp==='cupula'?2.3:e.kid?1.5:e.sp==='gulmar'?2.2:1.8;if(d<r&&d<hd){hd=d;hit=e;}}
   if(hit){
     if(hit.sp==='tambor'){hit.hp-=15;sfx('crunch');hit.cool=1;toast(hit.hp<=0?'A Tambor-mordedora recua, ferida.':'Na água, a mordida de Rafael é a mais forte do pântano.',3);if(hit.hp<=0){hit.flee=8;hit.hp=30;}return;}
     if(hit.sp==='cupula'){hit.hp--;sfx('crunch');if(hit.hp>0){toast('A carapaça racha. Mais uma mordida.',2);return;}}
@@ -1144,6 +1221,7 @@ function updateCreatures(dt,t){
     u.segs.forEach((s,i)=>{s.rotation.x=(i===0?-.15:-.02)+reach*.2+Math.sin(t*.6+i)*.02;});
     u.legs.forEach((l,i)=>{l.rotation.x=Math.sin(t*1.2+(i===0||i===3?0:Math.PI))*.18;});hw=u.head.getWorldPosition(new THREE.Vector3());}
   chul.headPos=hw;
+  chul.mergT=(chul.mergT==null?R(30,60):chul.mergT)-dt;if(chul.mergT<=0){chul.mergT=R(45,90);u.mergulhoT=Math.max(u.mergulhoT||0,R(4,7));}   // mergulho ocasional da cabeça
   chul.clearT-=dt;if(chul.clearT<=0&&bloom>0){chul.clearT=.6;clearAround(hw.x,hw.z,5,40);}
   if(chul.obj.position.distanceTo(pl.pos)<14)once('chul','Uma Chulnogroth, a titã de Kappa. Ao pastar, ela abre o tapete, e salva quem está preso embaixo sem perceber.',6);
   // empurrão do corpo da titã
@@ -1187,10 +1265,10 @@ function updateCreatures(dt,t){
   {let picadas=0;
   jacintos.forEach(j=>{if(!j.colonia)return;j.cool-=dt;j.ataque=Math.max(0,j.ataque-dt);
     if(Math.hypot(pl.pos.x-j.x,pl.pos.z-j.z)<3.5&&pl.pos.y>-2){j.ataque=8;j.alvo='rafael';}
-    const hp=chul.headPos;if(hp&&Math.hypot(hp.x-j.x,hp.z-j.z)<7){j.ataque=8;j.alvo='chul';if(j.cool<=0){j.cool=40;chul.dir=-chul.dir;if(Math.hypot(pl.pos.x-j.x,pl.pos.z-j.z)<40)once('mariposa_chul','A Chulnogroth invadiu a fortaleza: as Mariposas-lança se aglomeram e picam até a titã recuar.',7);}}
+    const hp=chul.headPos;if(hp&&Math.hypot(hp.x-j.x,hp.z-j.z)<7){j.ataque=8;j.alvo='chul';chul.obj.userData.mergulhoT=Math.max(chul.obj.userData.mergulhoT||0,5);if(j.cool<=0){j.cool=40;chul.dir=-chul.dir;if(Math.hypot(pl.pos.x-j.x,pl.pos.z-j.z)<40)once('mariposa_chul','A Chulnogroth invadiu a fortaleza: as Mariposas-lança se aglomeram e picam até a titã recuar.',7);}}
     const base=V(j.x,0,j.z);
     j.mariposas.forEach(e=>{let alvo,vel;e.troca-=dt;if(e.troca<=0){e.troca=R(6,16);e.pousa=rnd()<.35;}
-      if(j.ataque>0){e.modo='ataque';const cen=(j.alvo==='chul'&&hp)?hp.clone():pl.pos.clone().add(V(0,.7,0)),a=t*4+e.ph*6.3;alvo=cen.add(V(Math.cos(a)*1.3,Math.sin(t*3+e.ph*9)*.6,Math.sin(a)*1.3));vel=7;
+      if(j.ataque>0){e.modo='ataque';const cen=(j.alvo==='chul'&&hp)?V(hp.x,Math.max(hp.y,.7),hp.z):pl.pos.clone().add(V(0,.7,0)),a=t*4+e.ph*6.3;alvo=cen.add(V(Math.cos(a)*1.3,Math.sin(t*3+e.ph*9)*.6,Math.sin(a)*1.3));vel=7;
         if(j.alvo==='rafael'&&e.pos.distanceTo(pl.pos)<2.6)picadas++;}
       else if(e.pousa){e.modo='pousada';alvo=base.clone().add(e.poso);vel=1.5;}
       else{e.modo='patrulha';const a=t*.8+e.ph*6.3,r=1.2+.8*Math.sin(e.ph*19);alvo=base.clone().add(V(Math.cos(a)*r,1.7+Math.sin(t*.7+e.ph*7)*.9,Math.sin(a)*r));vel=2.5;}
@@ -1207,8 +1285,9 @@ function updateCreatures(dt,t){
     if(e.estado==='respira'){e.respiraT-=dt;e.lift=lerp(e.lift,clamp(-e.pos.y-.6,0,2.6),Math.min(1,dt*.8));if(e.pontaCauda&&e.lift>1)clearAround(e.pontaCauda.x,e.pontaCauda.z,2,25);if(e.respiraT<=0){e.estado='anda';e.respT=R(35,55);}}
     else{e.lift=lerp(e.lift,0,Math.min(1,dt*.8));
       if(dl<1.5){if(e.estado==='vaiRespirar'&&e.pos.y<-3.4){e.estado='anda';e.respT=0;}else if(e.estado==='vaiRespirar'){e.estado='respira';e.respiraT=12;if(e.pos.distanceTo(pl.pos)<30)once('blundrith_resp','Um Blundrith prendeu o fôlego até não ter escolha: rasga o tapete com a ponta da cauda e estende o tubo respiratório.',7);}else{const p=waterPoint(.6,-2.5);e.alvo=V(p.x,0,p.z);}}
-      else{anda=true;e.yaw+=((((Math.atan2(dx,dz)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*.6);const v=FASES[fase].id==='aberto'?.45:.7;
-        e.pos.x+=Math.sin(e.yaw)*v*dt;e.pos.z+=Math.cos(e.yaw)*v*dt;e.pos.y=H(e.pos.x,e.pos.z);e.passo+=dt*6;if(e.pos.distanceTo(e.trilha[0])>.12){e.trilha.unshift(e.pos.clone());if(e.trilha.length>62)e.trilha.pop();}}}
+      else{anda=true;e.yaw+=((((Math.atan2(dx,dz)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*.6);const v=(FASES[fase].id==='aberto'?.45:.7)*(.85+.15*Math.sin(t*.7+(e.ph||0)));e.v=lerp(e.v||0,v,Math.min(1,dt*.8));
+        e.pos.x+=Math.sin(e.yaw)*e.v*dt;e.pos.z+=Math.cos(e.yaw)*e.v*dt;e.pos.y=lerp(e.pos.y,H(e.pos.x,e.pos.z),Math.min(1,dt*4));if(e.pos.distanceTo(e.trilha[0])>.12){e.trilha.unshift(e.pos.clone());if(e.trilha.length>62)e.trilha.pop();}}}
+    if(!anda)e.v=lerp(e.v||0,0,Math.min(1,dt*1.5));e.andaAmt=lerp(e.andaAmt||0,anda?1:0,Math.min(1,dt*1.5));e.passo+=dt*9*(e.v||0);
     const vis=e.pos.distanceTo(camera.position)<90;e.obj.visible=vis;
     if(e.obj.userData.esc){if(vis)poseBlundrith(e,t,anda);if(e.pts)e.pts.forEach(q=>{const c=q.clone().add(V(0,.42,0)),off=pl.pos.clone().sub(c),l=off.length();if(l<1.1&&l>.01)pl.pos.copy(c.add(off.multiplyScalar(1.1/l)));});}
     else{e.obj.position.copy(e.pos);e.obj.rotation.y=e.yaw;}
@@ -1217,20 +1296,27 @@ function updateCreatures(dt,t){
   nohus.forEach(e=>{
     if(e.macho){e.ph+=dt*.012;const tz=e.zc+Math.sin(e.ph)*40,ax=cxAt(tz)+Math.sin(e.ph*3)*2,dx=ax-e.pos.x,dz=tz-e.pos.z,dl=Math.hypot(dx,dz);
       if(dl>.5){const st=Math.min(dl,.6*dt);e.pos.x+=dx/dl*st;e.pos.z+=dz/dl*st;const ya=Math.atan2(dx,dz);e.yaw+=((((ya-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*.4);}
-      e.pos.y=.02*Math.sin(t*.5+e.ph*9);e.obj.position.copy(e.pos);e.obj.rotation.set(0,e.yaw,.015*Math.sin(t*.4));
+      // quase submerso, com o jardim na linha d'água; de tempos em tempos sobe, ergue o pescoço e respira
+      e.arT=(e.arT==null?R(20,40):e.arT)-dt;if(e.arT<=0&&!e.respira)e.respira=R(7,10);if(e.respira){e.respira-=dt;if(e.respira<=0){e.respira=0;e.arT=R(40,70);}}
+      e.subir=lerp(e.subir||0,e.respira?1:0,Math.min(1,dt*.35));
+      e.pos.y=lerp(-.75,.02,e.subir)+.02*Math.sin(t*.5+e.ph*9);e.obj.position.copy(e.pos);e.obj.rotation.set(-.04*e.subir,e.yaw,.015*Math.sin(t*.4));
+      if(e.respira&&e.subir>.8&&e.pos.distanceTo(pl.pos)<25)once('nohu_ar','O Nohu sobe e ergue o pescoço: os pulmões ficam no topo da carapaça, e ele precisa vir à tona para respirar.',7);
       const dc=e.pos.distanceTo(camera.position);e.obj.visible=dc<150;if(e.obj.userData.esc&&dc<90)animarNohuMacho(e.obj,t,e);
       e.clearT-=dt;if(e.clearT<=0&&bloom>0){e.clearT=1;clearAround(e.pos.x+Math.sin(e.yaw)*7.2,e.pos.z+Math.cos(e.yaw)*7.2,3,30);}
       colideNohu(e,pl.pos,.6);if(e.pos.distanceTo(pl.pos)<16)once('nohu','Um Nohu macho, do tamanho de um barco: um jardim de orquídeas no casco e uma cortina de plantas embaixo, onde os Thrells se abrigam.',7);
     }else{const par=e.par;e.cool-=dt;let alvo;
       if(e.estado==='caca'&&e.presa&&e.presa.alive&&e.presa.obj.visible){alvo=e.presa.obj.position.clone();if(alvo.distanceTo(e.pos)<.9){e.presa.alive=false;e.presa.respawn=25;e.estado='segue';e.presa=null;e.cool=8;}}
+      else if(e.estado==='respira'){alvo=V(e.pos.x+Math.sin(e.yaw)*1.5,-.1,e.pos.z+Math.cos(e.yaw)*1.5);if(e.pos.y>-.35)e.respT-=dt;if(e.respT<=0){e.estado='segue';e.arT=R(25,45);}}   // sobe à tona, respira e volta
       else{e.estado='segue';e.presa=null;const a=t*.12+e.ph;alvo=par.pos.clone().add(V(Math.cos(a)*7,-1.6+Math.sin(t*.3)*.5,Math.sin(a)*7));
-        if(e.cool<=0){let melhor=null,md=10;for(const sc of schools){if(sc.c.distanceTo(e.pos)>16)continue;for(const f of sc.fish){if(!f.alive||!f.obj.visible)continue;const dd=f.obj.position.distanceTo(e.pos);if(dd<md){md=dd;melhor=f;}}}
+        e.arT=(e.arT==null?R(15,35):e.arT)-dt;if(e.arT<=0){e.estado='respira';e.respT=3.5;}
+        if(e.cool<=0&&e.estado==='segue'){let melhor=null,md=10;for(const sc of schools){if(sc.c.distanceTo(e.pos)>16)continue;for(const f of sc.fish){if(!f.alive||!f.obj.visible)continue;const dd=f.obj.position.distanceTo(e.pos);if(dd<md){md=dd;melhor=f;}}}
           if(melhor){e.estado='caca';e.presa=melhor;}e.cool=1;}}
       const d=alvo.clone().sub(e.pos),vel=e.estado==='caca'?4.5:1.6,dl=d.length();if(dl>.05)e.pos.addScaledVector(d,Math.min(dl,vel*dt)/dl);
-      e.pos.y=clamp(e.pos.y,H(e.pos.x,e.pos.z)+.4,-.4);colideNohu(par,e.pos,.5);const hor=Math.hypot(d.x,d.z);
+      e.pos.y=clamp(e.pos.y,H(e.pos.x,e.pos.z)+.4,e.estado==='respira'?-.1:-.4);colideNohu(par,e.pos,.5);const hor=Math.hypot(d.x,d.z);
       if(hor>.05)e.yaw+=((((Math.atan2(d.x,d.z)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*3);e.pitch=lerp(e.pitch||0,clamp(-Math.atan2(d.y,Math.max(hor,.1)),-.5,.5),Math.min(1,dt*3));
       const dc=e.pos.distanceTo(camera.position);e.obj.visible=dc<90;if(e.obj.visible){if(e.obj.userData.esc)animarNohuFemea(e.obj,t,e,dt);e.obj.position.copy(e.pos);e.obj.rotation.set(e.pitch,e.yaw,0);}}
   });
+  atualizarGlorms(dt,t);
 }
 
 // =============================================================== mundo: fase, chuva, água, câmera
@@ -1310,7 +1396,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};

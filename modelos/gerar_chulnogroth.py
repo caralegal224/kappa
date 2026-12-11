@@ -16,7 +16,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from escultor import (Ruido, capsule, ellipsoid, esculpir, exportar, flat, hexrgb, mistura, pintar,
+from escultor import (Ruido, box, capsule, ellipsoid, esculpir, exportar, flat, hexrgb, mistura, pintar,
                       smax, smin, sphere, union)
 
 SAIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "saida")
@@ -27,7 +27,7 @@ P0 = np.array([0.0, 4.6, 4.5])
 P1 = np.array([0.0, 5.9, 6.5])
 P2 = np.array([0.0, 7.1, 8.1])
 H = np.array([0.0, 7.9, 9.4])
-J = H + np.array([0.0, -0.35, 0.7])   # pivô da mandíbula
+J = H + np.array([0.0, -0.46, 0.25])  # pivô da mandíbula (canto da boca, logo abaixo da linha da boca)
 RAIOS = [(1.3, 1.08), (1.08, 0.9), (0.9, 0.74)]
 PATAS = {
     "FE": (np.array([-2.55, 3.6, 3.1]), np.array([-2.8, 1.9, 3.3]), np.array([-2.8, 0.0, 3.2])),
@@ -55,8 +55,8 @@ CASCO = DORSO
 CASCO_CLARO = DORSO_CLARO
 SULCO = hexrgb("#a8735c")
 MUSGO = hexrgb("#6f8240")
-BICO = hexrgb("#8e7a76")
-BICO_ESCURO = hexrgb("#66545a")
+BICO = hexrgb("#6a5a58")
+BICO_ESCURO = hexrgb("#3e3336")
 OLHO = hexrgb("#2b6fd2")
 UNHA = hexrgb("#d9cdb6")
 
@@ -163,15 +163,32 @@ def cor_pescoco(i):
 OLHOS = [H + np.array([sx * 0.56, 0.22, 0.75]) for sx in (-1, 1)]
 
 
+BOCA_Y = -0.4                          # linha da boca (borda do bico superior), relativa a H
+
+
+def bico_sup(P):
+    """Bico superior (ranfoteca) sob o snorkel: largo atrás, achatado dos lados, em gancho na ponta.
+    O gancho desce À FRENTE da ponta do bico inferior, como num bico de verdade."""
+    a = flat(lambda r: capsule(r, H + (0, -0.15, 0.9), H + (0, -0.3, 1.75), 0.52, 0.28), P, H + (0, -0.2, 1.3), (0.86, 1, 1))
+    g = flat(lambda r: capsule(r, H + (0, -0.36, 1.82), H + (0, -0.98, 1.84), 0.24, 0.06), P, H + (0, -0.65, 1.83), (0.75, 1, 1))
+    d = smin(a, g, 0.14)
+    return smin(d, capsule(P, H + (0, 0.25, 1.0), H + (0, -0.05, 1.86), 0.09, 0.05), 0.08)   # cúlmen
+
+
+def boca_vazia(P):
+    """Espaço sob a linha da boca, até a face de dentro do gancho: ali se encaixa o bico inferior."""
+    return box(P, H + (0, BOCA_Y - 0.75, 0.8), (0.95, 0.75, 0.75), 0.15)
+
+
 def sdf_cabeca(P):
     d = union([
         capsule(P, H + (0, -0.05, -0.25), H + (0, 0.05, 0.9), 0.78, 0.6),        # crânio alongado
         capsule(P, H + (0, 0.2, 0.7), H + (0, 0.75, 2.0), 0.5, 0.24),             # snorkel que afina
         capsule(P, H + (0, 0.75, 1.95), H + (0, 1.05, 2.55), 0.24, 0.06),          # ponta do "chifre"
-        ellipsoid(P, H + (0, -0.2, 0.95), (0.55, 0.4, 0.55)),                      # focinho sobre a boca
     ], 0.3)
-    d = smin(d, capsule(P, H + (0, -0.45, 1.05), H + (0, -0.5, 1.45), 0.32, 0.12), 0.15)   # bico superior
-    d += 0.03 * np.abs(np.sin((P[..., 2] - H[2]) * 9)) * (P[..., 2] < H[2] + 0.6)          # rugas da nuca
+    d = smin(d, bico_sup(P), 0.2)
+    d = smax(d, -boca_vazia(P), 0.07)                                         # nada abaixo da linha da boca
+    d += 0.03 * np.abs(np.sin((P[..., 2] - H[2]) * 9)) * np.clip((H[2] + 0.6 - P[..., 2]) * 5, 0, 1)   # rugas da nuca
     for o in OLHOS:
         d = smax(d, -sphere(P, o, 0.13), 0.04)
         d = smin(d, sphere(P, o, 0.1), 0.01)
@@ -179,7 +196,6 @@ def sdf_cabeca(P):
     nar = H + np.array([0, 1.02, 2.5])                                   # narinas na ponta do snorkel
     d = smax(d, -sphere(P, nar + (0.06, 0, 0), 0.045), 0.01)
     d = smax(d, -sphere(P, nar + (-0.06, 0, 0), 0.045), 0.01)
-    d = smax(d, -flat(lambda q: capsule(q, J + (0, -0.05, -0.2), J + (0, -0.1, 0.8), 0.32, 0.12), P, J, (0.9, 0.55, 1)), 0.05)  # boca
     return d + 0.02 * rA(P * 1.5) + 0.008 * rC(P)
 
 
@@ -191,19 +207,25 @@ def cor_cabeca(v, n):
         dist = np.linalg.norm(v - o, axis=1)
         c = np.where((dist < 0.105)[:, None], OLHO, c)
         c = np.where((dist < 0.105)[:, None] & (np.abs(np.abs(loc[:, 0]) - 0.655) < 0.02)[:, None], hexrgb("#0c1424"), c)
-    bico = (loc[:, 1] < -0.3) & (loc[:, 2] > 0.85)
-    return np.where(bico[:, None], mistura(BICO, BICO_ESCURO, 0.3 + 0.4 * rB(v * 4)), c)
+    bico = mistura(BICO, BICO_ESCURO, 0.3 + 0.4 * rB(v * 4) + 0.3 * np.clip(-loc[:, 1] - 0.5, 0, 1))
+    return mistura(c, bico, np.clip(1 - (bico_sup(v) - 0.02) / 0.05, 0, 1) * (loc[:, 1] < 0.25))
 
 
 def sdf_mandibula(P):
-    d = flat(lambda q: capsule(q, J + (0, -0.08, -0.25), J + (0, -0.2, 0.75), 0.36, 0.13), P, J + (0, -0.15, 0.25), (0.88, 0.55, 1))
-    return d + 0.01 * rA(P * 2)
+    topo_boca = H[1] + BOCA_Y - 0.04
+    d = flat(lambda q: capsule(q, J + (0, -0.1, -0.05), H + (0, BOCA_Y - 0.24, 1.5), 0.46, 0.17), P, J + (0, -0.2, 0.5), (0.8, 0.75, 1))
+    d = smin(d, capsule(P, H + (0, BOCA_Y - 0.24, 1.42), H + (0, BOCA_Y - 0.1, 1.52), 0.09, 0.05), 0.05)   # ponta que sobe
+    d = smin(d, ellipsoid(P, J + (0, -0.12, 0.0), (0.5, 0.26, 0.32)), 0.12)                          # garganta
+    d = smax(d, P[..., 1] - topo_boca, 0.03)
+    # mais estreito que o bico superior, para ficar por dentro dele
+    d = smax(d, np.abs(P[..., 0]) - (0.55 - 0.33 * np.clip((P[..., 2] - J[2] - 0.2) / 1.0, 0, 1)), 0.04)
+    return d + 0.008 * rA(P * 2)
 
 
 def cor_mandibula(v, n):
-    loc = v - J
+    loc = v - H
     c = mistura(PELE_CLARA, VENTRE, 0.4)
-    return np.where((loc[:, 2] > 0.2)[:, None], mistura(BICO, BICO_ESCURO, 0.35), c)
+    return mistura(c, mistura(BICO, BICO_ESCURO, 0.35), np.clip((loc[:, 2] - 0.75) * 5, 0, 1))
 
 
 # ============================================================================= patas-coluna
@@ -254,8 +276,8 @@ def main():
         print(f"pescoço {i + 1}…")
         partes[f"Pescoco{i + 1}"] = pintar(esculpir(sdf_pescoco(i), lo, hi, 0.035, 11000), cor_pescoco(i))
     print("cabeça…")
-    partes["Cabeca"] = pintar(esculpir(sdf_cabeca, H + (-1.0, -1.1, -1.2), H + (1.0, 1.4, 2.8), 0.022, 22000), cor_cabeca)
-    partes["Mandibula"] = pintar(esculpir(sdf_mandibula, J + (-0.6, -0.65, -0.7), J + (0.6, 0.2, 1.05), 0.02, 4000), cor_mandibula)
+    partes["Cabeca"] = pintar(esculpir(sdf_cabeca, H + (-1.0, -1.15, -1.2), H + (1.0, 1.4, 2.8), 0.02, 22000), cor_cabeca)
+    partes["Mandibula"] = pintar(esculpir(sdf_mandibula, J + (-0.8, -0.75, -0.6), J + (0.8, 0.2, 1.5), 0.018, 5000), cor_mandibula)
     for nome, (S0, K, F) in PATAS.items():
         print("pata", nome, "…")
         lo, hi = np.minimum(S0, K) - 1.3, np.maximum(S0, K) + 1.3

@@ -74,7 +74,7 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Rafael (Ossipteroth) | 132329658813849 | ~74 mil |
 | Grande Tambor-mordedor (pernas em coxa + canela) | 136181930550215 | ~77 mil |
 | Gulmar (pescoço e cabeça articulados; filhotes usam o mesmo modelo a 35%) | 91389887040236 | ~53 mil |
-| Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, mandíbula que mastiga, patas com joelho) | 136219661470772 | ~147 mil |
+| Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, bico em gancho com o bico inferior encaixado, patas com joelho; afunda a cabeça quando as Mariposas-lança atacam) | 99914574822932 | ~147 mil |
 | Thrells (quatro espécies na mesma escultura: cobre, ferroso, patinado e esmeralda; remos, patas e abdômen animados) | 79052198141408 | ~12 mil cada |
 | Broadthrell (escudo com três olhos, três pares de remos em onda, franjas, abdômen e cauda bifurcada) | 111340987548839 | ~29 mil |
 | Urfa (pelagens cinza e bege; espinhos dos ombros só nos adultos; pernas com joelho, pescoço, cabeça, mandíbula e cauda em dois segmentos) | 96601893167552 | ~55 mil por pelagem |
@@ -84,7 +84,8 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Nohu (macho com jardim e cortina procedurais, pescoço, cabeça, nadadeiras serrilhadas; fêmea de pescoço de cobra) | 132500643897764 | ~95 mil (os dois) |
 | Jacinto-Palácio (procedural: torre de 64 folhas, espiga de 110 flores, hastes laterais, bocas de ninho, boias, raízes plumosas; 3,15 m acima da água) | 89371863232933 | ~28 mil |
 | Mariposa-lança (corpo esculpido, pernas articuladas, asas abertas que se dobram ao pousar) | 121795574959430 | ~4,5 mil |
-| Blundrith (14 segmentos que seguem a trilha da cabeça, pernas em onda, cauda que se ergue e sifão) | 71779943541568 | ~36 mil |
+| Blundrith (14 segmentos que seguem a trilha da cabeça, pernas em onda, cauda que se ergue e sifão; cores mais escuras) | 108916333070025 | ~36 mil |
+| Glorm (bico em gancho e bico inferior que abre por baixo dele, patas curtas de hipopótamo com joelho, cauda) | 110220222925331 | ~90 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.

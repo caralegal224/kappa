@@ -96,10 +96,11 @@ local function chaoPes(x, z, yaw, hx, hz)
 end
 -- obstáculos (taboas, juncos, árvores, rochas) numa grade de 4 m: ninguém atravessa as plantas
 local obst = {}
-local function addObst(x, z, r)
+-- topo (opcional): altura do alto do obstáculo; quem passa por cima dele (nadando) não é barrado
+local function addObst(x, z, r, topo)
 	local k = math.floor(x / 4) .. "," .. math.floor(z / 4)
 	obst[k] = obst[k] or {}
-	table.insert(obst[k], {x, z, r})
+	table.insert(obst[k], {x, z, r, topo})
 end
 local function sairObst(pos, r)
 	local cx, cz = math.floor(pos.X / 4), math.floor(pos.Z / 4)
@@ -111,7 +112,7 @@ local function sairObst(pos, r)
 					local dx, dz = pos.X - o[1], pos.Z - o[2]
 					local d = math.sqrt(dx * dx + dz * dz)
 					local m = o[3] + r
-					if d < m and d > 1e-3 then pos = Vector3.new(o[1] + dx / d * m, pos.Y, o[2] + dz / d * m) end
+					if d < m and d > 1e-3 and (not o[4] or pos.Y < o[4]) then pos = Vector3.new(o[1] + dx / d * m, pos.Y, o[2] + dz / d * m) end
 				end
 			end
 		end
@@ -135,6 +136,7 @@ local ESP = {
 	{id = "jacinto", n = "Jacinto-Palácio", s = "Palatornia turrita", t = "Uma planta em forma de torre que se ergue três metros acima do tapete. Muitas são uma iguaria rica em energia; outras escondem uma guarnição de Mariposas-lança, com ninhos construídos dentro da planta."},
 	{id = "mariposa", n = "Mariposa-lança", s = "Phalangopteris custodia", t = "Descendente da monarca. Vive em grandes grupos sem rainha dentro do Jacinto-Palácio e o defende com a própria vida, mordendo e picando com peças bucais de seringa e ovipositores farpados."},
 	{id = "blundrith", n = "Blundrith", s = "Siphonopodus baleii", t = "Descendente dos Triops, parecido com uma centopeia de 5,5 m. Detritívoro: come os restos que os necrófagos maiores deixam. Na floração, rasga o tapete com a ponta afiada da cauda e estende um tubo respiratório."},
+	{id = "glorm", n = "Glorm", s = "Necrochelus parksihuii", t = "O maior dos carniceiros: quase do comprimento do Rafael e meia tonelada mais pesado, peito largo e patas curtas de hipopótamo, e quase tão feroz quanto um. Esconde-se sob as cortinas de raízes. Com o enorme bico curvo, força as carcaças blindadas e abre caminho para a Gulmar e o Blundrith."},
 	{id = "lirio", n = "Lírio-Lança", s = "Hastillium inundata", t = "Brotos que perfuram a vegetação com uma ponta endurecida e abrem folhas do tamanho de pratos. Em anos calmos, cobre o rio e causa o túmulo verde."},
 }
 local ESPmap = {}
@@ -488,7 +490,8 @@ task.spawn(function()
 					local bottom = cf.Position.Y - sz.Y / 2
 					m:PivotTo(m:GetPivot() + Vector3.new(0, (gmin - alt * 0.12) * S - bottom, 0))
 					m.Parent = plantFolder
-					if gmin > -1.6 then addObst(x, z, math.max(sz.X, sz.Z) / S * 0.42) end
+					-- todas barram a passagem (no leito também), menos para quem nada por cima delas
+					addObst(x, z, math.max(sz.X, sz.Z) / S * 0.42, gmin - alt * 0.12 + sz.Y / S + 0.2)
 				end)
 			end
 			if k % 6 == 0 then task.wait() end
@@ -890,6 +893,23 @@ for k, z0 in ipairs({-70, 40}) do
 	blundriths[#blundriths + 1] = e
 	ents[#ents + 1] = e
 end
+-- dois Glorms, cada um com o esconderijo sob as raízes de uma Soberana (ou num poço fundo)
+rig.glorms = {}
+for k = 1, 2 do
+	local home
+	local sob = soberanasPos[(k * 3) % math.max(1, #soberanasPos) + 1]
+	if sob then
+		for _ = 1, 20 do
+			local q = sob + V(R(-6, 6), 0, R(-6, 6))
+			if H(q.X, q.Z) < -2.8 then home = V(q.X, 0, q.Z) break end
+		end
+	end
+	if not home then local p = waterPoint(0.5, -3) home = V(p.X, 0, p.Z) end
+	local e = {sp = "glorm", m = rig.makeGlormProv(), pos = V(home.X, H(home.X, home.Z), home.Z), home = home, alvo = home, yaw = R(0, TAU), ph = R(0, TAU),
+		alive = true, estado = "esconde", t = R(10, 40), cool = 0, atkT = 0}
+	rig.glorms[#rig.glorms + 1] = e
+	ents[#ents + 1] = e
+end
 local asas = {}
 for k = 1, 6 do
 	local e = {sp = "asa", m = rig.makeAsa(), ph = R(0, TAU), r = R(10, 25), h = R(6, 14), zc = R(-120, 120), sp2 = R(0.08, 0.16), alive = true, pos = V(0, 10, 0), yaw = 0}
@@ -1062,7 +1082,7 @@ end
 -- Chulnogroth esculpida: pescoço em três segmentos (curva como uma tromba) e patas-coluna
 rig.CHUL_CENTROS = {
 	Corpo = V(0.005, 4.093, -0.648), Pescoco1 = V(-0.002, 5.133, 5.387), Pescoco2 = V(0.002, 6.418, 7.214), Pescoco3 = V(0.003, 7.420, 8.671),
-	Cabeca = V(-0.005, 8.043, 10.192), Mandibula = V(0.002, 7.439, 10.229),
+	Cabeca = V(-0.004, 7.930, 10.192), Mandibula = V(0.001, 7.216, 10.103),
 	CoxaFE = V(-2.609, 2.835, 3.161), CanelaFE = V(-2.801, 1.303, 3.245), CoxaFD = V(2.612, 2.839, 3.151), CanelaFD = V(2.800, 1.300, 3.242),
 	CoxaTE = V(-2.567, 2.768, -3.348), CanelaTE = V(-2.754, 1.285, -3.356), CoxaTD = V(2.560, 2.756, -3.353), CanelaTD = V(2.749, 1.282, -3.357),
 }
@@ -1073,7 +1093,7 @@ rig.CHUL_PATAS = {
 function rig.makeChulMesh(tpl)
 	local m, idx = buildRig(tpl, rig.CHUL_CENTROS, "Corpo", "Cabeca", "ChulnogrothEsculpida")
 	m.piv = {OFF(0, 4.6, 4.5), OFF(0, 5.9, 6.5), OFF(0, 7.1, 8.1), OFF(0, 7.9, 9.4)}   -- P0, P1, P2, cabeça
-	m.Jpiv = OFF(0, 7.55, 10.1)
+	m.Jpiv = OFF(0, 7.44, 9.65)   -- canto da boca, logo abaixo da borda do bico superior
 	m.seg = {idx.Pescoco1, idx.Pescoco2, idx.Pescoco3, idx.Cabeca}
 	m.loc = {}
 	for i = 1, 4 do m.loc[i] = m.piv[i]:Inverse() * m.base[m.seg[i]] end
@@ -1106,14 +1126,20 @@ function rig.animarChul(m, t, dt, bed, pastando, andando)
 	m.ciclo = (m.ciclo or 0) + dt
 	local erguer = (m.ciclo % 26) < 9
 	if pastando then erguer = (m.ciclo % 30) < 5 end
+	-- mergulho: de vez em quando (e sempre que as Mariposas-lança atacam) ela afunda a cabeça
+	m.mergulhoT = math.max(0, (m.mergulhoT or 0) - dt)
+	m.mergulho = lerp(m.mergulho or 0, (m.mergulhoT > 0) and 1 or 0, math.min(1, dt * 1.2))
+	if m.mergulho > 0.05 then erguer = false end
 	m.arco = lerp(m.arco or 0, erguer and 1 or 0, math.min(1, dt * 0.45))
 	local arco = m.arco
 	local agua = (0.1 - bed) * S                       -- altura da superfície no espaço do modelo (studs)
 	local ref, alvo = m.eyeOff, lerp(0.6 + 0.12 * math.sin(t * 0.25), 3.4, arco)
 	if pastando and arco < 0.5 then ref, alvo = m.headOff, 0.02 end
+	if m.mergulho > 0.05 then ref, alvo = m.eyeOff, lerp(alvo, -1.5, m.mergulho) end
 	if ref then
 		local erro = (ref.Position.Y - agua) / S - alvo
-		m.theta = clamp(m.theta + clamp(erro * 0.5, -0.4, 0.4) * dt, -0.85, 1.3)
+		local rapido = 1 + 2 * m.mergulho
+		m.theta = clamp(m.theta + clamp(erro * 0.5 * rapido, -0.4 * rapido, 0.4 * rapido) * dt, -0.85, 1.3)
 	end
 	local yaw = (pastando and math.sin(t * 0.45) * 0.35 or math.sin(t * 0.2) * 0.12) * (1 - arco) + arco * math.sin(t * 0.3) * 0.55
 	local aceno = (pastando and math.sin(t * 1.1) * 0.08 or 0) * (1 - arco)
@@ -1476,10 +1502,11 @@ function rig.animarNohuMacho(m, t, e)
 		local f = frente and w or (w + 1.2)
 		setAnim(m, n[1], CFrame.Angles(0, sx * math.sin(f) * 0.3, sx * math.cos(f) * (frente and 0.22 or 0.15)))
 	end
-	local pasta = math.max(0, math.sin(t * 0.25 + e.ph)) ^ 2
-	local cfN = m.Npiv * CFrame.Angles(0.12 * pasta + 0.04 * math.sin(t * 0.4), math.sin(t * 0.18 + e.ph) * 0.25, 0)
+	local sobe = e.subir or 0
+	local pasta = math.max(0, math.sin(t * 0.25 + e.ph)) ^ 2 * (1 - sobe)
+	local cfN = m.Npiv * CFrame.Angles(0.12 * pasta + 0.04 * math.sin(t * 0.4) - 0.3 * sobe, math.sin(t * 0.18 + e.ph) * 0.25 * (1 - 0.6 * sobe), 0)
 	m.offs[m.neck] = cfN * m.locN
-	local hcf = cfN * (m.Npiv:Inverse() * m.Hpiv) * CFrame.Angles(0.25 * pasta, math.sin(t * 0.3) * 0.15, 0)
+	local hcf = cfN * (m.Npiv:Inverse() * m.Hpiv) * CFrame.Angles(0.25 * pasta + 0.12 * sobe, math.sin(t * 0.3) * 0.15, 0)
 	m.offs[m.head] = hcf * m.locH
 	m.offs[m.jaw] = hcf * (m.Hpiv:Inverse() * m.Jpiv) * CFrame.Angles(pasta * math.max(0, math.sin(t * 2.4)) * 0.25, 0, 0) * m.locJ
 	setAnim(m, m.cortina, CFrame.Angles(math.sin(t * 0.5 + e.ph) * 0.03, 0, math.sin(t * 0.37) * 0.03))
@@ -1590,8 +1617,15 @@ function rig.makeBlundrithMesh(tpl)
 	m.locS = OFF(0, rig.BLU.ALT + 0.05, -2.88):Inverse() * m.base[m.sifao]
 	return m
 end
--- ponto da trilha a uma distância s (m) atrás da cabeça (a trilha guarda um ponto a cada 0,12 m)
-function rig.trilhaEm(tr, s)
+-- ponto da trilha a uma distância s (m) atrás da cabeça (a trilha guarda um ponto a cada 0,12 m);
+-- com "cab" (a posição atual da cabeça), o trecho entre ela e o último ponto guardado entra na conta,
+-- e o corpo desliza contínuo em vez de pular de ponto em ponto
+function rig.trilhaEm(tr, s, cab)
+	if cab then
+		local l0 = (cab - tr[1]).Magnitude
+		if s <= l0 then return (l0 > 1e-4) and cab:Lerp(tr[1], s / l0) or cab end
+		s = s - l0
+	end
 	local f = s / 0.12 + 1
 	local i = math.floor(f)
 	if i >= #tr then return tr[#tr] end
@@ -1604,8 +1638,9 @@ function rig.poseBlundrith(e, t, anda)
 	local n = #m.pecas
 	local pts = {}
 	local zh = m.pecas[1][2]
+	local amt = e.andaAmt or 0
 	for j, pc in ipairs(m.pecas) do
-		local p = rig.trilhaEm(e.trilha, zh - pc[2])
+		local p = rig.trilhaEm(e.trilha, zh - pc[2], e.pos)
 		local k = (j - (n - 7)) / 7
 		if e.lift > 0 and k > 0 then p = p + V(0, e.lift * (k * k * (3 - 2 * k)), 0) end
 		pts[j] = p
@@ -1615,10 +1650,14 @@ function rig.poseBlundrith(e, t, anda)
 		local d = a - b
 		if d.Magnitude < 1e-3 then d = V(math.sin(e.yaw), 0, math.cos(e.yaw)) end
 		local cf = CFrame.lookAt(W(pts[j]), W(pts[j] + d)) * CFrame.Angles(0, math.pi, 0)   -- frente para +Z local
-		cf = cf * CFrame.new(0, math.sin(t * 3 + j * 0.6) * 0.015 * S * (anda and 1 or 0), 0)
+		-- ondulação: uma onda lateral suave corre da cabeça à cauda, e o corpo sobe e desce de leve
+		local onda = e.passo * 0.35 - j * 0.45
+		cf = cf * CFrame.new(math.sin(onda) * 0.05 * S * amt, math.sin(e.passo * 0.5 + j * 0.6) * 0.012 * S * amt, 0) * CFrame.Angles(0, math.cos(onda) * 0.06 * amt, math.sin(onda) * 0.03 * amt)
 		m.offs[pc[1]] = cf * pc.loc
 		if pc[3] then
-			local sw = anda and math.sin(e.passo - j * 0.65) * 0.35 or 0
+			-- onda metacrônica: cada par de pernas um pouco atrás do anterior, com volta mais rápida que a ida
+			local fase = e.passo - j * 0.55
+			local sw = (math.sin(fase) + 0.25 * math.sin(2 * fase)) * 0.3 * amt
 			m.offs[pc[3]] = cf * OFF(0, rig.BLU.ALT - 0.12, 0) * CFrame.Angles(sw, 0, 0) * OFF(0, -(rig.BLU.ALT - 0.12), 0) * pc.locP
 		end
 		if j == n then
@@ -1628,6 +1667,119 @@ function rig.poseBlundrith(e, t, anda)
 		end
 	end
 	e.pts = pts
+end
+-- ---------------------------------------------------------------- grama e caules da loja, no chão de verdade
+-- o tufo é medido depois de escalado: o chão (raio no terreno) sob o centro e os quatro cantos; em
+-- encosta íngreme desiste, e no plano apoia no ponto mais baixo, afundando um pouco
+function rig.gramaNoChao(tpl, x, z)
+	local m = tpl:Clone()
+	local _, sz = m:GetBoundingBox()
+	if sz.Y < 0.01 then m:Destroy() return false end
+	local alt = R(0.35, 0.7)
+	m:ScaleTo(m:GetScale() * math.min(alt * S / sz.Y, 1.3 * S / math.max(sz.X, sz.Z, 0.01)))
+	m:PivotTo(CFrame.new(x * S, 0, z * S) * CFrame.Angles(0, R(0, TAU), 0))
+	local cf, s2 = m:GetBoundingBox()
+	local gmin, gmax = math.huge, -math.huge
+	for _, q in ipairs({{0, 0}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) do
+		local p = cf * Vector3.new(s2.X * 0.42 * q[1], 0, s2.Z * 0.42 * q[2])
+		local g = chao(p.X / S, p.Z / S)
+		gmin, gmax = math.min(gmin, g), math.max(gmax, g)
+	end
+	if gmax - gmin > 0.22 then m:Destroy() return false end
+	m:PivotTo(m:GetPivot() + Vector3.new(0, (gmin - 0.05) * S - (cf.Position.Y - s2.Y / 2), 0))
+	m.Parent = plantFolder
+	return true
+end
+-- caule em pé na água rasa: o maior eixo na vertical, a base no leito e o topo acima da água
+function rig.cauleNaAgua(tpl, x, z, g)
+	local m = tpl:Clone()
+	local _, sz = m:GetBoundingBox()
+	local rot = CFrame.new()
+	if sz.X > sz.Y * 1.5 and sz.X >= sz.Z then rot = CFrame.Angles(0, 0, math.rad(90)) elseif sz.Z > sz.Y * 1.5 then rot = CFrame.Angles(math.rad(90), 0, 0) end
+	local maior = math.max(sz.X, sz.Y, sz.Z)
+	if maior < 0.01 then m:Destroy() return end
+	m:ScaleTo(m:GetScale() * (-g + R(0.9, 2.2)) * S / maior)
+	m:PivotTo(CFrame.new(x * S, 0, z * S) * CFrame.Angles(R(-0.08, 0.08), R(0, TAU), R(-0.08, 0.08)) * rot)
+	local cf, s2 = m:GetBoundingBox()
+	m:PivotTo(m:GetPivot() + Vector3.new(0, (chao(x, z) - 0.15) * S - (cf.Position.Y - s2.Y / 2), 0))
+	m.Parent = plantFolder
+end
+-- ---------------------------------------------------------------- Glorm esculpido
+rig.GLORM_C = {
+	Corpo = V(0.0032, 1.5301, 0.0663), Cabeca = V(-0.0002, 1.6136, 3.2670), Mandibula = V(0.0001, 1.0796, 3.2639),
+	CoxaFE = V(-1.1813, 0.9629, 1.3324), CanelaFE = V(-1.3234, 0.4400, 1.4558), CoxaFD = V(1.1796, 0.9360, 1.3311), CanelaFD = V(1.3230, 0.4383, 1.4586),
+	CoxaTE = V(-1.1414, 0.9310, -1.6051), CanelaTE = V(-1.2827, 0.4279, -1.5706), CoxaTD = V(1.1394, 0.9310, -1.6031), CanelaTD = V(1.2811, 0.4319, -1.5688),
+	Cauda = V(-0.0014, 1.1016, -2.6485),
+}
+rig.GLORM_PATAS = {
+	{"FE", OFF(-1.12, 1.25, 1.3), OFF(-1.3, 0.62, 1.42)}, {"FD", OFF(1.12, 1.25, 1.3), OFF(1.3, 0.62, 1.42)},
+	{"TE", OFF(-1.08, 1.2, -1.55), OFF(-1.26, 0.6, -1.72)}, {"TD", OFF(1.08, 1.2, -1.55), OFF(1.26, 0.6, -1.72)},
+}
+function rig.makeGlormProv()
+	local m = newModel("Glorm")
+	local pele = Color3.fromRGB(36, 65, 76)
+	addPart(m, "ell", V(3.2, 1.9, 4.6), pele, OFF(0, 1.5, -0.1))
+	addPart(m, "ell", V(1.3, 1.1, 1.6), pele, OFF(0, 1.65, 2.9))
+	addPart(m, "ell", V(0.55, 0.5, 0.9), Color3.fromRGB(220, 202, 160), OFF(0, 1.5, 3.9))
+	for _, p in ipairs({{-1.25, 1.4}, {1.25, 1.4}, {-1.2, -1.6}, {1.2, -1.6}}) do
+		addPart(m, "cyl", V(1.3, 0.8, 0.8), pele, OFF(p[1], 0.6, p[2]) * CFrame.Angles(0, 0, math.rad(90)))
+	end
+	return m
+end
+function rig.makeGlormMesh(tpl)
+	local m, idx = buildRig(tpl, rig.GLORM_C, "Corpo", "Cabeca", "Glorm")
+	m.Hpiv, m.Jpiv = OFF(0, 1.5, 2.55), OFF(0, 1.32, 2.85)
+	m.head, m.jaw = idx.Cabeca, idx.Mandibula
+	m.locH = m.Hpiv:Inverse() * m.base[m.head]
+	m.locJ = m.Jpiv:Inverse() * m.base[m.jaw]
+	m.pernas = {}
+	for _, pt in ipairs(rig.GLORM_PATAS) do
+		local coxa, canela = idx["Coxa" .. pt[1]], idx["Canela" .. pt[1]]
+		animPart(m, coxa, pt[2])
+		m.pernas[#m.pernas + 1] = {coxa = coxa, canela = canela, S = pt[2], K = pt[3], locK = pt[3]:Inverse() * m.base[canela]}
+	end
+	m.tail = idx.Cauda
+	animPart(m, m.tail, OFF(0, 1.15, -2.35))
+	return m
+end
+-- passada pesada de hipopótamo (pares em diagonal); a cabeça: espreita, rasga carcaças ou ameaça
+-- com o bico escancarado e dá o bote
+function rig.animarGlorm(m, t, dt, e)
+	local amp = clamp((e.vel or 0) / 1.2, 0, 1.4)
+	m.step = (m.step or 0) + dt * (1.2 + 2.4 * amp) * ((e.vel or 0) > 0.05 and 1 or 0)
+	for i, pn in ipairs(m.pernas) do
+		local ph = (i == 1 or i == 4) and 0 or math.pi
+		local sw = math.sin(m.step + ph) * 0.28 * math.min(1, amp)
+		local dobra = math.max(0, math.cos(m.step + ph)) * 0.35 * math.min(1, amp)
+		local cS = pn.S * CFrame.Angles(sw, 0, 0)
+		m.offs[pn.coxa] = cS * m.anim[pn.coxa].loc
+		m.offs[pn.canela] = cS * (pn.S:Inverse() * pn.K) * CFrame.Angles(-dobra, 0, 0) * pn.locK
+	end
+	setAnim(m, m.tail, CFrame.Angles(0, math.sin(m.step * 0.5 + t * 0.3) * 0.15, 0))
+	local pitch, yaw, jaw, puxa = 0.05 + math.sin(t * 0.4 + e.ph) * 0.04, math.sin(t * 0.25 + e.ph) * 0.2, 0.02, 0
+	if e.estado == "come" then
+		-- o bico prende a carcaça, a cabeça puxa para trás e torce: força a abertura da armadura
+		local c = t * 2.2 + e.ph
+		pitch = 0.42 + math.sin(c) * 0.12
+		yaw = math.sin(c * 0.5) * 0.25
+		jaw = math.max(0, math.sin(c + 1.6)) * 0.45
+		puxa = math.max(0, -math.sin(c)) * 0.15
+	elseif e.estado == "ameaca" then
+		pitch, yaw, jaw = -0.12, math.sin(t * 6) * 0.05, 0.62
+	elseif e.estado == "ataca" then
+		local k = clamp(e.atkT / 0.9, 0, 1)
+		pitch, yaw, jaw = 0.1 - 0.15 * k, 0, (k > 0.35) and 0.6 or 0.02
+	elseif e.estado == "esconde" then
+		pitch, yaw = 0.18 + math.sin(t * 0.3 + e.ph) * 0.03, math.sin(t * 0.15 + e.ph) * 0.35
+	end
+	m.pitch = lerp(m.pitch or pitch, pitch, math.min(1, dt * 5))
+	m.yawH = lerp(m.yawH or yaw, yaw, math.min(1, dt * 4))
+	m.jawA = lerp(m.jawA or 0, jaw, math.min(1, dt * ((jaw < (m.jawA or 0)) and 14 or 6)))   -- fecha rápido, abre devagar
+	local hcf = m.Hpiv * CFrame.new(0, 0, -puxa * S) * CFrame.Angles(m.pitch, m.yawH, 0)
+	m.offs[m.head] = hcf * m.locH
+	m.offs[m.jaw] = hcf * (m.Hpiv:Inverse() * m.Jpiv) * CFrame.Angles(m.jawA, 0, 0) * m.locJ
+	m.boca = hcf * OFF(0, -0.15, 1.6)
+	return math.abs(math.sin(m.step)) * 0.03 * math.min(1, amp)
 end
 -- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 function rig.animarTambor(tb, t)
@@ -1904,6 +2056,19 @@ task.spawn(function()
 				end)
 			end)
 		end
+		if tpl:GetAttribute("tipo") == "glorm" then
+			local okG, errG = pcall(function()
+				for _, e in ipairs(rig.glorms) do
+					local novo = rig.makeGlormMesh(tpl)
+					local vis = e.m.visible
+					setVisible(e.m, false)
+					e.m.model:Destroy()
+					e.m = novo
+					if not vis then setVisible(novo, false) end
+				end
+			end)
+			if not okG then showErr("Aviso (modelo do Glorm): " .. tostring(errG)) end
+		end
 		if tpl:GetAttribute("tipo") == "blundrith" then
 			local okB2, errB2 = pcall(function()
 				for _, e in ipairs(blundriths) do
@@ -1918,12 +2083,27 @@ task.spawn(function()
 			if not okB2 then showErr("Aviso (modelo do Blundrith): " .. tostring(errB2)) end
 		end
 		if tpl:GetAttribute("tipo") == "grama" then
-			pcall(function()   -- tufos de grama baixa nas margens
-				for k = 1, 60 do
+			pcall(function()   -- tufos de grama baixa nas margens, apoiados no chão de verdade
+				local n = 0
+				for k = 1, 160 do
+					if n >= 60 then break end
 					local z = R(ZMIN + 6, ZMAX - 6)
 					local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * (hwAt(z) + R(0.5, 14))
-					if x > XMIN + 3 and x < XMAX - 3 and H(x, z) > 0 then pcall(rig.plantarModelo, tpl, x, H(x, z) - 0.05, z, R(0.35, 0.7), R(0, TAU), 0) end
+					if x > XMIN + 3 and x < XMAX - 3 and H(x, z) > 0.1 then
+						pcall(function() if rig.gramaNoChao(tpl, x, z) then n = n + 1 end end)
+					end
 					if k % 10 == 0 then task.wait() end
+				end
+			end)
+		end
+		if tpl:GetAttribute("tipo") == "caule" then
+			pcall(function()   -- caules (290276836) que saem da água rasa junto às margens
+				for k = 1, 36 do
+					local z = R(ZMIN + 8, ZMAX - 8)
+					local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * hwAt(z) * R(0.72, 1.0)
+					local g = H(x, z)
+					if g < -0.3 and g > -1.8 then pcall(rig.cauleNaAgua, tpl, x, z, g) end
+					if k % 6 == 0 then task.wait() end
 				end
 			end)
 		end
@@ -2588,7 +2768,7 @@ dGo.MouseButton1Click:Connect(function() startGame(false) end)
 dTitle.MouseButton1Click:Connect(toTitle)
 
 -- ================================================================ foto
-local RAIO = {blundrith = 2, jacinto = 2.5, mariposa = 0.4, nohu = 3, urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
+local RAIO = {glorm = 2.6, blundrith = 2, jacinto = 2.5, mariposa = 0.4, nohu = 3, urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
 local function entPos(e)
 	if e.sp == "chul" then
 		if camera.CFrame.Position.Y > 0 then return e.headPos end
@@ -2718,7 +2898,7 @@ local function doBite()
 	local hp = headPos()
 	local hit, hd = nil, 2.6
 	for _, e in ipairs(ents) do
-		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.sp ~= "mariposa" and e.sp ~= "blundrith" and e.m.visible then
+		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.sp ~= "mariposa" and e.sp ~= "blundrith" and e.sp ~= "glorm" and e.m.visible then
 			local d = (e.pos - hp).Magnitude
 			local r = 1.8
 			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" and e.kid then r = 1.5 elseif e.sp == "gulmar" then r = 2.2 end
@@ -2783,7 +2963,7 @@ local function updatePlayer(dt)
 	if FASES[fase].id == "furacao" and pl.mode == "agua" and pl.pos.Y > -3 then nz = math.min(ZMAX - 3, nz + dt * 2.2) end
 	local ny = pl.pos.Y
 	do
-		local q = sairObst(V(nx, 0, nz), 0.9)
+		local q = sairObst(V(nx, pl.pos.Y - 0.35, nz), 0.9)
 		nx, nz = q.X, q.Z
 	end
 	local g2 = H(nx, nz)
@@ -2861,6 +3041,120 @@ local function updatePlayer(dt)
 	if state == "foto" then foco.CFrame = CFrame.new(W(headPos() + V(0, 0.7, 0))) end
 end
 
+-- o Glorm: esconde-se sob as raízes (das Soberanas e do tapete), ronda pelo leito, abre as carcaças
+-- blindadas na floração (depois chegam a Gulmar e o Blundrith) e não tolera o Rafael por perto
+function rig.atualizarGlorms(dt, t, flor)
+	local camP = camera.CFrame.Position
+	for _, e in ipairs(rig.glorms) do
+		e.t = e.t - dt
+		e.cool = math.max(0, e.cool - dt)
+		local alvo, vel = nil, 0.7
+		local dp = math.sqrt((pl.pos.X - e.pos.X) ^ 2 + (pl.pos.Z - e.pos.Z) ^ 2)   -- no plano
+		local naAgua = pl.mode == "agua" and pl.pos.Y < -0.6 and pl.pos.Y < e.pos.Y + 4   -- mergulhado e perto da altura dele
+		local carcaca = nil
+		if flor and faseT > 25 then
+			local md = 70
+			for _, cc in ipairs(carcasses) do
+				local d = (cc.cf.Position / S - e.pos).Magnitude
+				if d < md then carcaca, md = cc, d end
+			end
+		end
+		if (e.estado == "ameaca" or e.estado == "ataca") and (state ~= "jogo" or obs.on) then e.estado, e.t = "ronda", 3 end
+		if e.estado == "ameaca" then
+			alvo, vel = nil, 0
+			if e.t <= 0 then
+				if dp < 6 and naAgua then e.estado, e.atkT, e.golpe = "ataca", 0.9, true else e.estado, e.t = "ronda", 4 end
+			end
+		elseif e.estado == "ataca" then
+			e.atkT = e.atkT - dt
+			alvo, vel = pl.pos, 3.6
+			if e.golpe and e.atkT < 0.35 then
+				e.golpe = false
+				if dp < 3.4 and naAgua then
+					pl.vida = pl.vida - 14
+					pl.hurtT = 0.6
+					once("glorm_ataque", "O Glorm investiu! Quase tão feroz quanto um hipopótamo: não chegue perto do esconderijo dele.", 6)
+					if pl.vida <= 0 then die("Esmagado pelo bico de um Glorm. O maior dos carniceiros não divide o território.") end
+				end
+			end
+			if e.atkT <= 0 then e.estado, e.t, e.cool = "ronda", 4, 6 end
+		elseif dp < 6.5 and naAgua and e.cool <= 0 and state == "jogo" and not obs.on then
+			e.estado, e.t = "ameaca", 1.4
+			once("glorm_ameaca", "Um Glorm escancara o bico: é um aviso. Afaste-se!", 5)
+		elseif carcaca then
+			local cp = carcaca.cf.Position / S
+			if (V(cp.X, 0, cp.Z) - V(e.pos.X, 0, e.pos.Z)).Magnitude > 3 then
+				e.estado, alvo = "vaiCarcaca", cp
+			else
+				e.estado, alvo, vel = "come", nil, 0
+				e.yawAlvo = math.atan2(cp.X - e.pos.X, cp.Z - e.pos.Z)
+				if dp < 25 then once("glorm_come", "O Glorm força a carcaça blindada com o bico. Depois dele vêm a Gulmar e o Blundrith.", 7) end
+			end
+		elseif e.estado == "esconde" then
+			if e.t <= 0 then
+				e.estado, e.t = "ronda", R(25, 45)
+				local p = waterPoint(0.5, -2.5)
+				if (p - e.home).Magnitude > 45 then p = e.home + V(R(-15, 15), 0, R(-15, 15)) end
+				e.alvo = V(p.X, 0, p.Z)
+			end
+			alvo = e.home
+		else
+			if e.estado ~= "ronda" then e.estado, e.t = "ronda", R(20, 40) end
+			if e.t <= 0 then
+				e.estado, e.t = "esconde", R(30, 60)
+			elseif (V(e.alvo.X, 0, e.alvo.Z) - V(e.pos.X, 0, e.pos.Z)).Magnitude < 1.5 then
+				local p = e.home + V(R(-25, 25), 0, R(-25, 25))
+				e.alvo = V(p.X, 0, p.Z)
+			end
+			alvo = e.alvo
+		end
+		e.vel = 0
+		if alvo then
+			local d = V(alvo.X - e.pos.X, 0, alvo.Z - e.pos.Z)
+			if d.Magnitude > 0.6 then
+				local ya = math.atan2(d.X, d.Z)
+				e.yaw = e.yaw + ((((ya - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * ((vel > 2) and 3 or 0.9))
+				local nx, nz = e.pos.X + math.sin(e.yaw) * vel * dt, e.pos.Z + math.cos(e.yaw) * vel * dt
+				if H(nx, nz) < -1.8 then
+					e.pos = V(nx, e.pos.Y, nz)
+					e.vel = vel
+				else
+					e.yaw = e.yaw + dt * 1.5   -- a margem: vira e procura outro caminho
+					if e.estado == "ronda" then e.alvo = V(e.home.X, 0, e.home.Z) end
+				end
+			end
+		elseif e.yawAlvo then
+			e.yaw = e.yaw + ((((e.yawAlvo - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 1.5)
+		end
+		if e.estado == "ameaca" then
+			local d = pl.pos - e.pos
+			e.yaw = e.yaw + ((((math.atan2(d.X, d.Z) - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 4)
+		end
+		e.pos = sairObst(e.pos, 1.4)
+		e.pos = rig.contornaChul(e.pos, 2)
+		e.pos = V(e.pos.X, lerp(e.pos.Y, chaoPes(e.pos.X, e.pos.Z, e.yaw, 1.2, 1.4) - 0.05, math.min(1, dt * 3)), e.pos.Z)
+		local vis = (W(e.pos) - camP).Magnitude < 90 * S
+		setVisible(e.m, vis)
+		if vis then
+			local bob = 0
+			if e.m.mesh then bob = rig.animarGlorm(e.m, t, dt, e) end
+			local balanco = (e.estado == "come") and math.sin(t * 2.2 + e.ph) * 0.03 or 0
+			pose(e.m, CFrame.new(W(e.pos + V(0, bob, 0))) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(0.04 + balanco, 0, 0))
+		end
+		-- ninguém atravessa o Glorm (corpo como elipse, mais a cabeça)
+		local lp = CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0)
+		local p = lp:PointToObjectSpace(W(pl.pos)) / S
+		if p.Y > -0.6 and p.Y < 3.2 then
+			local dx, dz = p.X / (1.7 + 0.45), (p.Z + 0.1) / (2.4 + 0.45)
+			local dd = math.sqrt(dx * dx + dz * dz)
+			if dd < 1 and dd > 1e-4 then p = V(dx / dd * 2.15, p.Y, dz / dd * 2.85 - 0.1) end
+			local q = rig.sairCapsula(V(p.X, 0, p.Z), V(0, 0, 2.3), V(0, 0, 4.2), 0.75 + 0.45)
+			local w = lp:PointToWorldSpace(V(q.X, p.Y, q.Z) * S) / S
+			pl.pos = V(w.X, pl.pos.Y, w.Z)
+		end
+		if dp < 14 then once("glorm", "Um Glorm, o maior dos carniceiros: quase do tamanho do Rafael, peito largo e patas de hipopótamo. Esconde-se sob as cortinas de raízes.", 7) end
+	end
+end
 -- ================================================================ IA das criaturas
 local function updateCreatures(dt, t)
 	local F = FASES[fase].id
@@ -3195,6 +3489,11 @@ local function updateCreatures(dt, t)
 	chul.headPos = (ccf * chul.m.anim[chul.m.headParts[1]].pivot * nrot * chul.m.anim[chul.m.headParts[1]].loc).Position / S
 	end
 	local hp = chul.headPos
+	chul.mergT = (chul.mergT or R(30, 60)) - dt
+	if chul.mergT <= 0 then   -- mergulho ocasional da cabeça
+		chul.mergT = R(45, 90)
+		chul.m.mergulhoT = math.max(chul.m.mergulhoT or 0, R(4, 7))
+	end
 	chul.clearT = chul.clearT - dt
 	if chul.clearT <= 0 and bloom > 0 then
 		chul.clearT = 0.6
@@ -3346,8 +3645,17 @@ local function updateCreatures(dt, t)
 				local ya = math.atan2(d.X, d.Z)
 				e.yaw = e.yaw + ((((ya - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 0.4)
 			end
-			e.pos = V(e.pos.X, 0.02 * math.sin(t * 0.5 + e.ph * 9), e.pos.Z)
-			e.cf = CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(0, 0, 0.015 * math.sin(t * 0.4))
+			-- quase submerso, com o jardim na linha d'água; de tempos em tempos sobe, ergue o pescoço e respira
+			e.arT = (e.arT or R(20, 40)) - dt
+			if e.arT <= 0 and not e.respira then e.respira = R(7, 10) end
+			if e.respira then
+				e.respira = e.respira - dt
+				if e.respira <= 0 then e.respira, e.arT = nil, R(40, 70) end
+			end
+			e.subir = lerp(e.subir or 0, e.respira and 1 or 0, math.min(1, dt * 0.35))
+			e.pos = V(e.pos.X, lerp(-0.75, 0.02, e.subir) + 0.02 * math.sin(t * 0.5 + e.ph * 9), e.pos.Z)
+			e.cf = CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(-0.04 * e.subir, 0, 0.015 * math.sin(t * 0.4))
+			if e.respira and e.subir > 0.8 and (e.pos - pl.pos).Magnitude < 25 then once("nohu_ar", "O Nohu sobe e ergue o pescoço: os pulmões ficam no topo da carapaça, e ele precisa vir à tona para respirar.", 7) end
 			local vis = (W(e.pos) - camP).Magnitude < 150 * S
 			setVisible(e.m, vis)
 			if vis then
@@ -3373,11 +3681,18 @@ local function updateCreatures(dt, t)
 					e.presa.respawn = 25
 					e.estado, e.presa, e.cool = "segue", nil, 8
 				end
+			elseif e.estado == "respira" then   -- sobe à tona, respira e volta
+				local fr = V(math.sin(e.yaw), 0, math.cos(e.yaw))
+				alvo = V(e.pos.X + fr.X * 1.5, -0.1, e.pos.Z + fr.Z * 1.5)
+				if e.pos.Y > -0.35 then e.respT = e.respT - dt end
+				if e.respT <= 0 then e.estado, e.arT = "segue", R(25, 45) end
 			else
 				e.estado, e.presa = "segue", nil
 				local a = t * 0.12 + e.ph
 				alvo = par.pos + V(math.cos(a) * 7, -1.6 + math.sin(t * 0.3) * 0.5, math.sin(a) * 7)
-				if e.cool <= 0 then   -- procura um Threll por perto
+				e.arT = (e.arT or R(15, 35)) - dt
+				if e.arT <= 0 then e.estado, e.respT = "respira", 3.5 end
+				if e.cool <= 0 and e.estado == "segue" then   -- procura um Threll por perto
 					local melhor, md = nil, 10
 					for _, sc in ipairs(schools) do
 						if (sc.c - e.pos).Magnitude < 16 then
@@ -3397,7 +3712,7 @@ local function updateCreatures(dt, t)
 			local vel = (e.estado == "caca") and 4.5 or 1.6
 			if d.Magnitude > 0.05 then e.pos = e.pos + d.Unit * math.min(d.Magnitude, vel * dt) end
 			local gh = H(e.pos.X, e.pos.Z)
-			e.pos = V(e.pos.X, clamp(e.pos.Y, gh + 0.4, -0.4), e.pos.Z)
+			e.pos = V(e.pos.X, clamp(e.pos.Y, gh + 0.4, (e.estado == "respira") and -0.1 or -0.4), e.pos.Z)
 			e.pos = rig.colideNohu(par, e.pos, 0.5)
 			local hor = math.sqrt(d.X * d.X + d.Z * d.Z)
 			if hor > 0.05 then
@@ -3425,6 +3740,7 @@ local function updateCreatures(dt, t)
 				local dxc, dzc = hp.X - jac.x, hp.Z - jac.z
 				if dxc * dxc + dzc * dzc < 7 * 7 then
 					jac.ataque, jac.alvo = 8, "chul"
+					chul.m.mergulhoT = math.max(chul.m.mergulhoT or 0, 5)   -- afunda a cabeça para fugir das picadas"
 					if jac.cool <= 0 then   -- a titã é repelida e dá meia-volta
 						jac.cool = 40
 						chul.dir = -chul.dir
@@ -3439,7 +3755,7 @@ local function updateCreatures(dt, t)
 				if e.troca <= 0 then e.troca, e.pousa = R(6, 16), rnd() < 0.35 end
 				if jac.ataque > 0 then
 					e.modo = "ataque"
-					local cen = (jac.alvo == "chul" and hp) or (pl.pos + V(0, 0.7, 0))
+					local cen = (jac.alvo == "chul" and hp and V(hp.X, math.max(hp.Y, 0.7), hp.Z)) or (pl.pos + V(0, 0.7, 0))
 					local a = t * 4 + e.ph * 6.3
 					alvo, vel = cen + V(math.cos(a) * 1.3, math.sin(t * 3 + e.ph * 9) * 0.6, math.sin(a) * 1.3), 7
 					if jac.alvo == "rafael" and (e.pos - cen).Magnitude < 2.2 then picadas = picadas + 1 end
@@ -3510,16 +3826,19 @@ local function updateCreatures(dt, t)
 				anda = true
 				local ya = math.atan2(d.X, d.Z)
 				e.yaw = e.yaw + ((((ya - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 0.6)
-				local v = (F == "aberto") and 0.45 or 0.7
-				local nx, nz = e.pos.X + math.sin(e.yaw) * v * dt, e.pos.Z + math.cos(e.yaw) * v * dt
-				e.pos = V(nx, chao(nx, nz), nz)
-				e.passo = e.passo + dt * 6
+				local v = ((F == "aberto") and 0.45 or 0.7) * (0.85 + 0.15 * math.sin(t * 0.7 + e.ph))
+				e.v = lerp(e.v or 0, v, math.min(1, dt * 0.8))
+				local nx, nz = e.pos.X + math.sin(e.yaw) * e.v * dt, e.pos.Z + math.cos(e.yaw) * e.v * dt
+				e.pos = V(nx, lerp(e.pos.Y, chao(nx, nz), math.min(1, dt * 4)), nz)
 				if (e.pos - e.trilha[1]).Magnitude > 0.12 then
 					table.insert(e.trilha, 1, e.pos)
 					if #e.trilha > 62 then table.remove(e.trilha) end
 				end
 			end
 		end
+		if not anda then e.v = lerp(e.v or 0, 0, math.min(1, dt * 1.5)) end
+		e.andaAmt = lerp(e.andaAmt or 0, anda and 1 or 0, math.min(1, dt * 1.5))
+		e.passo = e.passo + dt * 9 * (e.v or 0)
 		local vis = (W(e.pos) - camP).Magnitude < 90 * S
 		setVisible(e.m, vis)
 		if e.m.mesh then
@@ -3540,6 +3859,7 @@ local function updateCreatures(dt, t)
 		end
 		if (e.pos - pl.pos).Magnitude < 10 then once("blundrith", "Um Blundrith passa como um trem de carga: uma centopeia de 5,5 m, parente distante dos Triops.", 6) end
 	end
+	rig.atualizarGlorms(dt, t, flor)
 end
 
 -- ================================================================ mundo: fase, floração, clima

@@ -34,14 +34,14 @@ ALT = 0.42                   # altura do centro do corpo
 rA = Ruido(seed=101, scale=9.0)
 rC = Ruido(seed=103, scale=40.0)
 
-PLACA = hexrgb("#d9c9c0")
-PLACA_ESC = hexrgb("#9e8f88")
-ROSA = hexrgb("#d9868c")
-BORDA = hexrgb("#e08a40")
-CORPO = hexrgb("#6e5e58")
-PERNA = hexrgb("#cf7f3a")
-PERNA_ESC = hexrgb("#7a4422")
-GUELRA = hexrgb("#e07a9a")
+PLACA = hexrgb("#8c7c72")
+PLACA_ESC = hexrgb("#584c46")
+ROSA = hexrgb("#a85a62")
+BORDA = hexrgb("#b0622a")
+CORPO = hexrgb("#443834")
+PERNA = hexrgb("#a35e2a")
+PERNA_ESC = hexrgb("#55301a")
+GUELRA = hexrgb("#b05676")
 OLHO = hexrgb("#f0b43a")
 
 
