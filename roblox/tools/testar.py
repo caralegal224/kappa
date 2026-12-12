@@ -23,7 +23,7 @@ MODULOS = sorted(glob.glob(os.path.join(ROOT, "src/client/Kappa/*.lua")))
 SIMULADO = os.path.join(ROOT, "tools/simulador/roblox.luau")
 
 # modelos da loja: só importam o tipo e ter peças
-LOJA = ["taboa", "junco", "folha", "rocha", "arvore", "lirio_loja", "grama", "grama_alta", "caule", "borboletas",
+LOJA = ["taboa", "junco", "lenhosa", "folha", "rocha", "arvore", "lirio_loja", "grama", "grama_alta", "caule", "borboletas",
         "vitoria", "raiz", "gavinha", "folha_leve"]
 # criaturas: tipo -> tabelas de medidas no código (nome -> centro em metros)
 CRIATURAS = {"rafael": ["RAFAEL_CENTROS"], "tambor": ["TAMBOR_CENTROS"], "gulmar": ["GULMAR_CENTROS"],
@@ -82,6 +82,10 @@ def main():
     for i in range(1, 15):
         blu += [(f"Seg{i:02d}", 0, 0.436, 2.2 - (i - 1) * 0.36), (f"Pernas{i:02d}", 0, 0.23, 2.2 - (i - 1) * 0.36)]
     modelos.append(lua_modelo("blundrith", blu))
+    # a Cúpula: as patas são montadas num laço no código
+    cup = [p for p in modelos if '"cupula"' in p]
+    pat = [(f"Pata{l}{k}", sx * 0.81, 0.054, 0.6033 - (k - 1) * 0.17) for k in range(1, 9) for l, sx in (("E", -1), ("D", 1))]
+    modelos[modelos.index(cup[0])] = lua_modelo("cupula", tab["CUPULA_C"] + pat)
 
     mods = ",\n".join("{%s, %s}" % (longa(os.path.basename(p)[:-4]), longa(open(p, encoding="utf-8").read())) for p in MODULOS)
     duracao = 40 if rapido else 470

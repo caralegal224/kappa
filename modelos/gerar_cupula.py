@@ -8,7 +8,8 @@ dorso desce numa rampa longa até a traseira; calombos ao longo da quilha; anten
 chicote; uma cauda curta e pontuda sai de baixo do domo, com dois cercos finos.
 
 Unidades em metros, frente para +Z, Y para cima, base no chão (y = 0). Cerca de 2,2 m de domo.
-Peças: Domo, Cauda, AntenasE, AntenasD, PatasE, PatasD.
+Peças: Domo, Cauda, AntenasE, AntenasD e oito patas de cada lado, PataE1..PataE8 e PataD1..PataD8
+(cada uma com o pivô na base, para andarem em onda, uma depois da outra).
 Rode:  python modelos/gerar_cupula.py  ->  modelos/saida/cupula.glb (web) e cupula_roblox.glb
 """
 import os
@@ -195,10 +196,13 @@ def main():
         hi = np.array([max(0.0, sx * 1.35), 1.35, 2.15])
         lo[0], hi[0] = min(lo[0], hi[0]), max(lo[0], hi[0])
         partes[nome] = pintar(esculpir(sdf_antenas(sx), lo, hi, 0.006, 2200), cor_antenas)
-    for nome, sx in PATAS_P.items():
-        lo = np.array([min(sx * 0.6, sx * 1.0), -0.05, -0.75])
-        hi = np.array([max(sx * 0.6, sx * 1.0), 0.15, 0.75])
-        partes[nome] = pintar(esculpir(sdf_patas(sx), lo, hi, 0.006, 2000), cor_patas)
+    for lado, sx in (("E", -1), ("D", 1)):
+        for k, (a, e) in enumerate(patas(sx)):
+            m = (a + e) / 2
+            def sdf(P, a=a, e=e, m=m):
+                return flat(lambda q: capsule(q, a, e, 0.035, 0.02), P, m, (1, 0.45, 1))
+            lo, hi = np.minimum(a, e) - 0.06, np.maximum(a, e) + 0.06
+            partes[f"Pata{lado}{k + 1}"] = pintar(esculpir(sdf, lo, hi, 0.005, 300), cor_patas)
     tris = exportar(partes, os.path.join(SAIDA, "cupula.glb"))
     exportar(partes, os.path.join(SAIDA, "cupula_roblox.glb"), roblox=True)   # cores em sRGB para o Roblox
     print("OK -> modelos/saida/cupula.glb", tris, "triângulos")

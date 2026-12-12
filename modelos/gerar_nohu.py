@@ -130,14 +130,17 @@ def sdf_pescoco(P):
     return d + 0.025 * rA(P * 2) + 0.01 * rC(P)
 
 
-OLHOS_M = [HD + np.array([sx * 0.4, 0.14, 0.42]) for sx in (-1, 1)]
+OLHOS_M = [HD + np.array([sx * 0.5, 0.16, 0.4]) for sx in (-1, 1)]   # saltados, na lateral da cabeça
 
 
 def sdf_cabeca(P):
     d = flat(lambda q: capsule(q, HD + (0, 0.04, -0.12), HD + (0, -0.12, 0.95), 0.55, 0.3), P, HD, (1.1, 0.8, 1))
     d = smin(d, capsule(P, HD + (0, -0.12, 0.9), HD + (0, -0.32, 1.12), 0.2, 0.06), 0.1)   # bico em gancho
     for o in OLHOS_M:
-        d = smin(d, sphere(P, o, 0.075), 0.02)
+        sx = np.sign(o[0])
+        d = smin(d, sphere(P, o - (sx * 0.08, 0, 0), 0.14), 0.06)                              # órbita
+        d = smin(d, sphere(P, o + (sx * 0.02, 0, 0), 0.12), 0.01)                              # o olho
+        d = smin(d, capsule(P, o + (sx * 0.0, 0.13, -0.12), o + (sx * 0.0, 0.14, 0.12), 0.06, 0.04), 0.05)   # pálpebra
     d = smax(d, -flat(lambda q: capsule(q, JM + (0, 0, -0.2), JM + (0, -0.05, 0.85), 0.24, 0.1), P, JM, (1.1, 0.45, 1)), 0.04)
     return d + 0.02 * rA(P * 2) + 0.008 * rC(P)
 
@@ -147,9 +150,13 @@ def cor_cabeca(v, n):
     loc = v - HD
     c = np.where((loc[:, 2] > 0.85)[:, None], mistura(c, BICO, np.clip((loc[:, 2] - 0.85) * 5, 0, 0.9)), c)
     for o in OLHOS_M:
+        o = o + np.array([np.sign(o[0]) * 0.02, 0, 0])
         dist = np.linalg.norm(v - o, axis=1)
-        c = np.where((dist < 0.08)[:, None], OLHO_M, c)
-        c = np.where((dist < 0.08)[:, None] & (((v - o) @ np.array([np.sign(o[0]), 0.1, 0.3])) > 0.05)[:, None], hexrgb("#141410"), c)
+        c = np.where((dist < 0.21)[:, None], mistura(c, hexrgb("#1c2a22"), np.clip(1 - (dist - 0.15) / 0.06, 0, 0.8)), c)   # contorno escuro
+        c = np.where((dist < 0.152)[:, None], OLHO_M, c)
+        loc = v - o
+        pupila = (np.abs(loc[:, 1]) < 0.03) & ((loc @ np.array([np.sign(o[0]), 0, 0])) > 0.09)
+        c = np.where(((dist < 0.152) & pupila)[:, None], hexrgb("#141410"), c)
     return c
 
 

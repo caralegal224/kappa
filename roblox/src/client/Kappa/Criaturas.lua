@@ -3,7 +3,7 @@
 -- Módulo do cliente: recebe as utilidades e o estado compartilhado (K) e preenche a tabela rig.
 return function(K, rig)
 	local V, S, W, OFF, animPart, setAnim, lerp, clamp, R, TAU, chao = K.V, K.S, K.W, K.OFF, K.animPart, K.setAnim, K.lerp, K.clamp, K.R, K.TAU, K.chao
-	local world, plantFolder, chul = K.world, K.plantFolder, K.chul
+	local world, plantFolder, chul, cxAt = K.world, K.plantFolder, K.chul, K.cxAt
 	-- Rafael esculpido (modelo próprio enviado à conta). Medidas originais de cada peça, em metros,
 	-- usadas para corrigir escala e orientação que o Roblox possa ter mudado na importação.
 	rig.RAFAEL_CENTROS = {
@@ -490,29 +490,45 @@ return function(K, rig)
 		return -0.05 * math.sin(a.w) * k
 	end
 	-- ---------------------------------------------------------------- Cúpula-do-lodo esculpida
-	rig.CUPULA_C = {Domo = V(0.0008, 0.5630, -0.0694), Cauda = V(0.0011, 0.3931, -1.2798), AntenasE = V(-0.8225, 0.7023, 1.3975),
-		AntenasD = V(0.8188, 0.6679, 1.4018), PatasE = V(-0.8264, 0.0543, 0.0094), PatasD = V(0.8121, 0.0532, 0.0080)}
+	rig.CUPULA_C = {Domo = V(0.0008, 0.5630, -0.0694), Cauda = V(0.0011, 0.3931, -1.2798), AntenasE = V(-0.7556, 0.6474, 1.3246),
+		AntenasD = V(0.7601, 0.6480, 1.3279)}
+	for k = 1, 8 do   -- oito patas de cada lado, cada uma com o pivô na base
+		local z = 0.6033 - (k - 1) * 0.17
+		rig.CUPULA_C["PataE" .. k] = V(-0.8110, 0.0543, z)
+		rig.CUPULA_C["PataD" .. k] = V(0.8120, 0.0536, z)
+	end
 	function rig.makeCupulaMesh(tpl)
 		local m, idx = buildRig(tpl, rig.CUPULA_C, "Domo", "Cauda", "CupulaDoLodo")
 		m.antenas = {{idx.AntenasE, -1}, {idx.AntenasD, 1}}
-		m.patas = {{idx.PatasE, -1}, {idx.PatasD, 1}}
+		m.patas = {}
+		for k = 1, 8 do
+			for _, l in ipairs({{"E", -1}, {"D", 1}}) do
+				local i = idx["Pata" .. l[1] .. k]
+				animPart(m, i, OFF(l[2] * 0.74, 0.07, 0.62 - (k - 1) * 0.17))
+				m.patas[#m.patas + 1] = {i, l[2], k}
+			end
+		end
 		for _, a in ipairs(m.antenas) do animPart(m, a[1], OFF(a[2] * 0.3, 0.2, 0.9)) end
-		for _, a in ipairs(m.patas) do animPart(m, a[1], OFF(a[2] * 0.72, 0.1, 0)) end
 		m.cauda = idx.Cauda
 		animPart(m, m.cauda, OFF(0, 0.18, -0.98))
 		m.parts[idx.Domo].Reflectance = 0.08
 		return m
 	end
-	-- anda (patas ondulando), pasta (tritura o lodo, antenas tateando) e se fecha (domo rente ao chão,
-	-- patas recolhidas, antenas dobradas para trás). Devolve quanto o domo desce.
+	-- anda (as patas remam em onda, da frente para trás, como nos Triops), pasta (tritura o lodo, antenas
+	-- tateando) e se fecha (domo rente ao chão, patas recolhidas, antenas dobradas para trás).
+	-- Devolve quanto o domo desce.
 	function rig.animarCupula(m, t, c, dt)
 		c.fecha = lerp(c.fecha or 0, (c.estado == "fecha") and 1 or 0, math.min(1, dt * 4))
 		local f = c.fecha
-		local anda = (c.estado == "anda") and 1 or 0
-		c.passo = (c.passo or 0) + dt * (2.5 * anda + 0.6)
-		for _, a in ipairs(m.patas) do
-			local sx = a[2]
-			setAnim(m, a[1], CFrame.Angles(math.sin(c.passo * 3 + sx) * 0.25 * (1 - f), 0, sx * (0.15 * math.sin(c.passo * 3) * anda - 0.5 * f)))
+		c.andaAmt = lerp(c.andaAmt or 0, (c.estado == "anda") and 1 or 0, math.min(1, dt * 3))
+		local anda = c.andaAmt
+		c.passo = (c.passo or 0) + dt * (5 * anda + 0.8)
+		for _, p in ipairs(m.patas) do
+			local sx, k = p[2], p[3]
+			local fase = c.passo - k * 0.7 + ((sx > 0) and math.pi or 0)
+			local rema = math.sin(fase) * (0.12 + 0.45 * anda)                   -- vai e volta (no plano)
+			local ergue = math.max(0, math.cos(fase)) * (0.08 + 0.3 * anda)     -- sobe na volta
+			setAnim(m, p[1], CFrame.Angles(0, sx * rema, sx * (ergue - 0.9 * f)))
 		end
 		local tateia = (c.estado == "pasta") and 1 or 0
 		for _, a in ipairs(m.antenas) do
@@ -526,7 +542,7 @@ return function(K, rig)
 	end
 	-- ---------------------------------------------------------------- Nohu esculpido (macho e fêmea no mesmo arquivo)
 	rig.NOHU_M = {Casco = V(0.0183, -0.6003, -0.1841), Jardim = V(0.0246, 0.5899, -0.0446), Cortina = V(0.0024, -2.7957, -0.2764),
-		Pescoco = V(-0.0008, -0.7334, 4.6395), Cabeca = V(0.0112, -0.9663, 6.7744), Mandibula = V(0.0026, -1.2891, 6.8985),
+		Pescoco = V(-0.0008, -0.7334, 4.6395), Cabeca = V(0.0002, -0.9663, 6.7743), Mandibula = V(0.0026, -1.2891, 6.8985),
 		NadFE = V(-2.8885, -1.71, 1.3939), NadFD = V(2.8818, -1.709, 1.401), NadTE = V(-2.2688, -1.0296, -2.9366), NadTD = V(2.2768, -1.0359, -2.9513)}
 	rig.NOHU_F = {FCasco = V(0.0024, 0.0007, -0.0767), FPescoco1 = V(0.0002, 0.0342, 0.7135), FPescoco2 = V(0.0008, 0.0597, 1.1835),
 		FCabeca = V(-0.0005, 0.0707, 1.5252), FNadFE = V(-0.6745, -0.0706, 0.141), FNadFD = V(0.6664, -0.0731, 0.1564),
@@ -862,5 +878,86 @@ return function(K, rig)
 		m.offs[m.jaw] = hcf * (m.Hpiv:Inverse() * m.Jpiv) * CFrame.Angles(jaw, 0, 0) * m.locJ
 		local bob = andando and math.abs(math.sin(tb.step)) * 0.05 * amp or 0
 		return bob, lunge * 0.12
+	end
+
+	-- ---------------------------------------------------------------- borboletas da loja (646309370)
+	-- As asas são achadas pelo nome (wing/asa); se não tiver, pelas peças visíveis afastadas do meio do
+	-- corpo (uma peça invisível grande, como uma caixa de colisão, não entra na medida); se o modelo for
+	-- uma malha com ossos, pelos ossos dos lados. Sem nada disso, o corpo inteiro tremula.
+	function rig.prepararBorboleta(m)
+		local _, sz = m:GetBoundingBox()
+		local maior = math.max(sz.X, sz.Y, sz.Z)
+		if maior > 0.01 then m:ScaleTo(m:GetScale() * (1.0 * S) / maior) end
+		local vis, ossos = {}, {}
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+				if d.Transparency < 0.9 then vis[#vis + 1] = d end
+			elseif d:IsA("Bone") then
+				ossos[#ossos + 1] = d
+			end
+		end
+		if #vis == 0 then vis = {m:FindFirstChildWhichIsA("BasePart", true)} end
+		local mn, mx = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+		for _, p in ipairs(vis) do
+			mn, mx = mn:Min(p.Position - p.Size / 2), mx:Max(p.Position + p.Size / 2)
+		end
+		local centro, tam = (mn + mx) / 2, mx - mn
+		local cf0 = CFrame.new(centro)
+		local eixoX = tam.X >= tam.Z
+		local meia = (eixoX and tam.X or tam.Z) / 2
+		local function lado(pos)
+			local loc = pos - centro
+			return eixoX and loc.X or loc.Z
+		end
+		local b = {m = m, cf0 = cf0, rel = cf0:ToObjectSpace(m:GetPivot()), asas = {}, ossos = {}, eixoX = eixoX}
+		for _, p in ipairs(vis) do
+			local nome = string.lower(p.Name)
+			if string.find(nome, "wing") or string.find(nome, "asa") then
+				local l = lado(p.Position)
+				b.asas[#b.asas + 1] = {p, (l >= 0) and 1 or -1, cf0:ToObjectSpace(p.CFrame)}
+			end
+		end
+		if #b.asas == 0 then
+			for _, p in ipairs(vis) do
+				local l = lado(p.Position)
+				if math.abs(l) > meia * 0.15 then b.asas[#b.asas + 1] = {p, (l > 0) and 1 or -1, cf0:ToObjectSpace(p.CFrame)} end
+			end
+		end
+		for _, o in ipairs(ossos) do
+			local l = lado(o.WorldPosition)
+			if math.abs(l) > meia * 0.1 then b.ossos[#b.ossos + 1] = {o, (l > 0) and 1 or -1} end
+		end
+		b.tremer = #b.asas == 0 and #b.ossos == 0
+		return b
+	end
+	-- voo de borboleta: vai de um ponto a outro sobre o rio, em zigue-zague, subindo e descendo
+	function rig.voarBorboleta(b, tt0)
+		local dt = math.min(0.1, tt0 - (b.ultimo or tt0))
+		b.ultimo = tt0
+		if not b.pos then
+			b.pos = V(cxAt(b.zc), b.h, b.zc)
+			b.vel = V(0, 0, 0)
+		end
+		if not b.alvo or (b.alvo - b.pos).Magnitude < 2 then
+			local z = clamp(b.zc + R(-40, 40), -125, 125)
+			b.alvo = V(cxAt(z) + R(-22, 22), R(3, 12), z)
+		end
+		local d = b.alvo - b.pos
+		local zig = V(math.sin(tt0 * 1.7 + b.ph) * 0.8, math.sin(tt0 * 2.3 + b.ph * 3) * 0.6, math.cos(tt0 * 1.3 + b.ph) * 0.8)
+		b.vel = b.vel:Lerp(d.Unit * 2.6 + zig, math.min(1, dt * 1.5))
+		b.pos = b.pos + b.vel * dt
+		local yaw = math.atan2(b.vel.X, b.vel.Z)
+		local ang = 0.15 + 0.75 * math.sin(tt0 * 11 + b.ph * 5)
+		local cf = CFrame.new(W(b.pos)) * CFrame.Angles(0, yaw, 0)
+		if b.tremer then cf = cf * CFrame.Angles(0, 0, math.sin(tt0 * 11 + b.ph) * 0.3) end
+		b.m:PivotTo(cf * b.rel)
+		for _, w in ipairs(b.asas) do
+			local rot = b.eixoX and CFrame.Angles(0, 0, w[2] * ang) or CFrame.Angles(-w[2] * ang, 0, 0)
+			w[1].CFrame = cf * rot * w[3]
+		end
+		for _, o in ipairs(b.ossos) do
+			o[1].Transform = b.eixoX and CFrame.Angles(0, 0, o[2] * ang) or CFrame.Angles(-o[2] * ang, 0, 0)
+		end
 	end
 end

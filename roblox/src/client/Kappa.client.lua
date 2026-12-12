@@ -253,6 +253,7 @@ task.spawn(function()
 	while workspace:GetAttribute("ModelosProntos") == nil and os.clock() - t0 < 60 do task.wait(0.5) end
 	local pasta = game:GetService("ReplicatedStorage"):FindFirstChild("ModelosKappa")
 	local taboas, juncos, rochas, folhas, arvores = {}, {}, {}, {}, {}
+	rig.lenhosas = {}   -- taboas e juncos lenhosos esculpidos (o taboal da lâmina do dossiê)
 	if pasta then
 		for _, m in ipairs(pasta:GetChildren()) do
 			local tp = m:GetAttribute("tipo")
@@ -260,7 +261,8 @@ task.spawn(function()
 			elseif tp == "junco" then juncos[#juncos + 1] = m
 			elseif tp == "rocha" then rochas[#rochas + 1] = m
 			elseif tp == "folha" then folhas[#folhas + 1] = m
-			elseif tp == "arvore" then arvores[#arvores + 1] = m end
+			elseif tp == "arvore" then arvores[#arvores + 1] = m
+			elseif tp == "lenhosa" then table.insert(rig.lenhosas, m) end
 		end
 	end
 	local erro = workspace:GetAttribute("ModelosErro")
@@ -319,7 +321,7 @@ task.spawn(function()
 	end
 	-- o taboal lenhoso (Episódio VII): juncos e taboas que viraram árvores, como pinheiros.
 	-- Uma floresta densa num trecho do rio e árvores esparsas no resto das margens.
-	if #arvores > 0 then
+	if #rig.lenhosas > 0 or #arvores > 0 then
 		local soltas, manchas = {}, {}
 		for _, a in ipairs(arvores) do
 			local _, sz = a:GetBoundingBox()
@@ -333,9 +335,23 @@ task.spawn(function()
 			end
 			return nil
 		end
+		-- taboais lenhosos esculpidos: um denso (onde ficava a floresta) e dois bosques menores
+		local L = rig.lenhosas
+		local bosques = {{60, 125, 8, 32, 45}, {-95, -70, 6, 24, 14}, {-15, 10, 6, 24, 12}}
+		for _, bq in ipairs(bosques) do
+			for k = 1, ((#L > 0) and bq[5] or 0) do
+				local x, z = lugarEmTerra(bq[1], bq[2], bq[3], bq[4])
+				if x then
+					addObst(x, z, 0.6)
+					pcall(rig.plantarModelo, L[math.floor(rnd() * #L) + 1], x, math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.05, z, R(7.5, 12.5), R(0, TAU), R(-0.05, 0.05))
+				end
+				if k % 5 == 0 then task.wait() end
+			end
+		end
 		if #soltas > 0 then
-			for k = 1, 55 do   -- poucas árvores: o celular sente o peso de cada uma
-				local denso = k <= 45
+			-- árvores da loja (3256343670): esparsas pelas margens; sem os lenhosos, fazem também a floresta densa
+			for k = 1, ((#L > 0) and 16 or 55) do   -- poucas árvores: o celular sente o peso de cada uma
+				local denso = #L == 0 and k <= 45
 				local x, z
 				if denso then x, z = lugarEmTerra(60, 125, 8, 32) else x, z = lugarEmTerra(ZMIN + 8, ZMAX - 8, 10, 45) end
 				if x then
@@ -345,7 +361,7 @@ task.spawn(function()
 				if k % 5 == 0 then task.wait() end
 			end
 		end
-		for k = 1, math.min(6, #manchas * 3) do   -- o pacote veio como manchas de floresta prontas
+		for k = 1, ((#L > 0) and 0 or math.min(6, #manchas * 3)) do   -- manchas prontas do pacote, só sem os lenhosos
 			local x, z = lugarEmTerra(30, 145, 15, 40)
 			if x then
 				pcall(function()
@@ -766,7 +782,7 @@ foco.Anchored, foco.CanCollide, foco.CanQuery, foco.CanTouch = true, false, fals
 foco.Transparency = 1
 foco.Size = Vector3.new(1, 1, 1)
 foco.Parent = world
-require(script:WaitForChild("Criaturas"))({V = V, S = S, W = W, OFF = OFF, R = R, TAU = TAU, lerp = lerp, clamp = clamp, chao = chao, newModel = newModel, addPart = addPart, animPart = animPart, setAnim = setAnim, world = world, plantFolder = plantFolder, chul = chul}, rig)
+require(script:WaitForChild("Criaturas"))({V = V, S = S, W = W, OFF = OFF, R = R, TAU = TAU, lerp = lerp, clamp = clamp, chao = chao, newModel = newModel, addPart = addPart, animPart = animPart, setAnim = setAnim, world = world, plantFolder = plantFolder, chul = chul, cxAt = cxAt}, rig)
 task.spawn(function()
 	local t0 = os.clock()
 	while workspace:GetAttribute("ModelosProntos") == nil and os.clock() - t0 < 60 do task.wait(0.5) end
@@ -980,41 +996,17 @@ task.spawn(function()
 			end)
 		end
 		if tpl:GetAttribute("tipo") == "borboletas" then
-			pcall(function()   -- borboletas do tamanho de pássaros; as asas são as peças dos lados, e batem por aqui
+			pcall(function()   -- borboletas do tamanho de pássaros; as asas batem por aqui
 				local voos = {}
 				for k = 1, 8 do
-					local m = tpl:Clone()
-					local cf0, sz = m:GetBoundingBox()
-					local maior = math.max(sz.X, sz.Y, sz.Z)
-					if maior > 0.01 then m:ScaleTo(m:GetScale() * (1.0 * S) / maior) end
-					cf0, sz = m:GetBoundingBox()
-					local eixoX = sz.X >= sz.Z
-					local asasB = {}
-					for _, d in ipairs(m:GetDescendants()) do
-						if d:IsA("BasePart") then
-							local loc = cf0:PointToObjectSpace(d.Position)
-							local lado = eixoX and loc.X or loc.Z
-							local meia = (eixoX and sz.X or sz.Z) / 2
-							if math.abs(lado) > meia * 0.2 then asasB[#asasB + 1] = {d, (lado > 0) and 1 or -1, cf0:ToObjectSpace(d.CFrame)} end
-						end
-					end
-					m.Parent = world
-					voos[#voos + 1] = {m = m, cf0 = cf0, rel = cf0:ToObjectSpace(m:GetPivot()), asas = asasB, eixoX = eixoX, zc = R(-120, 120), r = R(8, 22), h = R(6, 14), ph = R(0, TAU), v = R(0.12, 0.25)}
+					local b = rig.prepararBorboleta(tpl:Clone())
+					b.zc, b.r, b.h, b.ph, b.v = R(-120, 120), R(8, 22), R(6, 14), R(0, TAU), R(0.12, 0.25)
+					b.m.Parent = world
+					voos[#voos + 1] = b
 				end
 				RunService.Heartbeat:Connect(function()
 					local tt0 = os.clock()
-					for _, b in ipairs(voos) do
-						local a = tt0 * b.v + b.ph
-						local z = b.zc + math.sin(a * 0.6) * 25
-						local p = V(cxAt(z) + math.cos(a) * b.r, b.h + math.sin(tt0 * 1.7 + b.ph) * 0.8, z + math.sin(a) * b.r * 0.4)
-						local cf = CFrame.new(W(p)) * CFrame.Angles(0, -a, 0)
-						b.m:PivotTo(cf * b.rel)
-						local ang = 0.15 + 0.75 * math.sin(tt0 * 11 + b.ph * 5)
-						for _, w in ipairs(b.asas) do
-							local rot = b.eixoX and CFrame.Angles(0, 0, w[2] * ang) or CFrame.Angles(-w[2] * ang, 0, 0)
-							w[1].CFrame = cf * rot * w[3]
-						end
-					end
+					for _, b in ipairs(voos) do rig.voarBorboleta(b, tt0) end
 				end)
 			end)
 		end
@@ -2107,7 +2099,7 @@ function rig.atualizarGlorms(dt, t, flor)
 			e.yaw = e.yaw + ((((math.atan2(d.X, d.Z) - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 4)
 		end
 		e.pos = sairObst(e.pos, 1.4)
-		e.pos = rig.contornaChul(e.pos, 2)
+		e.pos = rig.desviar(e.pos, 2)
 		e.pos = V(e.pos.X, lerp(e.pos.Y, chaoPes(e.pos.X, e.pos.Z, e.yaw, 1.2, 1.4) - 0.05, math.min(1, dt * 3)), e.pos.Z)
 		local vis = (W(e.pos) - camP).Magnitude < 90 * S
 		setVisible(e.m, vis)
@@ -2131,6 +2123,60 @@ function rig.atualizarGlorms(dt, t, flor)
 		if dp < 14 then once("glorm", "Um Glorm, o maior dos carniceiros: quase do tamanho do Rafael, peito largo e patas de hipopótamo. Esconde-se sob as cortinas de raízes.", 7) end
 	end
 end
+-- todos contornam a Chulnogroth (corpo, patas e pescoço) e os Nohu machos (casco e pescoço)
+function rig.desviar(pos, r)
+	pos = rig.contornaChul(pos, r)
+	for _, e in ipairs(nohus) do
+		if e.macho and e.cf then pos = rig.colideNohu(e, pos, r) end
+	end
+	return pos
+end
+-- Gulmar fora da floração: passeia devagar perto do ninho, com os filhotes em fila atrás dela, sempre
+-- de frente para onde nada; com o Rafael perto, foge nadando rápido, e os filhotes vão junto
+function rig.passeioGulmar(gm, dt, t)
+	local dp = V(pl.pos.X - gm.pos.X, 0, pl.pos.Z - gm.pos.Z).Magnitude
+	if dp < 9 and state == "jogo" and not obs.on then gm.foge = true end
+	if gm.foge and dp > 18 then gm.foge = false gm.alvo = nil end
+	local vel, alvo = 0.5, nil
+	if gm.foge then
+		local fora = V(gm.pos.X - pl.pos.X, 0, gm.pos.Z - pl.pos.Z)
+		if fora.Magnitude < 0.01 then fora = V(1, 0, 0) end
+		alvo = gm.pos + fora.Unit * 6
+		vel = 2.3
+		gm.modo = "nado"
+		once("gulmar_foge", "A Gulmar foge com os filhotes. Fora da floração, ela é uma presa como outra qualquer.", 5)
+	else
+		if not gm.alvo or V(gm.alvo.X - gm.pos.X, 0, gm.alvo.Z - gm.pos.Z).Magnitude < 1.2 then
+			for _ = 1, 8 do
+				local q = gm.home + V(R(-12, 12), 0, R(-12, 12))
+				if H(q.X, q.Z) < -1.2 then gm.alvo = q break end
+			end
+			gm.alvo = gm.alvo or gm.home
+		end
+		alvo = gm.alvo
+		gm.modo = "boia"
+	end
+	local d = V(alvo.X - gm.pos.X, 0, alvo.Z - gm.pos.Z)
+	gm.v = lerp(gm.v or 0, (d.Magnitude > 0.5) and vel or 0, math.min(1, dt * 1.5))
+	if d.Magnitude > 0.05 then
+		local ya = math.atan2(d.X, d.Z)
+		gm.yaw = gm.yaw + ((((ya - gm.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * (gm.foge and 3 or 1))
+	end
+	local nx, nz = gm.pos.X + math.sin(gm.yaw) * gm.v * dt, gm.pos.Z + math.cos(gm.yaw) * gm.v * dt
+	if H(nx, nz) < -1.0 then gm.pos = V(nx, 0.05, nz) else gm.alvo = nil gm.yaw = gm.yaw + dt * 2 end
+	-- filhotes em fila: cada um segue o da frente, a ~1,1 m
+	local lider = gm.pos
+	for _, k in ipairs(gm.kids) do
+		local o = V(k.pos.X - lider.X, 0, k.pos.Z - lider.Z)
+		if o.Magnitude > 1.1 then
+			local np = V(lider.X, 0.04, lider.Z) + o.Unit * 1.1
+			local mv = np - k.pos
+			if mv.Magnitude > 0.01 then k.yaw = lerp(k.yaw or gm.yaw, math.atan2(-mv.X, -mv.Z) + math.pi, 1) end
+			k.pos = k.pos:Lerp(np, math.min(1, dt * 6))
+		end
+		lider = k.pos
+	end
+end
 -- ================================================================ IA das criaturas
 local function updateCreatures(dt, t)
 	local F = FASES[fase].id
@@ -2152,7 +2198,7 @@ local function updateCreatures(dt, t)
 		local gh = H(c.X, c.Z)
 		local cx = c.X
 		if gh > -1.2 then cx = lerp(cx, cxAt(c.Z), 0.05) end
-		sc.c = V(cx, clamp(c.Y, gh + 0.6, -0.6), c.Z)
+		sc.c = rig.desviar(V(cx, clamp(c.Y, gh + 0.6, -0.6), c.Z), 1.2)
 		local yaw = math.atan2(v.X, v.Z)
 		for _, f in ipairs(sc.fish) do
 			if not f.alive then
@@ -2224,7 +2270,7 @@ local function updateCreatures(dt, t)
 				if (W(b.pos) - camera.CFrame.Position).Magnitude < 60 * S then
 					rig.animarBroad(b.m, t, b.ph, spd / 3.2, flor)
 				end
-				b.pos = rig.contornaChul(b.pos, 0.6)
+				b.pos = rig.desviar(b.pos, 0.6)
 				pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, b.yawS, 0) * CFrame.Angles(pitch, 0, roll))
 			else
 				pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, math.atan2(dir.X, dir.Z), roll))
@@ -2251,7 +2297,7 @@ local function updateCreatures(dt, t)
 			c.yaw = c.yaw + math.sin(t * 0.2 + c.pos.X) * dt * 0.3 * ((vel > 0) and 1 or 0)
 			local nx, nz = c.pos.X + math.sin(c.yaw) * dt * vel, c.pos.Z + math.cos(c.yaw) * dt * vel
 			if H(nx, nz) > -2.5 then c.yaw = c.yaw + math.pi nx, nz = c.pos.X, c.pos.Z end
-			c.pos = V(nx, chao(nx, nz) + 0.02, nz)
+			c.pos = rig.desviar(V(nx, chao(nx, nz) + 0.02, nz), 1.0)
 			local desce = 0
 			if c.m.mesh and c.m.visible and (W(c.pos) - camera.CFrame.Position).Magnitude < 70 * S then desce = rig.animarCupula(c.m, t, c, dt) end
 			pose(c.m, CFrame.new(W(c.pos + V(0, desce, 0))) * CFrame.Angles(0, c.yaw, 0))
@@ -2303,24 +2349,19 @@ local function updateCreatures(dt, t)
 				end
 			else
 				gm.state = "topo"
-				gm.modo = "boia"
-				local a = t * 0.05 + gm.home.Z
-				gm.pos = gm.pos:Lerp(V(gm.home.X + math.cos(a) * 5, 0.05, gm.home.Z + math.sin(a) * 5), math.min(1, dt * 0.5))
-				for i, k in ipairs(gm.kids) do
-					k.pos = k.pos:Lerp(V(gm.pos.X + math.cos(t * 0.3 + i * 2) * 2, 0.04, gm.pos.Z + math.sin(t * 0.3 + i * 2) * 2), math.min(1, dt * 2))
-				end
+				rig.passeioGulmar(gm, dt, t)
 			end
 			rig.animarGulmar(gm.m, t, gm.modo or "boia", 0)
 			-- quando a Chulnogroth passa, a Gulmar nada para o lado (desvio guardado) e depois volta devagar
 			gm.fuga = gm.fuga or V(0, 0, 0)
-			local pd = rig.contornaChul(gm.pos + gm.fuga, 0.8)
+			local pd = rig.desviar(gm.pos + gm.fuga, 0.8)
 			gm.fuga = V(pd.X - gm.pos.X, 0, pd.Z - gm.pos.Z) * (1 - math.min(1, dt * 0.25))
-			pose(gm.m, CFrame.new(W(gm.pos + gm.fuga)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.2) * 0.3, 0) * CFrame.Angles(tilt, 0, 0))
+			pose(gm.m, CFrame.new(W(gm.pos + gm.fuga)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.3) * 0.08, 0) * CFrame.Angles(tilt, 0, 0))
 			for i, k in ipairs(gm.kids) do
 				if k.alive then
-					rig.animarGulmar(k.m, t * 1.3, flor and "boia" or "nado", i * 1.7)
-					local kf = rig.contornaChul(k.pos + (gm.fuga or V(0, 0, 0)), 0.35)
-					pose(k.m, CFrame.new(W(kf)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.4 + i) * 0.5, 0))
+					rig.animarGulmar(k.m, t * 1.3, (gm.foge and "nado") or (flor and "boia") or "nado", i * 1.7)
+					local kf = rig.desviar(k.pos + (gm.fuga or V(0, 0, 0)), 0.35)
+					pose(k.m, CFrame.new(W(kf)) * CFrame.Angles(0, (k.yaw or gm.yaw) + math.sin(t * 0.9 + i) * 0.1, 0))
 				end
 			end
 			if (gm.pos - pl.pos).Magnitude < 12 then once("gulmar", "Uma Gulmar. As toxinas da água a protegem dos predadores. Da maioria deles.", 5) end
@@ -2340,8 +2381,13 @@ local function updateCreatures(dt, t)
 		elseif plLand and dp < 22 and state == "jogo" then
 			tgt, spd = pl.pos, 3.4
 			once("tambor", "Tambor-mordedoras. Uma sozinha raramente enfrentaria Rafael. Em bando, e em terra, elas levam vantagem.", 6)
-		elseif (tb.pos - tb.tgt).Magnitude < 1.5 then
-			tb.tgt = tb.home + V(R(-12, 12), 0, R(-12, 12))
+		elseif (tb.pos - tb.tgt).Magnitude < 1.5 or (tb.travadoT or 0) > 2 then
+			-- novo destino, sempre em terra (um destino na água deixava a Tambor parada na margem)
+			for _ = 1, 10 do
+				local q = tb.home + V(R(-12, 12), 0, R(-12, 12))
+				if H(q.X, q.Z) > -0.6 then tb.tgt = V(q.X, tb.pos.Y, q.Z) break end
+			end
+			tb.travadoT = 0
 		end
 		local dir = tgt - tb.pos
 		dir = V(dir.X, 0, dir.Z)
@@ -2349,7 +2395,13 @@ local function updateCreatures(dt, t)
 		if dir.Magnitude > 1.6 and tb.atkT <= 0 then
 			dir = dir.Unit
 			local nx, nz = tb.pos.X + dir.X * spd * dt, tb.pos.Z + dir.Z * spd * dt
-			if H(nx, nz) > -1.2 then tb.pos = V(nx, tb.pos.Y, nz) tb.spdNow = spd end
+			if H(nx, nz) > -1.2 then
+				tb.pos = V(nx, tb.pos.Y, nz)
+				tb.spdNow = spd
+				tb.travadoT = 0
+			else
+				tb.travadoT = (tb.travadoT or 0) + dt   -- a água barra: depois de 2 s, escolhe outro caminho
+			end
 			local want = math.atan2(dir.X, dir.Z)
 			local diff = (want - tb.yaw + math.pi) % TAU - math.pi
 			tb.yaw = tb.yaw + clamp(diff, -3 * dt, 3 * dt)
@@ -2551,7 +2603,7 @@ local function updateCreatures(dt, t)
 		local np = e.pos
 		if d.Magnitude > 0.05 then np = e.pos + d.Unit * math.min(d.Magnitude, e.spd * dt) end
 		np = sairObst(np, 1.0 * e.esc)
-		np = rig.contornaChul(np, 1.5 * e.esc)
+		np = rig.desviar(np, 1.5 * e.esc)
 		local h = H(np.X, np.Z)
 		local y
 		if h < -1.7 * e.esc then
@@ -2621,6 +2673,7 @@ local function updateCreatures(dt, t)
 				local ya = math.atan2(d.X, d.Z)
 				e.yaw = e.yaw + ((((ya - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 0.4)
 			end
+			e.pos = rig.contornaChul(e.pos, 3)   -- o macho também dá passagem para a titã
 			-- quase submerso, com o jardim na linha d'água; de tempos em tempos sobe, ergue o pescoço e respira
 			e.arT = (e.arT or R(20, 40)) - dt
 			if e.arT <= 0 and not e.respira then e.respira = R(7, 10) end
@@ -2805,7 +2858,7 @@ local function updateCreatures(dt, t)
 				local v = ((F == "aberto") and 0.45 or 0.7) * (0.85 + 0.15 * math.sin(t * 0.7 + e.ph))
 				e.v = lerp(e.v or 0, v, math.min(1, dt * 0.8))
 				local nx, nz = e.pos.X + math.sin(e.yaw) * e.v * dt, e.pos.Z + math.cos(e.yaw) * e.v * dt
-				e.pos = V(nx, lerp(e.pos.Y, chao(nx, nz), math.min(1, dt * 4)), nz)
+				e.pos = rig.desviar(V(nx, lerp(e.pos.Y, chao(nx, nz), math.min(1, dt * 4)), nz), 1.0)
 				if (e.pos - e.trilha[1]).Magnitude > 0.12 then
 					table.insert(e.trilha, 1, e.pos)
 					if #e.trilha > 62 then table.remove(e.trilha) end

@@ -165,9 +165,9 @@ local MODELOS = {
 	{id = 111340987548839, tipo = "broad"},
 	{id = 96601893167552, tipo = "urfa"},
 	{id = 119377688034246, tipo = "asa"},
-	{id = 72845660998855, tipo = "cupula"},
+	{id = 112289694610841, tipo = "cupula"},
 	{id = 83606086239502, tipo = "soberana"},
-	{id = 132500643897764, tipo = "nohu"},
+	{id = 78741637891778, tipo = "nohu"},
 	{id = 89371863232933, tipo = "jacinto"},
 	{id = 121795574959430, tipo = "mariposa"},
 	{id = 108916333070025, tipo = "blundrith"},
@@ -181,6 +181,8 @@ local MODELOS = {
 	{id = 9069605580, tipo = "raiz"}, -- raízes que pendem sob o tapete e as Soberanas
 	{id = 16078553656, tipo = "gavinha"}, -- gavinhas, idem
 	{id = 5044238410, tipo = "folha_leve"}, -- vitória-régia leve (Creator Store) para o tapete da floração
+	{id = 79106958660802, tipo = "lenhosa"}, -- taboa lenhosa esculpida (modelos/gerar_lenhosos.py)
+	{id = 115824692733149, tipo = "lenhosa"}, -- junco lenhoso esculpido
 	{id = 3256343670, tipo = "arvore", arvores = true}, -- "Realistic Trees": juncos e taboas lenhosos (mais leve que o pacote 13913287259)
 }
 local VISUAL = {"BasePart", "Model", "Folder", "SurfaceAppearance", "Decal", "Texture", "SpecialMesh", "Attachment", "WeldConstraint", "Weld", "MaterialVariant"}

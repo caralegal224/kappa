@@ -274,6 +274,16 @@ function instanced(geo,mat,list){const m=new THREE.InstancedMesh(geo,mat,list.le
 }
 // --- taboal lenhoso (Episódio VII): juncos e taboas que viraram árvores, como pinheiros.
 // Floresta densa num trecho do rio (z de 30 a 145) e árvores esparsas no resto das margens.
+// lenhosas: as formas simples (prov) e os lugares, para trocar pelos modelos esculpidos quando chegarem
+const lenhosas={prov:[],lugares:[],modelos:[]};
+function plantarLenhosas(){if(lenhosas.modelos.length<2||lenhosas.feito)return;lenhosas.feito=true;
+  lenhosas.prov.forEach(m=>{scene.remove(m);});
+  lenhosas.modelos.forEach((P,j)=>{const meus=lenhosas.lugares.filter((_,i)=>i%2===j);if(!meus.length)return;
+    const alt0=Math.max(...Object.values(P).map(p=>{p.g.computeBoundingBox();return p.g.boundingBox.max.y;}));
+    for(const nome in P){const im=new THREE.InstancedMesh(P[nome].g,P[nome].mat,meus.length);
+      meus.forEach(([x,y,z,alt,yaw,lx,lz],i)=>{dummy.position.set(x,y,z);dummy.rotation.set(lx,yaw,lz);dummy.scale.setScalar(alt/alt0);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);});
+      scene.add(im);}});
+  dummy.scale.setScalar(1);dummy.rotation.set(0,0,0);}
 {
   const troncos=[],folhas=[],cabecas=[];
   const lugar=(z0,z1,d0,d1)=>{for(let k=0;k<12;k++){const z=R(z0,z1),x=cxAt(z)+(rnd()<.5?-1:1)*(hwAt(z)+R(d0,d1));if(x>XMIN+3&&x<XMAX-3&&H(x,z)>.3)return [x,z];}return null;};
@@ -288,9 +298,10 @@ function instanced(geo,mat,list){const m=new THREE.InstancedMesh(geo,mat,list.le
     for(let j=0;j<3;j++){const [tx,ty,tz]=topo(R(.6,.95)),a=R(0,TAU);cabecas.push([tx+Math.sin(a)*.5,ty,tz+Math.cos(a)*.5,a,R(-.4,.4),0,1,1]);}
   }
   if(troncos.length){
-    instanced(new THREE.CylinderGeometry(.16,.3,1,7),M(0xb4a47a),troncos);
-    dummy.rotation.order='YXZ';const fg=new THREE.BoxGeometry(.32,1,.04);instanced(fg,M(0x6f8a3a),folhas);dummy.rotation.order='XYZ';
-    instanced(new THREE.CylinderGeometry(.17,.17,.9,6),M(0x6a2c22),cabecas);
+    lenhosas.prov.push(instanced(new THREE.CylinderGeometry(.16,.3,1,7),M(0xb4a47a),troncos));
+    dummy.rotation.order='YXZ';const fg=new THREE.BoxGeometry(.32,1,.04);lenhosas.prov.push(instanced(fg,M(0x6f8a3a),folhas));dummy.rotation.order='XYZ';
+    lenhosas.prov.push(instanced(new THREE.CylinderGeometry(.17,.17,.9,6),M(0x6a2c22),cabecas));
+    troncos.forEach(tr=>lenhosas.lugares.push([tr[0],tr[1]-tr[7]/2,tr[2],tr[7],R(0,TAU),tr[4],tr[5]]));
   }
 }
 // --- Lírios-Lança (pontas e folhas perto das margens)
@@ -465,17 +476,18 @@ function animarAsa(obj,a,dt){const u=obj.userData;a.bate=lerp(a.bate??1,a.glide?
   u.abd.rotation.x=.1*Math.sin(a.w+1)*k-.04;u.corpo.position.y=-.05*Math.sin(a.w)*k;}
 // Cúpula-do-lodo esculpida: domo, antenas, franja de patas e cauda articuladas
 function cupulaEsculpida(P){
-  const need=['Domo','Cauda','AntenasE','AntenasD','PatasE','PatasD'];if(!need.every(n=>P[n]))return null;
+  const need=['Domo','Cauda','AntenasE','AntenasD'];for(let k=1;k<=8;k++)need.push('PataE'+k,'PataD'+k);if(!need.every(n=>P[n]))return null;
   const g=new THREE.Group();const corpo=new THREE.Group();g.add(corpo);corpo.add(new THREE.Mesh(P.Domo.g,P.Domo.mat));
   const junta=(n,piv)=>{const gr=new THREE.Group();gr.position.copy(piv);const m=new THREE.Mesh(P[n].g,P[n].mat);m.position.sub(piv);gr.add(m);corpo.add(gr);return gr;};
   const antenas=[[junta('AntenasE',V(-.3,.2,.9)),-1],[junta('AntenasD',V(.3,.2,.9)),1]];
-  const patas=[[junta('PatasE',V(-.72,.1,0)),-1],[junta('PatasD',V(.72,.1,0)),1]];
+  const patas=[];for(let k=1;k<=8;k++)[['E',-1],['D',1]].forEach(([l,sx])=>patas.push([junta('Pata'+l+k,V(sx*.74,.07,.62-(k-1)*.17)),sx,k]));   // oito patas de cada lado
   const cauda=junta('Cauda',V(0,.18,-.98));
   g.userData={esculpida:true,corpo,antenas,patas,cauda};return g;
 }
 function animarCupula(obj,t,c,dt){const u=obj.userData;c.fecha=lerp(c.fecha||0,c.estado==='fecha'?1:0,Math.min(1,dt*4));const f=c.fecha,anda=c.estado==='anda'?1:0,tat=c.estado==='pasta'?1:0;
-  c.passo=(c.passo||0)+dt*(2.5*anda+.6);
-  u.patas.forEach(([p,sx])=>p.rotation.set(Math.sin(c.passo*3+sx)*.25*(1-f),0,sx*(.15*Math.sin(c.passo*3)*anda-.5*f)));
+  c.andaAmt=lerp(c.andaAmt||0,anda,Math.min(1,dt*3));const am=c.andaAmt;c.passo=(c.passo||0)+dt*(5*am+.8);
+  // as patas remam em onda, da frente para trás, como nos Triops; sobem na volta
+  u.patas.forEach(([p,sx,k])=>{const fs=c.passo-k*.7+(sx>0?Math.PI:0),rema=Math.sin(fs)*(.12+.45*am),ergue=Math.max(0,Math.cos(fs))*(.08+.3*am);p.rotation.set(0,sx*rema,sx*(ergue-.9*f));});
   u.antenas.forEach(([a,sx])=>{const varre=Math.sin(t*.9+sx*1.3+c.ph)*(.18+.2*tat);a.rotation.set(.25*tat+.15*Math.sin(t*1.7+sx),sx*(varre-1.1*f),0);});
   u.cauda.rotation.set(-.1*f+.05*Math.sin(t*.8+c.ph),.12*Math.sin(c.passo*.7)*(1-f),0);
   u.corpo.position.y=-.07*f+tat*Math.max(0,Math.sin(t*5+c.ph))*.025;}
@@ -659,6 +671,8 @@ function contornaChul(pos,r){const o=chul.obj,u=o.userData;if(!u||!u.esculpida)r
   const jp=u.seg.map(sg=>o.worldToLocal(sg.getWorldPosition(new THREE.Vector3())));
   for(let i=0;i<3;i++){const a=jp[i],b=jp[i+1],q=new THREE.Vector3(p.x,clamp(p.y,Math.min(a.y,b.y),Math.max(a.y,b.y)),p.z);sairCapsula(q,a,b,1.2+r);p.x=q.x;p.z=q.z;}
   const w=o.localToWorld(p);pos.x=w.x;pos.z=w.z;return pos;}
+// todos contornam a Chulnogroth (corpo, patas e pescoço) e os Nohu machos (casco e pescoço)
+function desviar(pos,r){contornaChul(pos,r);if(typeof nohus!=='undefined')nohus.forEach(e=>{if(e.macho&&e.obj)colideNohu(e,pos,r);});return pos;}
 function colideChul(obj,pos,pr){const u=obj.userData;obj.updateMatrixWorld(true);
   const loc=o=>obj.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
   const p=obj.worldToLocal(pos.clone());
@@ -717,6 +731,7 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
   jacintos.forEach(j=>{const g=new THREE.Group();nomes.forEach(n=>g.add(new THREE.Mesh(P[n].g,P[n].mat)));g.position.set(j.x,0,j.z);g.rotation.y=R(0,TAU);scene.remove(j.obj);j.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='mariposa_glb.js';sc.onload=()=>lerGlb(window.MARIPOSA_GLB,gl=>{try{const P=pecasGlb(gl);
   jacintos.forEach(j=>j.mariposas.forEach(e=>{const g=mariposaEsc(P);if(!g)return;g.position.copy(e.obj.position);scene.remove(e.obj);e.obj=g;scene.add(g);}));}catch(err){console.warn(err);}});document.body.appendChild(sc);}
+[['taboa_lenhosa_glb.js','TABOA_LENHOSA_GLB'],['junco_lenhoso_glb.js','JUNCO_LENHOSO_GLB']].forEach(([arq,v])=>{const sc=document.createElement('script');sc.src=arq;sc.onload=()=>lerGlb(window[v],gl=>{try{lenhosas.modelos.push(pecasGlb(gl));plantarLenhosas();}catch(err){console.warn(err);}});document.body.appendChild(sc);});
 {const sc=document.createElement('script');sc.src='glorm_glb.js';sc.onload=()=>lerGlb(window.GLORM_GLB,gl=>{try{const P=pecasGlb(gl);
   glorms.forEach(e=>{const g=glormEsc(P);if(!g)return;g.visible=e.obj.visible;scene.remove(e.obj);e.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='blundrith_glb.js';sc.onload=()=>lerGlb(window.BLUNDRITH_GLB,gl=>{try{const P=pecasGlb(gl);
@@ -854,7 +869,7 @@ function atualizarGlorms(dt,t,flor){
       if(H(nx,nz)<-1.8){e.pos.x=nx;e.pos.z=nz;e.vel=vel;}else{e.yaw+=dt*1.5;if(e.estado==='ronda')e.alvo=V(e.home.x,0,e.home.z);}}}
     else if(e.yawAlvo!=null)e.yaw+=((((e.yawAlvo-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*1.5);
     if(e.estado==='ameaca')e.yaw+=((((Math.atan2(pl.pos.x-e.pos.x,pl.pos.z-e.pos.z)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*4);
-    sairObst(e.pos,1.4);contornaChul(e.pos,2);e.pos.y=lerp(e.pos.y,chaoPes(e.pos.x,e.pos.z,e.yaw,1.2,1.4)-.05,Math.min(1,dt*3));
+    sairObst(e.pos,1.4);desviar(e.pos,2);e.pos.y=lerp(e.pos.y,chaoPes(e.pos.x,e.pos.z,e.yaw,1.2,1.4)-.05,Math.min(1,dt*3));
     const dc=e.pos.distanceTo(camera.position);e.obj.visible=dc<90;
     if(e.obj.visible){const bob=e.obj.userData.esc?animarGlorm(e.obj,t,dt,e):0,bal=e.estado==='come'?Math.sin(t*2.2+e.ph)*.03:0;
       e.obj.position.set(e.pos.x,e.pos.y+bob,e.pos.z);e.obj.rotation.set(.04+bal,e.yaw,0);}
@@ -1103,7 +1118,7 @@ function updateCreatures(dt,t){
     const dp=sc.c.distanceTo(pl.pos);let v=toT.normalize().multiplyScalar(sc.speed);
     sc.medo=lerp(sc.medo||0,dp<7?1:0,Math.min(1,dt*3));
     if(dp<7){v=sc.c.clone().sub(pl.pos).setY(0).normalize().multiplyScalar(6);}
-    sc.c.addScaledVector(v,dt);const gh=H(sc.c.x,sc.c.z);if(gh>-1.2){sc.c.x=lerp(sc.c.x,cxAt(sc.c.z),.05);}sc.c.y=clamp(sc.c.y,gh+.6,-.6);
+    sc.c.addScaledVector(v,dt);const gh=H(sc.c.x,sc.c.z);if(gh>-1.2){sc.c.x=lerp(sc.c.x,cxAt(sc.c.z),.05);}sc.c.y=clamp(sc.c.y,gh+.6,-.6);desviar(sc.c,1.2);
     const yaw=Math.atan2(v.x,v.z);
     sc.fish.forEach(f=>{
       if(!f.alive){f.respawn-=dt;if(f.respawn<=0){f.alive=true;}}
@@ -1135,7 +1150,7 @@ function updateCreatures(dt,t){
     if(flor){dir.x+=Math.sin(b.ph*1.7)*.9;dir.z+=Math.cos(b.ph*1.3)*.9;}
     b.pos.addScaledVector(dir,spd*dt);const gh=H(b.pos.x,b.pos.z);if(gh>-1.3){b.pos.x=lerp(b.pos.x,cxAt(b.pos.z),.1);}b.pos.y=clamp(b.pos.y+(flor?Math.sin(b.ph)*dt:0),gh+.5,-.5);
     if(b.obj.userData.esculpido){const alvo=Math.atan2(dir.x,dir.z),y0=b.yawS??alvo,dy=((alvo-y0+Math.PI)%TAU+TAU)%TAU-Math.PI;b.yawS=y0+dy*Math.min(1,dt*(flor?3:5));
-      contornaChul(b.pos,.6);b.obj.position.copy(b.pos);b.obj.rotation.set(flor?Math.sin(b.ph*.7)*.5:-dir.y*.5,b.yawS,flor?Math.sin(b.ph*2)*.8:Math.sin(b.ph)*.1);
+      desviar(b.pos,.6);b.obj.position.copy(b.pos);b.obj.rotation.set(flor?Math.sin(b.ph*.7)*.5:-dir.y*.5,b.yawS,flor?Math.sin(b.ph*2)*.8:Math.sin(b.ph)*.1);
       if(b.pos.distanceTo(camera.position)<60)animarBroad(b.obj,t,b.ph,spd/3.2,flor);}
     else{b.obj.position.copy(b.pos);b.obj.rotation.y=Math.atan2(dir.x,dir.z);b.obj.rotation.z=flor?Math.sin(b.ph*2)*.8:Math.sin(b.ph)*.1;}
   });
@@ -1145,7 +1160,7 @@ function updateCreatures(dt,t){
     c.obj.visible=true;c.ph=c.ph??R(0,TAU);c.ciclo=(c.ciclo??R(0,20))+dt;
     c.estado=c.pos.distanceTo(pl.pos)<5?'fecha':(c.ciclo%20)<12?'anda':'pasta';const vel=c.estado==='anda'?.25:0;
     if(vel>0)c.yaw+=Math.sin(t*.2+c.pos.x)*dt*.3;c.pos.x+=Math.sin(c.yaw)*dt*vel;c.pos.z+=Math.cos(c.yaw)*dt*vel;
-    if(H(c.pos.x,c.pos.z)>-2.5){c.yaw+=Math.PI;}c.pos.y=H(c.pos.x,c.pos.z)+.02;c.obj.position.copy(c.pos);c.obj.rotation.y=c.yaw;
+    if(H(c.pos.x,c.pos.z)>-2.5){c.yaw+=Math.PI;}desviar(c.pos,1);c.pos.y=H(c.pos.x,c.pos.z)+.02;c.obj.position.copy(c.pos);c.obj.rotation.y=c.yaw;
     if(c.obj.userData.esculpida&&c.obj.position.distanceTo(camera.position)<70)animarCupula(c.obj,t,c,dt);
   });
   carcG.visible=flor&&faseT>25;
@@ -1162,12 +1177,12 @@ function updateCreatures(dt,t){
       else{gm.pos.lerp(V(gm.home.x+1.8,.15,gm.home.z),dt*.9);gm.modo='nado';if(gm.t<=0){gm.state='topo';gm.t=R(15,25);}}
       gm.kids.forEach((k,i)=>{k.pos.set(gm.home.x+2+Math.cos(i*2.1)*1.3,.12,gm.home.z+Math.sin(i*2.1)*1.3);k.obj.position.copy(k.pos);});
     }else{
-      gm.state='topo';gm.modo='boia';const a=t*.05+gm.home.z;const tgt=V(gm.home.x+Math.cos(a)*5,.05,gm.home.z+Math.sin(a)*5);gm.pos.lerp(tgt,dt*.5);
-      gm.kids.forEach((k,i)=>{k.pos.lerp(V(gm.pos.x+Math.cos(t*.3+i*2)*2,.04,gm.pos.z+Math.sin(t*.3+i*2)*2),dt*2);k.obj.position.copy(contornaChul(k.pos.clone().add(gm.fuga||V(0,0,0)),.35));});
+      gm.state='topo';passeioGulmar(gm,dt);
+      gm.kids.forEach(k=>{k.obj.position.copy(desviar(k.pos.clone().add(gm.fuga||V(0,0,0)),.35));});
     }
-    gm.fuga=gm.fuga||V(0,0,0);{const pd=contornaChul(gm.pos.clone().add(gm.fuga),.8);gm.fuga.set(pd.x-gm.pos.x,0,pd.z-gm.pos.z).multiplyScalar(1-Math.min(1,dt*.25));}gm.obj.position.copy(gm.pos).add(gm.fuga);gm.obj.rotation.y=gm.yaw+Math.sin(t*.2)*.3;gm.obj.rotation.x=gm.state==='desce'?.6:gm.state==='sobe'?-.6:gm.state==='come'?.15:0;
+    gm.fuga=gm.fuga||V(0,0,0);{const pd=desviar(gm.pos.clone().add(gm.fuga),.8);gm.fuga.set(pd.x-gm.pos.x,0,pd.z-gm.pos.z).multiplyScalar(1-Math.min(1,dt*.25));}gm.obj.position.copy(gm.pos).add(gm.fuga);gm.obj.rotation.y=gm.yaw+Math.sin(t*.3)*.08;gm.obj.rotation.x=gm.state==='desce'?.6:gm.state==='sobe'?-.6:gm.state==='come'?.15:0;
     animarGulmar(gm.obj,t,gm.modo||'boia',0);
-    gm.kids.forEach((k,i)=>{if(k.alive){animarGulmar(k.obj,t*1.3,flor?'boia':'nado',i*1.7);k.obj.rotation.y=gm.yaw+Math.sin(t*.4+i)*.5;}});
+    gm.kids.forEach((k,i)=>{if(k.alive){animarGulmar(k.obj,t*1.3,gm.foge?'nado':flor?'boia':'nado',i*1.7);k.obj.rotation.y=(k.yaw??gm.yaw)+Math.sin(t*.9+i)*.1;}});
     if(gm.pos.distanceTo(pl.pos)<12)once('gulmar','Uma Gulmar. As toxinas da água a protegem dos predadores. Da maioria deles.',5);
   });
   // Tambor-mordedoras
@@ -1177,11 +1192,11 @@ function updateCreatures(dt,t){
     let tgt=tb.tgt,spd=1.1;
     if(tb.flee>0){tgt=tb.pos.clone().add(tb.pos.clone().sub(pl.pos).setY(0).normalize().multiplyScalar(8));spd=3;}
     else if(plLand&&dp<22){tgt=pl.pos;spd=3.4;if(!seen.tambor)once('tambor','Tambor-mordedoras. Uma sozinha raramente enfrentaria Rafael. Em bando, e em terra, elas levam vantagem.',6);}
-    else if(tb.pos.distanceTo(tb.tgt)<1.5){tb.tgt=tb.home.clone().add(V(R(-12,12),0,R(-12,12)));}
+    else if(tb.pos.distanceTo(tb.tgt)<1.5||(tb.travadoT||0)>2){for(let i=0;i<10;i++){const q=tb.home.clone().add(V(R(-12,12),0,R(-12,12)));if(H(q.x,q.z)>-.6){tb.tgt=V(q.x,tb.pos.y,q.z);break;}}tb.travadoT=0;}   // destino sempre em terra
     const dir=tgt.clone().sub(tb.pos).setY(0);const L=dir.length();
     tb.spdNow=0;
     const virar=w=>{const d=angDiff(tb.yaw,w);tb.yaw+=clamp(d,-3*dt,3*dt);};
-    if(L>1.6&&tb.atkT<=0){dir.normalize();const nx=tb.pos.x+dir.x*spd*dt,nz=tb.pos.z+dir.z*spd*dt;if(H(nx,nz)>-1.2){tb.pos.x=nx;tb.pos.z=nz;tb.spdNow=spd;}virar(Math.atan2(dir.x,dir.z));tb.step+=dt*spd*2.2;}
+    if(L>1.6&&tb.atkT<=0){dir.normalize();const nx=tb.pos.x+dir.x*spd*dt,nz=tb.pos.z+dir.z*spd*dt;if(H(nx,nz)>-1.2){tb.pos.x=nx;tb.pos.z=nz;tb.spdNow=spd;tb.travadoT=0;}else tb.travadoT=(tb.travadoT||0)+dt;virar(Math.atan2(dir.x,dir.z));tb.step+=dt*spd*2.2;}
     else if(L>.01&&tgt===pl.pos)virar(Math.atan2(dir.x,dir.z));
     // o bote: o corpo avança, o pescoço estica e a mandíbula fecha no meio do movimento
     tb.atkT=Math.max(0,tb.atkT-dt);
@@ -1243,7 +1258,7 @@ function updateCreatures(dt,t){
       if(e.desvioT>0){e.desvioT-=dt;alvo.add(e.desvio);}
       const d=V(alvo.x-e.pos.x,0,alvo.z-e.pos.z),dl=d.length();e.spd=lerp(e.spd,dl>.4?Math.min(1.4,dl*.8):0,Math.min(1,dt*2));
       if(dl>.05){const st=Math.min(dl,e.spd*dt);e.pos.x+=d.x/dl*st;e.pos.z+=d.z/dl*st;}
-      sairObst(e.pos,1.0*e.esc);contornaChul(e.pos,1.5*e.esc);const h=H(e.pos.x,e.pos.z);let y;
+      sairObst(e.pos,1.0*e.esc);desviar(e.pos,1.5*e.esc);const h=H(e.pos.x,e.pos.z);let y;
       if(h<-1.7*e.esc){e.modo='nada';y=Math.max(h,.35-2.4*e.esc);}else{y=chaoPes(e.pos.x,e.pos.z,e.yaw,.86*e.esc,1.0*e.esc);e.modo=duelo?'duelo':e.spd>.15?'anda':'pasta';}
       e.pos.y=lerp(e.pos.y,y,Math.min(1,dt*3));e.step+=dt*(e.modo==='nada'?2.2:e.spd*2.2/Math.max(.45,e.esc));
       let ya=e.yaw;if(duelo)ya=k===2?0:Math.PI;else if(e.spd>.15&&dl>.05)ya=Math.atan2(d.x,d.z);
@@ -1286,7 +1301,7 @@ function updateCreatures(dt,t){
     else{e.lift=lerp(e.lift,0,Math.min(1,dt*.8));
       if(dl<1.5){if(e.estado==='vaiRespirar'&&e.pos.y<-3.4){e.estado='anda';e.respT=0;}else if(e.estado==='vaiRespirar'){e.estado='respira';e.respiraT=12;if(e.pos.distanceTo(pl.pos)<30)once('blundrith_resp','Um Blundrith prendeu o fôlego até não ter escolha: rasga o tapete com a ponta da cauda e estende o tubo respiratório.',7);}else{const p=waterPoint(.6,-2.5);e.alvo=V(p.x,0,p.z);}}
       else{anda=true;e.yaw+=((((Math.atan2(dx,dz)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*.6);const v=(FASES[fase].id==='aberto'?.45:.7)*(.85+.15*Math.sin(t*.7+(e.ph||0)));e.v=lerp(e.v||0,v,Math.min(1,dt*.8));
-        e.pos.x+=Math.sin(e.yaw)*e.v*dt;e.pos.z+=Math.cos(e.yaw)*e.v*dt;e.pos.y=lerp(e.pos.y,H(e.pos.x,e.pos.z),Math.min(1,dt*4));if(e.pos.distanceTo(e.trilha[0])>.12){e.trilha.unshift(e.pos.clone());if(e.trilha.length>62)e.trilha.pop();}}}
+        e.pos.x+=Math.sin(e.yaw)*e.v*dt;e.pos.z+=Math.cos(e.yaw)*e.v*dt;desviar(e.pos,1);e.pos.y=lerp(e.pos.y,H(e.pos.x,e.pos.z),Math.min(1,dt*4));if(e.pos.distanceTo(e.trilha[0])>.12){e.trilha.unshift(e.pos.clone());if(e.trilha.length>62)e.trilha.pop();}}}
     if(!anda)e.v=lerp(e.v||0,0,Math.min(1,dt*1.5));e.andaAmt=lerp(e.andaAmt||0,anda?1:0,Math.min(1,dt*1.5));e.passo+=dt*9*(e.v||0);
     const vis=e.pos.distanceTo(camera.position)<90;e.obj.visible=vis;
     if(e.obj.userData.esc){if(vis)poseBlundrith(e,t,anda);if(e.pts)e.pts.forEach(q=>{const c=q.clone().add(V(0,.42,0)),off=pl.pos.clone().sub(c),l=off.length();if(l<1.1&&l>.01)pl.pos.copy(c.add(off.multiplyScalar(1.1/l)));});}
@@ -1296,6 +1311,7 @@ function updateCreatures(dt,t){
   nohus.forEach(e=>{
     if(e.macho){e.ph+=dt*.012;const tz=e.zc+Math.sin(e.ph)*40,ax=cxAt(tz)+Math.sin(e.ph*3)*2,dx=ax-e.pos.x,dz=tz-e.pos.z,dl=Math.hypot(dx,dz);
       if(dl>.5){const st=Math.min(dl,.6*dt);e.pos.x+=dx/dl*st;e.pos.z+=dz/dl*st;const ya=Math.atan2(dx,dz);e.yaw+=((((ya-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*.4);}
+      contornaChul(e.pos,3);   // o macho também dá passagem para a titã
       // quase submerso, com o jardim na linha d'água; de tempos em tempos sobe, ergue o pescoço e respira
       e.arT=(e.arT==null?R(20,40):e.arT)-dt;if(e.arT<=0&&!e.respira)e.respira=R(7,10);if(e.respira){e.respira-=dt;if(e.respira<=0){e.respira=0;e.arT=R(40,70);}}
       e.subir=lerp(e.subir||0,e.respira?1:0,Math.min(1,dt*.35));
@@ -1318,6 +1334,22 @@ function updateCreatures(dt,t){
   });
   atualizarGlorms(dt,t);
 }
+
+// Gulmar fora da floração: passeia devagar perto do ninho com os filhotes em fila atrás, de frente para
+// onde nada; com o Rafael perto, foge nadando rápido, e os filhotes vão junto
+function passeioGulmar(gm,dt){const dp=Math.hypot(pl.pos.x-gm.pos.x,pl.pos.z-gm.pos.z);
+  if(dp<9&&state==='jogo'&&!obs.on)gm.foge=true;if(gm.foge&&dp>18){gm.foge=false;gm.alvo=null;}
+  let vel=.5,alvo;
+  if(gm.foge){const fx=gm.pos.x-pl.pos.x,fz=gm.pos.z-pl.pos.z,l=Math.hypot(fx,fz)||1;alvo=V(gm.pos.x+fx/l*6,0,gm.pos.z+fz/l*6);vel=2.3;gm.modo='nado';
+    once('gulmar_foge','A Gulmar foge com os filhotes. Fora da floração, ela é uma presa como outra qualquer.',5);}
+  else{if(!gm.alvo||Math.hypot(gm.alvo.x-gm.pos.x,gm.alvo.z-gm.pos.z)<1.2){gm.alvo=null;for(let i=0;i<8;i++){const q=gm.home.clone().add(V(R(-12,12),0,R(-12,12)));if(H(q.x,q.z)<-1.2){gm.alvo=q;break;}}gm.alvo=gm.alvo||gm.home.clone();}
+    alvo=gm.alvo;gm.modo='boia';}
+  const dx=alvo.x-gm.pos.x,dz=alvo.z-gm.pos.z,dl=Math.hypot(dx,dz);gm.v=lerp(gm.v||0,dl>.5?vel:0,Math.min(1,dt*1.5));
+  if(dl>.05)gm.yaw+=((((Math.atan2(dx,dz)-gm.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*(gm.foge?3:1));
+  const nx=gm.pos.x+Math.sin(gm.yaw)*gm.v*dt,nz=gm.pos.z+Math.cos(gm.yaw)*gm.v*dt;if(H(nx,nz)<-1){gm.pos.set(nx,.05,nz);}else{gm.alvo=null;gm.yaw+=dt*2;}
+  let lider=gm.pos;gm.kids.forEach(k=>{const ox=k.pos.x-lider.x,oz=k.pos.z-lider.z,l=Math.hypot(ox,oz);
+    if(l>1.1){const np=V(lider.x+ox/l*1.1,.04,lider.z+oz/l*1.1);const mx=np.x-k.pos.x,mz=np.z-k.pos.z;if(Math.hypot(mx,mz)>.01)k.yaw=Math.atan2(mx,mz);k.pos.lerp(np,Math.min(1,dt*6));}
+    lider=k.pos;});}
 
 // =============================================================== mundo: fase, chuva, água, câmera
 function updateWorld(dt,t){
@@ -1396,7 +1428,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,lenhosas,gulmars,tambores,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};
