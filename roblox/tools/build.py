@@ -3,6 +3,7 @@
 Os scripts vêm de src/:
   src/server/*.server.lua  -> ServerScriptService (Script)
   src/client/*.client.lua  -> StarterPlayer.StarterPlayerScripts (LocalScript)
+  src/client/<Nome>/*.lua  -> ModuleScripts dentro do LocalScript <Nome> (require(script.X))
 
 O terreno é montado pelo script do servidor e o resto pelo cliente, por isso o
 arquivo só precisa dos serviços, dos scripts e de algumas configurações.
@@ -29,7 +30,10 @@ def script(classe, caminho):
     nome = os.path.basename(caminho).split(".")[0]
     codigo = open(caminho, encoding="utf-8").read()
     assert "]]>" not in codigo, f"{caminho} contém ']]>', que quebra o CDATA"
-    return item(classe, nome, extra=f'<ProtectedString name="Source"><![CDATA[{codigo}]]></ProtectedString>')
+    # módulos: a pasta com o mesmo nome do script, ao lado dele, vira ModuleScripts filhos
+    pasta = os.path.join(os.path.dirname(caminho), nome)
+    filhos = "".join(script("ModuleScript", p) for p in sorted(glob.glob(os.path.join(pasta, "*.lua")))) if os.path.isdir(pasta) else ""
+    return item(classe, nome, filhos, extra=f'<ProtectedString name="Source"><![CDATA[{codigo}]]></ProtectedString>')
 
 
 def main():

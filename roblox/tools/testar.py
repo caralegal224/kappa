@@ -1,0 +1,131 @@
+"""Teste de fumaça do cliente do Roblox, fora do Roblox.
+
+Roda src/client/Kappa.client.lua (com os módulos) no interpretador `luau`, sobre o Roblox simulado
+de tools/simulador/roblox.luau. Cria modelos falsos da loja e das criaturas (com as mesmas peças e
+medidas que o jogo espera), aperta "Jogar" e passa pelas quatro fases do rio. Falha se aparecer
+qualquer erro de Lua ou se o painel vermelho de diagnóstico do jogo aparecer.
+
+Uso:  python3 tools/testar.py            (procura o luau no PATH ou na variável LUAU)
+      python3 tools/testar.py --rapido   (só o começo do jogo)
+O luau: https://github.com/luau-lang/luau/releases (luau-ubuntu.zip).
+"""
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CLIENTE = os.path.join(ROOT, "src/client/Kappa.client.lua")
+MODULOS = sorted(glob.glob(os.path.join(ROOT, "src/client/Kappa/*.lua")))
+SIMULADO = os.path.join(ROOT, "tools/simulador/roblox.luau")
+
+# modelos da loja: só importam o tipo e ter peças
+LOJA = ["taboa", "junco", "folha", "rocha", "arvore", "lirio_loja", "grama", "grama_alta", "caule", "borboletas",
+        "vitoria", "raiz", "gavinha", "folha_leve"]
+# criaturas: tipo -> tabelas de medidas no código (nome -> centro em metros)
+CRIATURAS = {"rafael": ["RAFAEL_CENTROS"], "tambor": ["TAMBOR_CENTROS"], "gulmar": ["GULMAR_CENTROS"],
+             "chul": ["CHUL_CENTROS"], "threll": ["THRELL_C"], "broad": ["BROAD_C"], "urfa": ["URFA_C"],
+             "asa": ["ASA_C"], "cupula": ["CUPULA_C"], "nohu": ["NOHU_M", "NOHU_F"], "mariposa": ["MARIPOSA_C"],
+             "glorm": ["GLORM_C"]}
+
+
+def longa(s):
+    n = 1
+    while ("]" + "=" * n + "]") in s:
+        n += 1
+    return "[" + "=" * n + "[" + s + "]" + "=" * n + "]"
+
+
+def tabelas(fonte):
+    """Lê as tabelas rig.X = { Nome = V(x, y, z), ... } do código."""
+    out = {}
+    for m in re.finditer(r"rig\.([A-Z_]+)\s*=\s*\{([^{}]*)\}", fonte):
+        pares = re.findall(r"(\w+)\s*=\s*V\(\s*([-\d.]+),\s*([-\d.]+),\s*([-\d.]+)\)", m.group(2))
+        if pares:
+            out[m.group(1)] = [(n, float(x), float(y), float(z)) for n, x, y, z in pares]
+    return out
+
+
+def lua_modelo(tipo, pecas):
+    linhas = [f'do local m = SIM.Instance.new("Model") m.Name = "{tipo}" m:SetAttribute("tipo", "{tipo}")']
+    for n, x, y, z in pecas:
+        linhas.append(f'local p = SIM.Instance.new("MeshPart") p.Name = "{n}" p.Size = SIM.Vector3.new(1.2, 0.8, 1.5) '
+                      f'p.CFrame = SIM.CFrame.new({x * 3}, {y * 3}, {z * 3}) p.Parent = m')
+    linhas.append("m.Parent = pasta end")
+    return "\n".join(linhas)
+
+
+def main():
+    luau = os.environ.get("LUAU") or shutil.which("luau")
+    if not luau:
+        sys.exit("não achei o luau: instale (veja o topo deste arquivo) ou defina LUAU=/caminho/luau")
+    rapido = "--rapido" in sys.argv
+    fonte = open(CLIENTE, encoding="utf-8").read()
+    todos = fonte + "".join(open(p, encoding="utf-8").read() for p in MODULOS)
+    tab = tabelas(todos)
+    modelos = []
+    for t in LOJA:
+        modelos.append(lua_modelo(t, [("Folha", 0, 0.3, 0), ("Haste", 0.4, 0.6, 0.1), ("Ponta", -0.5, 0.8, 0)]))
+    for t, nomes in CRIATURAS.items():
+        pecas = [p for n in nomes for p in tab.get(n, [])]
+        # arquivos com variantes: o nome de cada peça leva o sufixo da pelagem ou da espécie
+        sufixos = {"urfa": ("bege", "cinza"), "threll": ("cobre", "ferroso", "patinado", "esmeralda")}.get(t)
+        if sufixos:
+            pecas = [(n + "_" + sf, x, y, z) for sf in sufixos for n, x, y, z in pecas]
+        if not pecas:
+            sys.exit(f"tabela de medidas de {t} não encontrada no código: {nomes}")
+        modelos.append(lua_modelo(t, pecas))
+    blu = [("Cabeca", 0, 0.404, 2.778), ("Cauda", 0, 0.548, -2.84), ("Sifao", 0, 0.49, -3.47)]
+    for i in range(1, 15):
+        blu += [(f"Seg{i:02d}", 0, 0.436, 2.2 - (i - 1) * 0.36), (f"Pernas{i:02d}", 0, 0.23, 2.2 - (i - 1) * 0.36)]
+    modelos.append(lua_modelo("blundrith", blu))
+
+    mods = ",\n".join("{%s, %s}" % (longa(os.path.basename(p)[:-4]), longa(open(p, encoding="utf-8").read())) for p in MODULOS)
+    duracao = 40 if rapido else 470
+    pacote = f"""
+local SIM = (function() {open(SIMULADO, encoding="utf-8").read()} end)()
+-- o que o servidor faria: terreno pronto, remotos do salvamento, modelos na ReplicatedStorage
+local rem = SIM.Instance.new("Folder") rem.Name = "KappaRemotes"
+local c = SIM.Instance.new("RemoteFunction") c.Name = "Carregar" c.Parent = rem
+local s = SIM.Instance.new("RemoteEvent") s.Name = "Salvar" s.Parent = rem
+rem.Parent = SIM.ReplicatedStorage
+local pasta = SIM.Instance.new("Folder") pasta.Name = "ModelosKappa"
+{chr(10).join(modelos)}
+pasta.Parent = SIM.ReplicatedStorage
+SIM.workspace:SetAttribute("TerrenoPronto", true)
+SIM.workspace:SetAttribute("ModelosProntos", true)
+SIM.workspace:SetAttribute("ArvoresVariantes", 1)
+local t0 = os.clock()
+SIM.script("LocalScript", "Kappa", {longa(fonte)}, {{ {mods} }}, SIM.pscripts)
+local function relatorio(etapa)
+	local diag = SIM.textosVisiveis("KappaDiagnostico")
+	if #SIM.erros > 0 or #diag > 0 then
+		print("FALHOU em: " .. etapa)
+		for _, e in ipairs(SIM.erros) do print(e) end
+		for _, d in ipairs(diag) do print("painel de erro do jogo: " .. d) end
+		error("FALHOU", 0)
+	end
+	print(string.format("ok: %s (relógio %.0f s, %.1f s de CPU)", etapa, SIM.clock, os.clock() - t0))
+end
+SIM.rodar(3) relatorio("carregar e montar o mundo")
+assert(SIM.clicar("Jogar"), "não achei o botão Jogar")
+SIM.rodar(20, 1 / 20) relatorio("primeiros 20 s de jogo")
+SIM.rodar({duracao}, 1 / 10) relatorio("o ciclo do rio ({duracao} s: rio aberto, calmaria, floração, furacão)")
+print("TUDO OK")
+"""
+    with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False, encoding="utf-8") as f:
+        f.write(pacote)
+        caminho = f.name
+    try:
+        r = subprocess.run([luau, caminho], capture_output=True, text=True, timeout=1800)
+    finally:
+        os.unlink(caminho)
+    print(r.stdout + r.stderr)
+    sys.exit(0 if "TUDO OK" in r.stdout else 1)
+
+
+if __name__ == "__main__":
+    main()

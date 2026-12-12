@@ -13,6 +13,13 @@ cd "$(dirname "$0")/.."
 : "${PLACE_ID:?defina PLACE_ID}"
 CHAVE="${ROBLOX_API_KEY:-chave-injetada-pelo-proxy}"
 
+# antes de enviar: gera o place e roda o jogo no Roblox simulado (tools/testar.py).
+# Um erro de Lua ali barra a publicação. PULAR_TESTE=1 publica sem testar (não recomendado).
+python3 tools/build.py
+if [ "${PULAR_TESTE:-0}" != "1" ]; then
+  python3 tools/testar.py || { echo "o teste falhou: nada foi publicado" >&2; exit 1; }
+fi
+
 curl --fail-with-body -sS -X POST \
   "https://apis.roblox.com/universes/v1/${UNIVERSE_ID}/places/${PLACE_ID}/versions?versionType=Published" \
   -H "x-api-key: ${CHAVE}" \
