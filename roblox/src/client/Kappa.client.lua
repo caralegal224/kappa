@@ -893,6 +893,17 @@ for k, z0 in ipairs({-70, 40}) do
 	blundriths[#blundriths + 1] = e
 	ents[#ents + 1] = e
 end
+function rig.makeGlormProv()
+	local m = newModel("Glorm")
+	local pele = Color3.fromRGB(36, 65, 76)
+	addPart(m, "ell", V(3.2, 1.9, 4.6), pele, OFF(0, 1.5, -0.1))
+	addPart(m, "ell", V(1.3, 1.1, 1.6), pele, OFF(0, 1.65, 2.9))
+	addPart(m, "ell", V(0.55, 0.5, 0.9), Color3.fromRGB(220, 202, 160), OFF(0, 1.5, 3.9))
+	for _, p in ipairs({{-1.25, 1.4}, {1.25, 1.4}, {-1.2, -1.6}, {1.2, -1.6}}) do
+		addPart(m, "cyl", V(1.3, 0.8, 0.8), pele, OFF(p[1], 0.6, p[2]) * CFrame.Angles(0, 0, math.rad(90)))
+	end
+	return m
+end
 -- dois Glorms, cada um com o esconderijo sob as raízes de uma Soberana (ou num poço fundo)
 rig.glorms = {}
 for k = 1, 2 do
@@ -1671,12 +1682,12 @@ end
 -- ---------------------------------------------------------------- grama e caules da loja, no chão de verdade
 -- o tufo é medido depois de escalado: o chão (raio no terreno) sob o centro e os quatro cantos; em
 -- encosta íngreme desiste, e no plano apoia no ponto mais baixo, afundando um pouco
-function rig.gramaNoChao(tpl, x, z)
+function rig.gramaNoChao(tpl, x, z, altMin, altMax)
 	local m = tpl:Clone()
 	local _, sz = m:GetBoundingBox()
 	if sz.Y < 0.01 then m:Destroy() return false end
-	local alt = R(0.35, 0.7)
-	m:ScaleTo(m:GetScale() * math.min(alt * S / sz.Y, 1.3 * S / math.max(sz.X, sz.Z, 0.01)))
+	local alt = R(altMin or 0.35, altMax or 0.7)
+	m:ScaleTo(m:GetScale() * math.min(alt * S / sz.Y, (0.6 + alt) * S / math.max(sz.X, sz.Z, 0.01)))
 	m:PivotTo(CFrame.new(x * S, 0, z * S) * CFrame.Angles(0, R(0, TAU), 0))
 	local cf, s2 = m:GetBoundingBox()
 	local gmin, gmax = math.huge, -math.huge
@@ -1715,17 +1726,6 @@ rig.GLORM_PATAS = {
 	{"FE", OFF(-1.12, 1.25, 1.3), OFF(-1.3, 0.62, 1.42)}, {"FD", OFF(1.12, 1.25, 1.3), OFF(1.3, 0.62, 1.42)},
 	{"TE", OFF(-1.08, 1.2, -1.55), OFF(-1.26, 0.6, -1.72)}, {"TD", OFF(1.08, 1.2, -1.55), OFF(1.26, 0.6, -1.72)},
 }
-function rig.makeGlormProv()
-	local m = newModel("Glorm")
-	local pele = Color3.fromRGB(36, 65, 76)
-	addPart(m, "ell", V(3.2, 1.9, 4.6), pele, OFF(0, 1.5, -0.1))
-	addPart(m, "ell", V(1.3, 1.1, 1.6), pele, OFF(0, 1.65, 2.9))
-	addPart(m, "ell", V(0.55, 0.5, 0.9), Color3.fromRGB(220, 202, 160), OFF(0, 1.5, 3.9))
-	for _, p in ipairs({{-1.25, 1.4}, {1.25, 1.4}, {-1.2, -1.6}, {1.2, -1.6}}) do
-		addPart(m, "cyl", V(1.3, 0.8, 0.8), pele, OFF(p[1], 0.6, p[2]) * CFrame.Angles(0, 0, math.rad(90)))
-	end
-	return m
-end
 function rig.makeGlormMesh(tpl)
 	local m, idx = buildRig(tpl, rig.GLORM_C, "Corpo", "Cabeca", "Glorm")
 	m.Hpiv, m.Jpiv = OFF(0, 1.5, 2.55), OFF(0, 1.32, 2.85)
@@ -2091,6 +2091,20 @@ task.spawn(function()
 					local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * (hwAt(z) + R(0.5, 14))
 					if x > XMIN + 3 and x < XMAX - 3 and H(x, z) > 0.1 then
 						pcall(function() if rig.gramaNoChao(tpl, x, z) then n = n + 1 end end)
+					end
+					if k % 10 == 0 then task.wait() end
+				end
+			end)
+		end
+		if tpl:GetAttribute("tipo") == "grama_alta" then
+			pcall(function()   -- capim alto (3118703356) na beira d'água, onde o barranco encontra o rio
+				local n = 0
+				for k = 1, 120 do
+					if n >= 45 then break end
+					local z = R(ZMIN + 6, ZMAX - 6)
+					local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * (hwAt(z) + R(-0.3, 4))
+					if x > XMIN + 3 and x < XMAX - 3 and H(x, z) > -0.2 then
+						pcall(function() if rig.gramaNoChao(tpl, x, z, 0.9, 1.7) then n = n + 1 end end)
 					end
 					if k % 10 == 0 then task.wait() end
 				end

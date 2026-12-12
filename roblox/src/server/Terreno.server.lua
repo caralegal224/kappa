@@ -174,6 +174,7 @@ local MODELOS = {
 	{id = 110220222925331, tipo = "glorm"},
 	{id = 15524357856, tipo = "lirio_loja"}, -- "Lily" (Creator Store), flutuando perto das margens
 	{id = 449666652, tipo = "grama"}, -- "short grass" (Creator Store), nas margens
+	{id = 3118703356, tipo = "grama_alta"}, -- "tall grass / plant" (Creator Store): capim alto na beira d'água
 	{id = 290276836, tipo = "caule"}, -- "Stem" (Creator Store): caules saindo da água rasa nas margens
 	{id = 646309370, tipo = "borboletas"}, -- "Animated Butterfly" (Creator Store), no céu; as asas batem pelo jogo
 	{id = 1789103495, tipo = "vitoria"}, -- vitória-régia (Creator Store) em parte do tapete
