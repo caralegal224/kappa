@@ -19,6 +19,22 @@ O mesmo protótipo existe em duas versões, para comparar qual segue adiante:
 - **Espécies**: Thrells, Broadthrell, Cúpula-do-lodo, Gulmar (com buracos de respiração e filhotes), Grande Tambor-mordedor (bandos em terra), Asa-de-Espada, Chulnogroth (abre clareiras no tapete), Soberana do Pântano, Lírio-Lança.
 - **Modo foto** e **caderno de campo** com os textos do dossiê.
 
+## Modo Saga (Episódios VI e VII)
+
+Na tela inicial, **Modo Saga** conta a reta final da Saga de Rafael em sete capítulos curtos, cada um
+com um cartão (o que o dossiê conta) e um objetivo; uma coluna de luz e a distância no topo da tela
+mostram aonde ir. Morrer recomeça o capítulo, e o capítulo alcançado fica salvo.
+
+1. **Faminto**: quase duas semanas sem comer; a presa fácil é uma armadilha de flores.
+2. **Quase afogado**: o tapete fechou a superfície; chegar à abertura circular da Gulmar.
+3. **O ataque**: romper o tapete por baixo e agarrar a Gulmar no alto da vegetação.
+4. **O labirinto de raízes**: preso nas raízes da Soberana, o Rafael só rasteja pelo fundo.
+5. **Perto demais**: o Glorm se esconde sob as cortinas de raízes.
+6. **Preso**: enroscado nas gavinhas junto a uma pedra lisa, sem ar; a Chulnogroth chega e o solta.
+7. **Engenheiros do ecossistema**: seguir a Chulnogroth e os Urfa rio abaixo, até as águas abertas.
+
+O código fica em `roblox/src/client/Kappa/Saga.lua` (Roblox) e no bloco "Modo Saga" de `web/index.html`.
+
 ## Roblox: gerar e publicar
 
 ```bash
@@ -57,6 +73,10 @@ plantas feitas por código e mostra um aviso na tela.
 | 16879341926 | Mossy rock pack (17 rochas) | cada rocha vira uma variação; margens e leito |
 | 9812053720 | Realistic Mossy Rock | rochas |
 | 5044238410 | Lily pad (leve, 252 triângulos) | folhas do tapete da floração |
+| 4038061999 | Rock | rochas; também a "pedra lisa" do capítulo Preso |
+| 3118703356, 14557012510 | Tall grass | capim alto na beira d'água |
+| 102430142649143 | Vines (1 peça) | cipós pendendo sob o tapete e no labirinto de raízes da saga |
+| 290276836 | Stem | caules saindo da água rasa |
 
 ## Salvamento
 
@@ -99,6 +119,7 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Glorm (bico em gancho e bico inferior que abre por baixo dele, patas curtas de hipopótamo com joelho, cauda) | 110220222925331 | ~90 mil |
 | Taboa lenhosa (tronco com raízes-escora, folhas em fita, espigas; `gerar_lenhosos.py`) | 79106958660802 | ~6 mil |
 | Junco lenhoso (tronco, folhas, coroa de hastes com plumas de sementes; `gerar_lenhosos.py`) | 115824692733149 | ~7 mil |
+| Lagarta-Larva-de-Bolha (sino de mergulho translúcido, trama de seda, lagarta de penugem; `gerar_lagarta.py`) | 136755265112167 | ~9 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.

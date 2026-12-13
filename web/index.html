@@ -93,6 +93,7 @@ body.obs #obsTag{display:block}
 <div id="hurt"></div>
 
 <div id="hud" class="hide">
+<div id="sagaObj" class="hide" style="position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);width:min(340px,70vw);padding:6px 12px;border-radius:10px;background:rgba(12,24,18,.75);font-weight:700;font-size:14px;text-align:center;pointer-events:none"></div>
   <div id="meters">
     <div class="m" id="rv"><span>Vida</span><div class="bar" id="mv"><i></i></div></div>
     <div class="m" id="rf"><span>Fome</span><div class="bar" id="mf"><i></i></div></div>
@@ -122,6 +123,7 @@ body.obs #obsTag{display:block}
     <h2>O Mundo das Tartarugas · A Saga de Rafael</h2>
     <p>Bacia do Merbos, Litocariano. Uma curva de rio de água escura, turva e viva. Você é Rafael, um Ossipteroth ainda não adulto: o predador que esmaga presas blindadas. Sobreviva ao ciclo do rio e registre a vida do pântano no caderno de campo.</p>
     <div class="row"><button class="btn big hide" id="bCont">Continuar</button><button class="btn big" id="bPlay">Jogar</button><button class="btn ghost" id="bObs">Explorar livremente</button><button class="btn ghost" id="bCad2">Caderno de campo</button></div>
+    <div class="row"><button class="btn big" id="bSaga" style="background:var(--copper,#e08a3c);color:#1e1208">Modo Saga</button></div>
     <div class="keys">Celular: joystick para nadar, arraste a tela para olhar. Teclado: W A S D, Espaço sobe, Shift desce, E morde, F foto, C caderno, Esc pausa. "Explorar livremente" (ou Pausa, Modo observador) deixa você passear por terra, água e ar sem ser atacado nem sentir fome. Protótipo v0.3. O jogo salva sozinho neste navegador.</div>
   </div>
 </div>
@@ -132,6 +134,12 @@ body.obs #obsTag{display:block}
   <div class="row"><button class="btn big" id="pGo">Continuar</button><button class="btn ghost" id="pObs">Modo observador</button><button class="btn ghost" id="pNext">Avançar fase</button><button class="btn ghost" id="pRestart">Recomeçar</button><button class="btn ghost" id="pTitle">Tela inicial</button></div>
 </div></div>
 
+<div id="sagaCard" class="over hide"><div class="box">
+  <div id="sgEp" style="color:var(--muted);font-weight:700;font-size:14px"></div>
+  <h2 class="t" id="sgTit"></h2>
+  <p id="sgTxt" style="line-height:1.45"></p>
+  <div class="row"><button class="btn big" id="sgGo">Começar</button><button class="btn ghost" id="sgSair">Tela inicial</button></div>
+</div></div>
 <div id="dead" class="over hide"><div class="box">
   <h2 class="t">Rafael morreu</h2>
   <p id="dWhy"></p>
@@ -185,6 +193,7 @@ const ESP=[
  {id:'mariposa',n:'Mariposa-lança',s:'Phalangopteris custodia',t:'Descendente da monarca. Vive em grandes grupos sem rainha dentro do Jacinto-Palácio e o defende com a própria vida, mordendo e picando com peças bucais de seringa e ovipositores farpados.'},
  {id:'glorm',n:'Glorm',s:'Necrochelus parksihuii',t:'O maior dos carniceiros: quase do comprimento do Rafael e meia tonelada mais pesado, peito largo e patas curtas de hipopótamo, e quase tão feroz quanto um. Esconde-se sob as cortinas de raízes. Com o enorme bico curvo, força as carcaças blindadas e abre caminho para a Gulmar e o Blundrith.'},
  {id:'blundrith',n:'Blundrith',s:'Siphonopodus baleii',t:'Descendente dos Triops, parecido com uma centopeia de 5,5 m. Detritívoro: come os restos que os necrófagos maiores deixam. Na floração, rasga o tapete com a ponta afiada da cauda e estende um tubo respiratório.'},
+ {id:'lagarta',n:'Lagarta-Larva-de-Bolha',s:'Aquaedomus kaiseri',t:'Minúsculas lagartas aquáticas, descendentes das lagartas eternas. Tecem sinos de mergulho de seda no leito e os enchem com o ar da superfície, preso na penugem rígida do abdômen. Mergulham quando o Rafael aparece. No túmulo verde, todo o ar precisa vir de cima.'},
  {id:'lirio',n:'Lírio-Lança',s:'Hastillium inundata',t:'Brotos que perfuram a vegetação com uma ponta endurecida e abrem folhas do tamanho de pratos. Em anos calmos, cobre o rio por dezenas de quilômetros e causa o túmulo verde.'}
 ];
 const ESPmap=Object.fromEntries(ESP.map(e=>[e.id,e]));
@@ -672,7 +681,9 @@ function contornaChul(pos,r){const o=chul.obj,u=o.userData;if(!u||!u.esculpida)r
   for(let i=0;i<3;i++){const a=jp[i],b=jp[i+1],q=new THREE.Vector3(p.x,clamp(p.y,Math.min(a.y,b.y),Math.max(a.y,b.y)),p.z);sairCapsula(q,a,b,1.2+r);p.x=q.x;p.z=q.z;}
   const w=o.localToWorld(p);pos.x=w.x;pos.z=w.z;return pos;}
 // todos contornam a Chulnogroth (corpo, patas e pescoço) e os Nohu machos (casco e pescoço)
-function desviar(pos,r){contornaChul(pos,r);if(typeof nohus!=='undefined')nohus.forEach(e=>{if(e.macho&&e.obj)colideNohu(e,pos,r);});return pos;}
+// limH: para bichos de água, a altura do terreno acima da qual o desvio não empurra (ninguém vai parar na margem)
+function desviar(pos,r,limH){const x0=pos.x,z0=pos.z;contornaChul(pos,r);if(typeof nohus!=='undefined')nohus.forEach(e=>{if(e.macho&&e.obj)colideNohu(e,pos,r);});
+  if(limH!=null&&H(pos.x,pos.z)>limH&&H(pos.x,pos.z)>H(x0,z0)){pos.x=x0;pos.z=z0;}return pos;}
 function colideChul(obj,pos,pr){const u=obj.userData;obj.updateMatrixWorld(true);
   const loc=o=>obj.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
   const p=obj.worldToLocal(pos.clone());
@@ -732,6 +743,8 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
 {const sc=document.createElement('script');sc.src='mariposa_glb.js';sc.onload=()=>lerGlb(window.MARIPOSA_GLB,gl=>{try{const P=pecasGlb(gl);
   jacintos.forEach(j=>j.mariposas.forEach(e=>{const g=mariposaEsc(P);if(!g)return;g.position.copy(e.obj.position);scene.remove(e.obj);e.obj=g;scene.add(g);}));}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 [['taboa_lenhosa_glb.js','TABOA_LENHOSA_GLB'],['junco_lenhoso_glb.js','JUNCO_LENHOSO_GLB']].forEach(([arq,v])=>{const sc=document.createElement('script');sc.src=arq;sc.onload=()=>lerGlb(window[v],gl=>{try{lenhosas.modelos.push(pecasGlb(gl));plantarLenhosas();}catch(err){console.warn(err);}});document.body.appendChild(sc);});
+{const sc=document.createElement('script');sc.src='lagarta_glb.js';sc.onload=()=>lerGlb(window.LAGARTA_GLB,gl=>{try{const P=pecasGlb(gl);
+  lagartas.forEach(e=>{const r=lagartaEsc(P);if(!r)return;const [g,lg]=r;g.position.copy(e.obj.position);g.rotation.copy(e.obj.rotation);scene.remove(e.obj);e.obj=g;e.lg=lg;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='glorm_glb.js';sc.onload=()=>lerGlb(window.GLORM_GLB,gl=>{try{const P=pecasGlb(gl);
   glorms.forEach(e=>{const g=glormEsc(P);if(!g)return;g.visible=e.obj.visible;scene.remove(e.obj);e.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='blundrith_glb.js';sc.onload=()=>lerGlb(window.BLUNDRITH_GLB,gl=>{try{const P=pecasGlb(gl);
@@ -852,7 +865,9 @@ function atualizarGlorms(dt,t,flor){
   glorms.forEach(e=>{e.t-=dt;e.cool=Math.max(0,e.cool-dt);let alvo=null,vel=.7;const dp=Math.hypot(pl.pos.x-e.pos.x,pl.pos.z-e.pos.z),naAgua=pl.mode==='agua'&&pl.pos.y<-.6&&pl.pos.y<e.pos.y+4;   // dp: no plano; naAgua: mergulhado e perto da altura dele
     let carc=null;if(carcG.visible){let md=70;carcG.children.forEach(c=>{const d=c.position.distanceTo(e.pos);if(d<md){md=d;carc=c;}});}
     if((e.estado==='ameaca'||e.estado==='ataca')&&(state!=='jogo'||obs.on)){e.estado='ronda';e.t=3;}
-    if(e.estado==='ameaca'){vel=0;if(e.t<=0){if(dp<6&&naAgua){e.estado='ataca';e.atkT=.9;e.golpe=true;}else{e.estado='ronda';e.t=4;}}}
+    e.recuaT=Math.max(0,(e.recuaT||0)-dt);
+    if(e.recuaT>0){const fx=e.pos.x-pl.pos.x,fz=e.pos.z-pl.pos.z,l=Math.hypot(fx,fz)||1;alvo=V(e.pos.x+fx/l*8,0,e.pos.z+fz/l*8);vel=2.2;e.estado='recua';if(e.recuaT<=dt){e.estado='ronda';e.t=5;e.cool=8;}}
+    else if(e.estado==='ameaca'){vel=0;if(e.t<=0){if(dp<6&&naAgua){e.estado='ataca';e.atkT=.9;e.golpe=true;}else{e.estado='ronda';e.t=4;}}}
     else if(e.estado==='ataca'){e.atkT-=dt;alvo=pl.pos;vel=3.6;
       if(e.golpe&&e.atkT<.35){e.golpe=false;if(dp<3.4&&naAgua){pl.vida-=14;pl.hurtT=.6;once('glorm_ataque','O Glorm investiu! Quase tão feroz quanto um hipopótamo: não chegue perto do esconderijo dele.',6);if(pl.vida<=0)die('Esmagado pelo bico de um Glorm. O maior dos carniceiros não divide o território.');}}
       if(e.atkT<=0){e.estado='ronda';e.t=4;e.cool=6;}}
@@ -864,12 +879,13 @@ function atualizarGlorms(dt,t,flor){
       if(e.t<=0){e.estado='esconde';e.t=R(30,60);}else if(Math.hypot(e.alvo.x-e.pos.x,e.alvo.z-e.pos.z)<1.5){const p=e.home.clone().add(V(R(-25,25),0,R(-25,25)));e.alvo=V(p.x,0,p.z);}
       alvo=e.alvo;}
     e.vel=0;
+    if(H(e.pos.x,e.pos.z)>-1.8&&e.estado!=='ataca'){alvo=V(cxAt(e.pos.z),0,e.pos.z);vel=.8;}   // fora d'água: volta ao rio
     if(alvo){const dx=alvo.x-e.pos.x,dz=alvo.z-e.pos.z;if(Math.hypot(dx,dz)>.6){e.yaw+=((((Math.atan2(dx,dz)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*(vel>2?3:.9));
       const nx=e.pos.x+Math.sin(e.yaw)*vel*dt,nz=e.pos.z+Math.cos(e.yaw)*vel*dt;
-      if(H(nx,nz)<-1.8){e.pos.x=nx;e.pos.z=nz;e.vel=vel;}else{e.yaw+=dt*1.5;if(e.estado==='ronda')e.alvo=V(e.home.x,0,e.home.z);}}}
+      if(H(nx,nz)<-1.8||H(nx,nz)<H(e.pos.x,e.pos.z)-.005){e.pos.x=nx;e.pos.z=nz;e.vel=vel;}else{e.yaw+=dt*1.5;if(e.estado==='ronda')e.alvo=V(e.home.x,0,e.home.z);}}}
     else if(e.yawAlvo!=null)e.yaw+=((((e.yawAlvo-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*1.5);
     if(e.estado==='ameaca')e.yaw+=((((Math.atan2(pl.pos.x-e.pos.x,pl.pos.z-e.pos.z)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*4);
-    sairObst(e.pos,1.4);desviar(e.pos,2);e.pos.y=lerp(e.pos.y,chaoPes(e.pos.x,e.pos.z,e.yaw,1.2,1.4)-.05,Math.min(1,dt*3));
+    sairObst(e.pos,1.4);desviar(e.pos,2,-1.8);e.pos.y=lerp(e.pos.y,chaoPes(e.pos.x,e.pos.z,e.yaw,1.2,1.4)-.05,Math.min(1,dt*3));
     const dc=e.pos.distanceTo(camera.position);e.obj.visible=dc<90;
     if(e.obj.visible){const bob=e.obj.userData.esc?animarGlorm(e.obj,t,dt,e):0,bal=e.estado==='come'?Math.sin(t*2.2+e.ph)*.03:0;
       e.obj.position.set(e.pos.x,e.pos.y+bob,e.pos.z);e.obj.rotation.set(.04+bal,e.yaw,0);}
@@ -975,7 +991,7 @@ window.addEventListener('keyup',e=>{input.keys[e.code]=false;});
 // =============================================================== estados
 let state='titulo',prevState='jogo';
 function runAtual(){const pp=obs.on&&obs.plSave?obs.plSave:pl.pos;return pl.dead?null:{x:pp.x,y:pp.y,z:pp.z,yaw:pl.yaw,vida:pl.vida,fome:pl.fome,ar:pl.ar,calor:pl.calor,poison:pl.poison,fase,faseT};}
-function updTitle(){$('bCont').classList.toggle('hide',!savedRun);$('bPlay').textContent=savedRun?'Novo jogo':'Jogar';$('bPlay').classList.toggle('ghost',!!savedRun);}
+function updTitle(){if(typeof sagaBotao==='function')sagaBotao();$('bCont').classList.toggle('hide',!savedRun);$('bPlay').textContent=savedRun?'Novo jogo':'Jogar';$('bPlay').classList.toggle('ghost',!!savedRun);}
 // modo observador: um naturalista invisível que passeia por terra, água e ar. O Rafael fica
 // guardado fora do mapa (ninguém o ataca nem foge dele) e volta ao mesmo lugar ao sair do modo.
 const obs={on:false,pos:V(),yaw:0,plSave:null};
@@ -994,7 +1010,15 @@ function updateObs(dt){
   const fwd=V(Math.sin(obs.yaw),0,Math.cos(obs.yaw)),sp=obs.pos.y>2?11:7;
   obs.pos.x=clamp(obs.pos.x+fwd.x*iy*sp*dt,XMIN+2,XMAX-2);obs.pos.z=clamp(obs.pos.z+fwd.z*iy*sp*dt,ZMIN+2,ZMAX-2);
   obs.pos.y=clamp(obs.pos.y+(up-down)*4.5*dt,chaoPes(obs.pos.x,obs.pos.z,0,.6,.6)+1.1,45);
+  colisoesObservador(obs.pos,.6);
 }
+// modo observador: a câmera também não atravessa plantas e bichos
+function colisoesObservador(p,r){sairObst(p,r);if(chul.obj.userData.esculpida)colideChul(chul.obj,p,r);nohus.forEach(e=>{if(e.macho&&e.obj)colideNohu(e,p,r);});
+  for(const e of ents){const raio=RAIO[e.sp];if(!raio||!e.alive||e.sp==='chul'||(e.sp==='nohu'&&e.macho)||!e.pos)continue;if(!e.fixed&&!(e.obj&&e.obj.visible))continue;
+    if(e.sp==='blundrith'&&e.pts){e.pts.forEach(q=>sairElipsoide(p,q.clone().add(V(0,.42,0)),V(.9+r,.6+r,.9+r)));continue;}
+    if(e.sp==='soberana'||e.sp==='jacinto'||e.sp==='lirio'){const dx=p.x-e.pos.x,dz=p.z-e.pos.z,d=Math.hypot(dx,dz),m=(e.sp==='soberana'?1.6:.8)+r;if(d<m&&d>1e-3){p.x=e.pos.x+dx/d*m;p.z=e.pos.z+dz/d*m;}continue;}
+    const c=e.pos.clone().add(V(0,e.sp==='glorm'?1.4:e.sp==='urfa'?1.3*(e.esc||1):0,0));sairElipsoide(p,c,V(raio+r,raio*.7+r,raio+r));}
+  return p;}
 function startGame(fresh,continuar){
   obsSet(false);
   audioInit();if(AC&&AC.state==='suspended')AC.resume();
@@ -1005,24 +1029,24 @@ function startGame(fresh,continuar){
 function pause(on){if(on){state='pausa';$('pause').classList.remove('hide');$('pInfo').textContent='Fase: '+FASES[fase].n+'. Caderno: '+cadCount()+'/'+ESP.length+' espécies.';}else{$('pause').classList.add('hide');state='jogo';}}
 function openCad(){prevState=state;renderCad();$('cad').classList.remove('hide');state='caderno';}
 function closeCad(){$('cad').classList.add('hide');state=prevState==='titulo'?'titulo':'jogo';}
-function die(why){if(pl.dead)return;pl.dead=true;saveRun(null);updTitle();state='morto';$('dWhy').textContent=why;$('dead').classList.remove('hide');$('hud').classList.add('hide');}
+function die(why){if(pl.dead)return;pl.dead=true;if(!saga.ativa){saveRun(null);updTitle();}state='morto';$('dWhy').textContent=why;$('dead').classList.remove('hide');$('hud').classList.add('hide');}
 $('bPlay').onclick=()=>startGame(true,false);$('bObs').onclick=()=>{startGame(true,!!savedRun);obsSet(true);};$('pObs').onclick=()=>{obsSet(!obs.on);pause(false);};$('bCont').onclick=()=>startGame(true,true);
 let confirmaAte=0;
 $('cadReset').onclick=()=>{const b=$('cadReset');if(performance.now()<confirmaAte){confirmaAte=0;for(const k in caderno)delete caderno[k];caderno.rafael=true;saveCad();renderCad();b.textContent='Caderno apagado';setTimeout(()=>b.textContent='Apagar caderno',2000);}
   else{confirmaAte=performance.now()+4000;b.textContent='Toque de novo para apagar';setTimeout(()=>{if(performance.now()>=confirmaAte)b.textContent='Apagar caderno';},4000);}};
-setInterval(()=>{if(['jogo','foto','cartao','pausa'].includes(state)||(state==='caderno'&&prevState!=='titulo'))saveRun(runAtual());},10000);
-window.addEventListener('pagehide',()=>{if(state!=='titulo'&&state!=='morto'&&!(state==='caderno'&&prevState==='titulo'))saveRun(runAtual());});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&['jogo','foto','cartao','pausa'].includes(state))saveRun(runAtual());});
+setInterval(()=>{if(saga.ativa)return;if(['jogo','foto','cartao','pausa'].includes(state)||(state==='caderno'&&prevState!=='titulo'))saveRun(runAtual());},10000);
+window.addEventListener('pagehide',()=>{if(saga.ativa)return;if(state!=='titulo'&&state!=='morto'&&!(state==='caderno'&&prevState==='titulo'))saveRun(runAtual());});
+document.addEventListener('visibilitychange',()=>{if(saga.ativa)return;if(document.hidden&&['jogo','foto','cartao','pausa'].includes(state))saveRun(runAtual());});
 $('bCad2').onclick=()=>{prevState='titulo';renderCad();$('cad').classList.remove('hide');state='caderno';};
 $('cadClose').onclick=closeCad;$('bCad').onclick=openCad;$('bMenu').onclick=()=>pause(true);
-$('pGo').onclick=()=>pause(false);$('pNext').onclick=()=>{setFase(fase+1);pause(false);};
-$('pRestart').onclick=()=>startGame(true,false);$('pTitle').onclick=()=>{saveRun(runAtual());updTitle();['pause','hud'].forEach(i=>$(i).classList.add('hide'));$('title').classList.remove('hide');state='titulo';};
-$('dGo').onclick=()=>startGame(true,false);$('dTitle').onclick=()=>{$('dead').classList.add('hide');$('title').classList.remove('hide');state='titulo';};
+$('pGo').onclick=()=>pause(false);$('pNext').onclick=()=>{if(!saga.ativa)setFase(fase+1);pause(false);};
+$('pRestart').onclick=()=>{if(saga.ativa){$('pause').classList.add('hide');saga.reiniciar();}else startGame(true,false);};$('pTitle').onclick=()=>{if(saga.ativa)saga.sair();else saveRun(runAtual());updTitle();['pause','hud'].forEach(i=>$(i).classList.add('hide'));$('title').classList.remove('hide');state='titulo';};
+$('dGo').onclick=()=>{if(saga.ativa){$('dead').classList.add('hide');saga.reiniciar();}else startGame(true,false);};$('dTitle').onclick=()=>{saga.sair();$('dead').classList.add('hide');$('title').classList.remove('hide');state='titulo';};
 
 // =============================================================== foto
 function photoMode(on){if(on){camYawOff=0;camPitch=obs.on?.32+camPitch:.32;state='foto';$('hud').classList.add('hide');$('photoUI').classList.remove('hide');}else{if(obs.on){obs.yaw+=camYawOff;camYawOff=0;camPitch=clamp(camPitch-.32,-1.1,1.1);}state='jogo';$('photoUI').classList.add('hide');$('hud').classList.remove('hide');}}
 $('bPhoto').onclick=()=>photoMode(true);$('bShotX').onclick=()=>photoMode(false);$('bShot').onclick=()=>takePhoto();
-const RAIO={glorm:2.6,blundrith:2,jacinto:2.5,mariposa:.4,nohu:3,urfa:2,threll:.35,broad:.7,cupula:1,gulmar:1.1,tambor:1.4,asa:1.3,chul:8,soberana:5,lirio:1.6};
+const RAIO={lagarta:.5,glorm:2.6,blundrith:2,jacinto:2.5,mariposa:.4,nohu:3,urfa:2,threll:.35,broad:.7,cupula:1,gulmar:1.1,tambor:1.4,asa:1.3,chul:8,soberana:5,lirio:1.6};
 function entPos(e){if(e.sp==='chul')return camera.position.y>0&&e.headPos?e.headPos.clone():e.obj.position.clone().add(V(0,4.5,0));return e.fixed?e.pos:e.obj?e.obj.getWorldPosition(new THREE.Vector3()):e.pos;}
 function takePhoto(){
   sfx('shot');const f=$('flash');f.style.transition='none';f.style.opacity=.9;requestAnimationFrame(()=>{f.style.transition='opacity .5s';f.style.opacity=0;});
@@ -1044,7 +1068,8 @@ function headPos(){const f=V(Math.sin(pl.yaw),0,Math.cos(pl.yaw));return pl.pos.
 function doBite(){
   if(pl.biteT>0)return;pl.biteT=.55;pl.bite=.3;sfx('bite');
   const hp=headPos();let hit=null,hd=2.6;
-  for(const e of ents){if(!e.alive||e.fixed||e.sp==='asa'||e.sp==='chul'||e.sp==='urfa'||e.sp==='nohu'||e.sp==='mariposa'||e.sp==='blundrith'||e.sp==='glorm'||(e.obj&&!e.obj.visible))continue;const p=entPos(e);const d=p.distanceTo(hp);const r=e.sp==='tambor'?3:e.sp==='cupula'?2.3:e.kid?1.5:e.sp==='gulmar'?2.2:1.8;if(d<r&&d<hd){hd=d;hit=e;}}
+  for(const e of ents){if(!e.alive||e.fixed||e.sp==='asa'||e.sp==='chul'||e.sp==='urfa'||e.sp==='nohu'||e.sp==='mariposa'||e.sp==='blundrith'||e.sp==='glorm'||e.sp==='lagarta'||(e.obj&&!e.obj.visible))continue;const p=entPos(e);const d=p.distanceTo(hp);const r=e.sp==='tambor'?3:e.sp==='cupula'?2.3:e.kid?1.5:e.sp==='gulmar'?2.2:1.8;if(d<r&&d<hd){hd=d;hit=e;}}
+  if(!hit)for(const g of glorms){if(g.obj.visible&&g.pos.clone().add(V(0,1.4,0)).distanceTo(hp)<3.4){g.recuaT=10;g.estado='recua';toast('A mordida empurra o Glorm para a escuridão.',4);saga.evento('mordeGlorm',g);return;}}
   if(hit){
     if(hit.sp==='tambor'){hit.hp-=15;sfx('crunch');hit.cool=1;toast(hit.hp<=0?'A Tambor-mordedora recua, ferida.':'Na água, a mordida de Rafael é a mais forte do pântano.',3);if(hit.hp<=0){hit.flee=8;hit.hp=30;}return;}
     if(hit.sp==='cupula'){hit.hp--;sfx('crunch');if(hit.hp>0){toast('A carapaça racha. Mais uma mordida.',2);return;}}
@@ -1054,6 +1079,7 @@ function doBite(){
   if(pl.mode==='agua'&&pl.pos.y>-1.6&&covered(hp.x,hp.z)){clearAround(hp.x,hp.z,1.6,25);sfx('crunch');once('rompe','Rafael rompe o tapete por baixo e abre uma fresta para respirar.',4);}
 }
 function eat(e){
+  saga.evento('come',e);
   e.alive=false;e.respawn=e.sp==='gulmar'?90:e.sp==='cupula'?60:30;if(e.obj)e.obj.visible=false;
   pl.fome=Math.min(100,pl.fome+e.food);sfx('crunch');
   const floracao=FASES[fase].id==='floracao';
@@ -1078,6 +1104,7 @@ function updatePlayer(dt){
   // na superfície, as folhas do tapete barram o caminho (para passar: mergulhar ou morder)
   const naSup=pl.pos.y>-1;
   if(pl.mode==='agua'&&naSup&&(covered(nx+fwd.x*2.4,nz+fwd.z*2.4)||covered(nx,nz))&&!covered(pl.pos.x,pl.pos.z)){nx=pl.pos.x;nz=pl.pos.z;once('trava','As folhas do tapete barram o caminho na superfície. Mergulhe para passar por baixo, ou morda para abrir.',5);}
+  const x0=pl.pos.x,z0=pl.pos.z;
   pl.pos.x=clamp(nx,XMIN+3,XMAX-3);pl.pos.z=clamp(nz,ZMIN+3,ZMAX-3);
   const g2=H(pl.pos.x,pl.pos.z);
   if(pl.mode==='agua'&&g2<=-.7){
@@ -1086,6 +1113,7 @@ function updatePlayer(dt){
     const top=cov?-1.25:-.3;pl.pos.y=clamp(pl.pos.y,g2+.75,top);
     if(cov&&pl.pos.y>-1.35&&up)once('bate','O tapete de Lírios-Lança fecha a superfície. Procure uma fresta, ou rompa-o com uma mordida.',5);
   }else{pl.pos.y=lerp(pl.pos.y,Math.max(g2+.5,-.3),Math.min(1,dt*6));}
+  saga.movimento(x0,z0);
   // medidores
   const breathing=(pl.mode==='terra')||(pl.pos.y>-.6);
   if(breathing){if(pl.ar<60&&pl.ar+dt*40>=60)sfx('breath');pl.ar=Math.min(100,pl.ar+dt*40);}else pl.ar=Math.max(0,pl.ar-dt*100/55);
@@ -1118,7 +1146,7 @@ function updateCreatures(dt,t){
     const dp=sc.c.distanceTo(pl.pos);let v=toT.normalize().multiplyScalar(sc.speed);
     sc.medo=lerp(sc.medo||0,dp<7?1:0,Math.min(1,dt*3));
     if(dp<7){v=sc.c.clone().sub(pl.pos).setY(0).normalize().multiplyScalar(6);}
-    sc.c.addScaledVector(v,dt);const gh=H(sc.c.x,sc.c.z);if(gh>-1.2){sc.c.x=lerp(sc.c.x,cxAt(sc.c.z),.05);}sc.c.y=clamp(sc.c.y,gh+.6,-.6);desviar(sc.c,1.2);
+    sc.c.addScaledVector(v,dt);const gh=H(sc.c.x,sc.c.z);if(gh>-1.2){sc.c.x=lerp(sc.c.x,cxAt(sc.c.z),.05);}sc.c.y=clamp(sc.c.y,gh+.6,-.6);desviar(sc.c,1.2,-1.2);
     const yaw=Math.atan2(v.x,v.z);
     sc.fish.forEach(f=>{
       if(!f.alive){f.respawn-=dt;if(f.respawn<=0){f.alive=true;}}
@@ -1150,7 +1178,7 @@ function updateCreatures(dt,t){
     if(flor){dir.x+=Math.sin(b.ph*1.7)*.9;dir.z+=Math.cos(b.ph*1.3)*.9;}
     b.pos.addScaledVector(dir,spd*dt);const gh=H(b.pos.x,b.pos.z);if(gh>-1.3){b.pos.x=lerp(b.pos.x,cxAt(b.pos.z),.1);}b.pos.y=clamp(b.pos.y+(flor?Math.sin(b.ph)*dt:0),gh+.5,-.5);
     if(b.obj.userData.esculpido){const alvo=Math.atan2(dir.x,dir.z),y0=b.yawS??alvo,dy=((alvo-y0+Math.PI)%TAU+TAU)%TAU-Math.PI;b.yawS=y0+dy*Math.min(1,dt*(flor?3:5));
-      desviar(b.pos,.6);b.obj.position.copy(b.pos);b.obj.rotation.set(flor?Math.sin(b.ph*.7)*.5:-dir.y*.5,b.yawS,flor?Math.sin(b.ph*2)*.8:Math.sin(b.ph)*.1);
+      desviar(b.pos,.6,-1);b.obj.position.copy(b.pos);b.obj.rotation.set(flor?Math.sin(b.ph*.7)*.5:-dir.y*.5,b.yawS,flor?Math.sin(b.ph*2)*.8:Math.sin(b.ph)*.1);
       if(b.pos.distanceTo(camera.position)<60)animarBroad(b.obj,t,b.ph,spd/3.2,flor);}
     else{b.obj.position.copy(b.pos);b.obj.rotation.y=Math.atan2(dir.x,dir.z);b.obj.rotation.z=flor?Math.sin(b.ph*2)*.8:Math.sin(b.ph)*.1;}
   });
@@ -1160,7 +1188,7 @@ function updateCreatures(dt,t){
     c.obj.visible=true;c.ph=c.ph??R(0,TAU);c.ciclo=(c.ciclo??R(0,20))+dt;
     c.estado=c.pos.distanceTo(pl.pos)<5?'fecha':(c.ciclo%20)<12?'anda':'pasta';const vel=c.estado==='anda'?.25:0;
     if(vel>0)c.yaw+=Math.sin(t*.2+c.pos.x)*dt*.3;c.pos.x+=Math.sin(c.yaw)*dt*vel;c.pos.z+=Math.cos(c.yaw)*dt*vel;
-    if(H(c.pos.x,c.pos.z)>-2.5){c.yaw+=Math.PI;}desviar(c.pos,1);c.pos.y=H(c.pos.x,c.pos.z)+.02;c.obj.position.copy(c.pos);c.obj.rotation.y=c.yaw;
+    if(H(c.pos.x,c.pos.z)>-2.5){c.yaw+=Math.PI;}desviar(c.pos,1,-2.5);c.pos.y=H(c.pos.x,c.pos.z)+.02;c.obj.position.copy(c.pos);c.obj.rotation.y=c.yaw;
     if(c.obj.userData.esculpida&&c.obj.position.distanceTo(camera.position)<70)animarCupula(c.obj,t,c,dt);
   });
   carcG.visible=flor&&faseT>25;
@@ -1180,7 +1208,7 @@ function updateCreatures(dt,t){
       gm.state='topo';passeioGulmar(gm,dt);
       gm.kids.forEach(k=>{k.obj.position.copy(desviar(k.pos.clone().add(gm.fuga||V(0,0,0)),.35));});
     }
-    gm.fuga=gm.fuga||V(0,0,0);{const pd=desviar(gm.pos.clone().add(gm.fuga),.8);gm.fuga.set(pd.x-gm.pos.x,0,pd.z-gm.pos.z).multiplyScalar(1-Math.min(1,dt*.25));}gm.obj.position.copy(gm.pos).add(gm.fuga);gm.obj.rotation.y=gm.yaw+Math.sin(t*.3)*.08;gm.obj.rotation.x=gm.state==='desce'?.6:gm.state==='sobe'?-.6:gm.state==='come'?.15:0;
+    gm.fuga=gm.fuga||V(0,0,0);{const pd=desviar(gm.pos.clone().add(gm.fuga),.8,-1);gm.fuga.set(pd.x-gm.pos.x,0,pd.z-gm.pos.z).multiplyScalar(1-Math.min(1,dt*.25));}gm.obj.position.copy(gm.pos).add(gm.fuga);gm.obj.rotation.y=gm.yaw+Math.sin(t*.3)*.08;gm.obj.rotation.x=gm.state==='desce'?.6:gm.state==='sobe'?-.6:gm.state==='come'?.15:0;
     animarGulmar(gm.obj,t,gm.modo||'boia',0);
     gm.kids.forEach((k,i)=>{if(k.alive){animarGulmar(k.obj,t*1.3,gm.foge?'nado':flor?'boia':'nado',i*1.7);k.obj.rotation.y=(k.yaw??gm.yaw)+Math.sin(t*.9+i)*.1;}});
     if(gm.pos.distanceTo(pl.pos)<12)once('gulmar','Uma Gulmar. As toxinas da água a protegem dos predadores. Da maioria deles.',5);
@@ -1223,7 +1251,8 @@ function updateCreatures(dt,t){
       a.roll=lerp(a.roll||0,clamp(-giro*.35,-.6,.6),Math.min(1,dt*3));const hor=Math.hypot(d.x,d.z);a.obj.rotation.x=hor>1e-4?clamp(-Math.atan2(d.y,hor),-.5,.5):0;a.obj.rotation.z=a.roll;}
     else{const flap=Math.sin(t*6+a.ph*10);a.obj.userData.wings.forEach((w,i)=>{w.rotation.z=(i?-1:1)*(glide?.12:flap*.7);});}});
   // Chulnogroth
-  chul.z+=chul.dir*dt*.9;if(chul.z>130)chul.dir=-1;if(chul.z<-130)chul.dir=1;
+  if(saga.ativa&&saga.chulAlvoZ!=null){chul.dir=saga.chulAlvoZ>chul.z?1:-1;chul.z+=chul.dir*dt*Math.min(2.2,Math.abs(saga.chulAlvoZ-chul.z)+.3);}else chul.z+=chul.dir*dt*.9;   // na saga, ela vai até o Rafael (ou rio abaixo)
+  if(chul.z>130)chul.dir=-1;if(chul.z<-130)chul.dir=1;
   // anda pela parte mais rasa do rio (leito a uns 5,8 m, sem chegar à beira), onde o casco chega à superfície
   const trilhaOff=z=>{const c=cxAt(z),hw=hwAt(z);let a=0,b=.5;if(H(c+b*hw,z)<-5.8)return b*hw;for(let i=0;i<10;i++){const m=(a+b)/2;if(H(c+m*hw,z)<-5.8)a=m;else b=m;}return a*hw;};
   const trilhaX=z=>cxAt(z)+trilhaOff(z);
@@ -1301,7 +1330,7 @@ function updateCreatures(dt,t){
     else{e.lift=lerp(e.lift,0,Math.min(1,dt*.8));
       if(dl<1.5){if(e.estado==='vaiRespirar'&&e.pos.y<-3.4){e.estado='anda';e.respT=0;}else if(e.estado==='vaiRespirar'){e.estado='respira';e.respiraT=12;if(e.pos.distanceTo(pl.pos)<30)once('blundrith_resp','Um Blundrith prendeu o fôlego até não ter escolha: rasga o tapete com a ponta da cauda e estende o tubo respiratório.',7);}else{const p=waterPoint(.6,-2.5);e.alvo=V(p.x,0,p.z);}}
       else{anda=true;e.yaw+=((((Math.atan2(dx,dz)-e.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*.6);const v=(FASES[fase].id==='aberto'?.45:.7)*(.85+.15*Math.sin(t*.7+(e.ph||0)));e.v=lerp(e.v||0,v,Math.min(1,dt*.8));
-        e.pos.x+=Math.sin(e.yaw)*e.v*dt;e.pos.z+=Math.cos(e.yaw)*e.v*dt;desviar(e.pos,1);e.pos.y=lerp(e.pos.y,H(e.pos.x,e.pos.z),Math.min(1,dt*4));if(e.pos.distanceTo(e.trilha[0])>.12){e.trilha.unshift(e.pos.clone());if(e.trilha.length>62)e.trilha.pop();}}}
+        e.pos.x+=Math.sin(e.yaw)*e.v*dt;e.pos.z+=Math.cos(e.yaw)*e.v*dt;desviar(e.pos,1,-.8);e.pos.y=lerp(e.pos.y,H(e.pos.x,e.pos.z),Math.min(1,dt*4));if(e.pos.distanceTo(e.trilha[0])>.12){e.trilha.unshift(e.pos.clone());if(e.trilha.length>62)e.trilha.pop();}}}
     if(!anda)e.v=lerp(e.v||0,0,Math.min(1,dt*1.5));e.andaAmt=lerp(e.andaAmt||0,anda?1:0,Math.min(1,dt*1.5));e.passo+=dt*9*(e.v||0);
     const vis=e.pos.distanceTo(camera.position)<90;e.obj.visible=vis;
     if(e.obj.userData.esc){if(vis)poseBlundrith(e,t,anda);if(e.pts)e.pts.forEach(q=>{const c=q.clone().add(V(0,.42,0)),off=pl.pos.clone().sub(c),l=off.length();if(l<1.1&&l>.01)pl.pos.copy(c.add(off.multiplyScalar(1.1/l)));});}
@@ -1333,6 +1362,7 @@ function updateCreatures(dt,t){
       const dc=e.pos.distanceTo(camera.position);e.obj.visible=dc<90;if(e.obj.visible){if(e.obj.userData.esc)animarNohuFemea(e.obj,t,e,dt);e.obj.position.copy(e.pos);e.obj.rotation.set(e.pitch,e.yaw,0);}}
   });
   atualizarGlorms(dt,t);
+  atualizarLagartas(dt,t);
 }
 
 // Gulmar fora da floração: passeia devagar perto do ninho com os filhotes em fila atrás, de frente para
@@ -1353,7 +1383,7 @@ function passeioGulmar(gm,dt){const dp=Math.hypot(pl.pos.x-gm.pos.x,pl.pos.z-gm.
 
 // =============================================================== mundo: fase, chuva, água, câmera
 function updateWorld(dt,t){
-  const F=FASES[fase];faseT+=dt;if(state==='jogo'&&faseT>F.d)setFase(fase+1);
+  const F=FASES[fase];faseT+=dt;if(saga.ativa)faseT=Math.min(faseT,F.d*.95);if(state==='jogo'&&faseT>F.d)setFase(fase+1);
   $('phBar').style.width=(100*faseT/F.d).toFixed(1)+'%';
   // floração
   let target=F.id==='calmaria'?faseT/F.d*.25:F.id==='floracao'?Math.min(.92,.25+faseT/60*.67):F.id==='furacao'?Math.max(0,.92-faseT/12):0;
@@ -1412,12 +1442,112 @@ function updateHud(){
   $('hurt').style.opacity=pl.hurtT>0?Math.min(1,pl.hurtT*2):(pl.vida<25?.35:0);
 }
 
+// =============================================================== Lagartas-Larva-de-Bolha
+// colônias de sinos de mergulho no leito, perto dos ninhos da Gulmar; as lagartas sobem para prender ar
+// na penugem e voltam ao sino; com o Rafael perto, mergulham de volta na hora
+const lagartas=[];
+gulmars.forEach((gm,gi)=>{for(let c=0;c<2;c++){let cx=null,cz=null;
+  for(let i=0;i<20;i++){const a=R(0,TAU),d=R(5,12),x=gm.home.x+Math.cos(a)*d,z=gm.home.z+Math.sin(a)*d;if(H(x,z)<-2.2){cx=x;cz=z;break;}}
+  if(cx===null)continue;
+  for(let k=0;k<3+(gi+c)%2;k++){const x=cx+R(-1.4,1.4),z=cz+R(-1.4,1.4),g=new THREE.Group();
+    const sino=new THREE.Mesh(new THREE.SphereGeometry(.24,12,8,0,TAU,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0xcde1e4,transparent:true,opacity:.55}));g.add(sino);
+    const lg=new THREE.Group();const corpo=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),M(0x7c8a4e));corpo.scale.set(.035,.03,.13);lg.add(corpo);g.add(lg);
+    g.position.set(x,H(x,z),z);g.rotation.y=R(0,TAU);scene.add(g);
+    const e={sp:'lagarta',obj:g,lg,pos:V(x,H(x,z),z),ph:R(0,TAU),alive:true,estado:'dentro',t:R(4,30),h:.05};lagartas.push(e);ents.push(e);}}});
+function lagartaEsc(P){if(!['Sino','Seda','Lagarta'].every(n=>P[n]))return null;const g=new THREE.Group();
+  const mat=P.Sino.mat.clone();mat.transparent=true;mat.opacity=.55;g.add(new THREE.Mesh(P.Sino.g,mat));g.add(new THREE.Mesh(P.Seda.g,P.Seda.mat));
+  const lg=new THREE.Group();lg.add(new THREE.Mesh(P.Lagarta.g,P.Lagarta.mat));g.add(lg);return [g,lg];}
+function atualizarLagartas(dt,t){lagartas.forEach(e=>{
+  const perto=e.pos.distanceTo(pl.pos)<6&&!obs.on,topo=-.35-e.pos.y;e.t-=dt;
+  if(perto&&(e.estado==='sobe'||e.estado==='respira')){e.estado='desce';once('lagarta','Lagartas-Larva-de-Bolha mergulham de volta para os sinos de seda cheios de ar.',6);}
+  if(e.estado==='dentro'){e.h=.05;if(e.t<=0&&!perto)e.estado='sobe';}
+  else if(e.estado==='sobe'){e.h=Math.min(topo,e.h+dt*.7);if(e.h>=topo){e.estado='respira';e.t=R(2,4);}}
+  else if(e.estado==='respira'){if(e.t<=0)e.estado='desce';}
+  else{e.h=Math.max(.05,e.h-dt*(perto?2.2:.8));if(e.h<=.05){e.estado='dentro';e.t=R(15,40);}}
+  const vis=e.pos.distanceTo(camera.position)<60;e.obj.visible=vis;
+  if(vis){e.lg.position.set(Math.sin(t*.8+e.ph)*.1*Math.min(1,e.h),e.h,0);e.lg.rotation.set(e.estado==='sobe'?-Math.PI/2:e.estado==='desce'?Math.PI/2:0,Math.sin(t*9+e.ph)*.35,0);}});}
+
+// =============================================================== Modo Saga (Episódios VI e VII)
+// Capítulos curtos com objetivo. Cada um começa com um cartão e coloca o Rafael num lugar e numa fase;
+// uma coluna de luz e a distância mostram aonde ir. Morrer recomeça o capítulo. O progresso fica salvo.
+const saga={ativa:false,cap:1,alcancado:1,fim:false};
+try{const d=JSON.parse(localStorage.getItem('kappa-saga')||'null');if(d){saga.alcancado=Math.max(1,Math.min(7,d.cap|0||1));saga.fim=!!d.fim;}}catch(e){}
+saga.salvar=()=>{try{localStorage.setItem('kappa-saga',JSON.stringify({cap:saga.alcancado,fim:saga.fim}));}catch(e){}};
+const sagaMarca=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,30,8,1,true),new THREE.MeshBasicMaterial({color:0xffd678,transparent:true,opacity:.45,depthWrite:false}));sagaMarca.visible=false;scene.add(sagaMarca);
+function sagaMarcar(p){saga.alvo=p;sagaMarca.visible=!!p;if(p)sagaMarca.position.set(p.x,H(p.x,p.z)+15,p.z);}
+function sagaPonto(z,frac,prof){for(let i=0;i<30;i++){const zz=clamp(z+R(-4,4),-140,140),x=cxAt(zz)+frac*hwAt(zz)+R(-1.5,1.5);if(H(x,zz)<prof)return V(x,Math.max(H(x,zz)+1.2,-2.2),zz);frac*=.8;}return V(cxAt(z),-2,z);}
+function sagaColocar(p,yaw){pl.pos.copy(p);pl.yaw=yaw||0;}
+function sagaFloracao(t){setFase(2);faseT=t;}
+function sagaSoberana(){let m=null,md=-1;soberanas.forEach(p=>{const h=H(p.x,p.z);if(h<-2.5&&Math.abs(p.z)<120&&-h>md){m=p;md=-h;}});return m||V(cxAt(30),H(cxAt(30),30),30);}
+let sagaEnfeite=null;
+function sagaLabirinto(c){if(sagaEnfeite)scene.remove(sagaEnfeite);sagaEnfeite=new THREE.Group();const mat=M(0x281a2c);
+  for(let k=0;k<22;k++){const a=k*2.4+R(-.3,.3),d=R(2.5,11),x=c.x+Math.cos(a)*d,z=c.z+Math.sin(a)*d,fundo=H(x,z),alt=Math.max(1.5,-fundo-.4);
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(.05,.09,alt,5),mat);m.position.set(x+R(-.2,.2),-.1-alt/2,z);m.rotation.set(R(-.15,.15),0,R(-.15,.15));sagaEnfeite.add(m);}
+  scene.add(sagaEnfeite);}
+let sagaPedra=null;
+function sagaPedraLisa(p){if(sagaPedra)scene.remove(sagaPedra);sagaPedra=new THREE.Mesh(new THREE.DodecahedronGeometry(1.7,1),M(0x6a6a5e));sagaPedra.scale.set(1,.9,1.2);sagaPedra.position.set(p.x,H(p.x,p.z)+1.1,p.z);scene.add(sagaPedra);}
+saga.caps=[null,
+ {ep:'Episódio VI · Rastro de Morte',t:'Faminto',txt:'Desde que foi expulso de casa, Rafael teve pouco sucesso na caça: quase duas semanas sem uma refeição de verdade. No calor de Kappa, o metabolismo acelerado cobra caro. O rio estreita, a correnteza para e a luz some: as plantas se fecham acima dele.',
+  obj:'Rafael está faminto. Encontre uma presa e coma.',
+  comeca(){sagaFloracao(70);sagaColocar(sagaPonto(-95,-.3,-2.5),0);pl.fome=18;},
+  evento(tipo,e){if(tipo==='come'){saga.nota=e.sp==='broad'?'A presa nadava de forma errática: doente, e por isso fácil. Ao esmagá-la, Rafael sente o gosto de veneno. Caiu numa armadilha de flores, como no botulismo das aves: cada carcaça envenenada atrai a próxima vítima.':'Uma refeição, enfim. Mas o túmulo verde está só começando: a floração desta vez é de Lírios-Lança, Soberanas do Pântano e Miriofilos de Gavinhas.';return true;}}},
+ {ep:'Episódio VI · Rastro de Morte',t:'Quase afogado',txt:'O mesmo metabolismo acelerado encurta o tempo que um réptil aguenta submerso. O tapete fechou a superfície e o fôlego está acabando. Algumas centenas de metros adiante há uma abertura quase perfeitamente circular. Não pode ser natural.',
+  obj:'O fôlego está acabando. Chegue à abertura circular e respire.',
+  comeca(){sagaFloracao(90);const gm=gulmars[0];saga.ninho=gm.home;sagaColocar(sagaPonto(gm.home.z-22,0,-2.5),0);pl.ar=42;sagaMarcar(V(gm.home.x,0,gm.home.z));},
+  atualizar(){const n=saga.ninho;if(n&&pl.pos.y>-.6&&Math.hypot(pl.pos.x-n.x,pl.pos.z-n.z)<7){saga.nota='Ar! A abertura é obra de uma Gulmar, que faz o ninho no topo dos tapetes mais altos e mantém os buracos de respiração. No caminho, as Lagartas-Larva-de-Bolha mergulhavam para os sinos de seda: no túmulo verde, todo o ar precisa vir de cima.';return true;}}},
+ {ep:'Episódio VI · Rastro de Morte',t:'O ataque',txt:'As toxinas da água protegem as Gulmares dos predadores. Da maioria deles. Quando a Gulmar está no alto do tapete, fica vulnerável. Mas é uma atitude perigosa: ela acumula toxinas no fígado e no intestino. Basta morder o ponto errado.',
+  obj:'Ataque a Gulmar no alto do tapete, rompendo-o por baixo.',
+  comeca(){sagaFloracao(90);const gm=gulmars[0];gm.state='topo';gm.t=60;sagaColocar(sagaPonto(gm.home.z-10,0,-2.5),0);sagaMarcar(V(gm.home.x+1.8,0,gm.home.z));},
+  evento(tipo,e){if(tipo==='come'&&e.sp==='gulmar'&&!e.kid){saga.nota='Rafael irrompe do tapete e agarra a Gulmar no topo da vegetação, como um urso-polar num buraco do gelo. "Nas vias navegáveis do Rio Mybos, a complacência é mortal."\n\nFim do Episódio VI.';return true;}}},
+ {ep:'Episódio VII · A Maior Tartaruga',t:'O labirinto de raízes',txt:'Rafael atravessa um labirinto de raízes pretas e roxas das Soberanas do Pântano. As gavinhas o prendem e ele não consegue nadar. As nadadeiras ainda têm as garras curvas dos ancestrais: com elas, ele rasteja pelo fundo, como a tartaruga-aligátor.',
+  obj:'Preso nas raízes, não dá para nadar: rasteje pelo fundo até a saída.',
+  comeca(){sagaFloracao(90);const sb=sagaSoberana();saga.labirinto=sb;const lado=sb.z>0?-1:1;sagaColocar(V(sb.x,H(sb.x,sb.z+lado*10)+.7,sb.z+lado*10),lado>0?Math.PI:0);pl.ar=100;saga.saida=V(sb.x,0,sb.z-lado*12);sagaMarcar(saga.saida);sagaLabirinto(sb);},
+  atualizar(){const sb=saga.labirinto;saga.rasteja=!!sb&&Math.hypot(pl.pos.x-sb.x,pl.pos.z-sb.z)<13;const s2=saga.saida;
+   if(s2&&Math.hypot(pl.pos.x-s2.x,pl.pos.z-s2.z)<3){saga.rasteja=false;saga.nota='Fora do labirinto. Paralelo real: a tartaruga-de-nariz-de-porco, que tem nadadeiras com garras. Mas alguma coisa grande se esconde sob as cortinas de raízes.';return true;}}},
+ {ep:'Episódio VII · A Maior Tartaruga',t:'Perto demais',txt:'O Glorm, o maior dos carniceiros, se esconde sob as cortinas de raízes. Quase do tamanho do Rafael, meia tonelada mais pesado, peito largo e patas de hipopótamo. Sempre curioso, Rafael chega perto demais.',
+  obj:'Aproxime-se do Glorm e morda-o.',
+  comeca(){sagaFloracao(90);const sb=sagaSoberana(),g=glorms[0],gp=sagaPonto(sb.z+6,0,-3);g.pos.set(gp.x,H(gp.x,gp.z),gp.z);g.home=V(gp.x,0,gp.z);g.alvo=g.home.clone();g.estado='esconde';g.t=999;g.cool=3;sagaColocar(sagaPonto(sb.z-10,0,-2.5),0);saga.glorm=g;},
+  atualizar(){if(saga.glorm)sagaMarcar(saga.glorm.pos);},
+  evento(tipo){if(tipo==='mordeGlorm'){saga.nota='A mordida de Rafael empurra o necrófago para a escuridão. Na confusão, ele se enrosca nas gavinhas mortais do Miriofilo, espremido entre o peso da vegetação e uma enorme pedra lisa.';return true;}}},
+ {ep:'Episódio VII · A Maior Tartaruga',t:'Preso',txt:'Quanto mais se debate, mais se enrosca. A luta esgotou o oxigênio e não há nenhuma abertura à vista. Rafael corre sério risco de se afogar. Algo enorme se aproxima pelo leito.',
+  obj:'Preso nas gavinhas. Debater-se gasta fôlego: espere.',
+  comeca(){sagaFloracao(110);let z=clamp(chul.z+45*chul.dir,-110,110);if(Math.abs(z)>105){chul.dir=-chul.dir;z=clamp(chul.z+45*chul.dir,-110,110);}
+   const x=cxAt(z)+(chul.off||0)+((chul.lado||1)>0?-4:4);sagaColocar(V(x,H(x,z)+.75,z),0);pl.ar=75;saga.preso=true;saga.chulAlvoZ=z;sagaPedraLisa(V(x+2.6,0,z+.5));sagaMarcar(null);},
+  atualizar(dt){if(saga.debatendo)pl.ar=Math.max(0,pl.ar-dt*4);const hp=chul.headPos;
+   if(hp&&Math.hypot(hp.x-pl.pos.x,hp.z-pl.pos.z)<11){clearAround(pl.pos.x,pl.pos.z,9,60);saga.preso=false;saga.chulAlvoZ=null;saga.nota='A Chulnogroth pasta: arranca o tapete e as gavinhas em volta, sem nem perceber o Rafael. A luz entra, e com ela o ar. Ao longo destes episódios, Rafael foi salvo duas vezes sem que ninguém soubesse: pelos buracos da Gulmar e pela Chulnogroth.';return true;}}},
+ {ep:'Episódio VII · A Maior Tartaruga',t:'Engenheiros do ecossistema',txt:'Com comida suficiente, um grupo de Chulnogroths e Urfas limpa toda uma seção do rio, desfazendo o emaranhado de aguapé e dando uma chance a outras formas de vida. E, não menos importante, abre uma rota de fuga para um predador de topo errante.',
+  obj:'Siga a Chulnogroth e os Urfa rio abaixo, até as águas abertas.',
+  comeca(){sagaFloracao(110);chul.dir=1;saga.chulAlvoZ=ZMAX-15;sagaColocar(sagaPonto(clamp(chul.z-12,-130,100),0,-2.5),0);sagaMarcar(V(cxAt(ZMAX-18),0,ZMAX-18));},
+  atualizar(dt){const hp=chul.headPos;saga.limpaT=(saga.limpaT||0)-dt;if(hp&&saga.limpaT<=0){saga.limpaT=.5;clearAround(hp.x,hp.z,8,60);}
+   if(pl.pos.z>ZMAX-24){saga.chulAlvoZ=null;saga.fim=true;saga.nota='Águas abertas. Assim termina a Saga de Rafael: um predador de topo errante, que sobreviveu ao túmulo verde graças a quem nem sabia que ele estava lá.';return true;}}}];
+const NCAPS=saga.caps.length-1;
+function sagaCartao(ep,tit,txt,ok,depois){$('sgEp').textContent=ep;$('sgTit').textContent=tit;$('sgTxt').textContent=txt;$('sgGo').textContent=ok;saga.aoOk=depois;
+  ['title','dead','pause'].forEach(i=>$(i).classList.add('hide'));$('sagaCard').classList.remove('hide');state='cartaoSaga';}
+function sagaFimCap(i){const c=saga.caps[i],ultimo=i>=NCAPS;$('sagaObj').classList.add('hide');sagaMarcar(null);saga.alcancado=Math.max(saga.alcancado,Math.min(NCAPS,i+1));saga.salvar();
+  sagaCartao(c.ep+'  ·  Capítulo '+i+' concluído',c.t,saga.nota||'',ultimo?'Fim da saga':'Próximo capítulo',()=>{if(ultimo){saga.ativa=false;saga.fim=true;saga.salvar();$('hud').classList.add('hide');$('title').classList.remove('hide');state='titulo';updTitle();}else saga.iniciar(i+1);});saga.nota=null;}
+saga.iniciar=i=>{i=clamp(i||1,1,NCAPS);saga.ativa=true;saga.cap=i;saga.alcancado=Math.max(saga.alcancado,i);saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;saga.glorm=null;saga.nota=null;sagaMarcar(null);saga.salvar();
+  const c=saga.caps[i];sagaCartao(c.ep+'  ·  Capítulo '+i+' de '+NCAPS,c.t,c.txt,'Começar',()=>{startGame(true,false);saga.ativa=true;saga.cap=i;c.comeca();$('sagaObj').textContent=c.obj;$('sagaObj').classList.remove('hide');state='jogo';});};
+saga.reiniciar=()=>saga.iniciar(saga.cap);
+saga.sair=()=>{saga.ativa=false;saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;$('sagaObj').classList.add('hide');sagaMarcar(null);};
+saga.atualizar=dt=>{if(!saga.ativa||state!=='jogo')return;const c=saga.caps[saga.cap];let txt=c.obj;
+  if(saga.alvo)txt+='  ('+Math.round(Math.hypot(saga.alvo.x-pl.pos.x,saga.alvo.z-pl.pos.z))+' m)';$('sagaObj').textContent=txt;
+  if(c.atualizar&&c.atualizar(dt))sagaFimCap(saga.cap);};
+saga.evento=(tipo,e)=>{if(!saga.ativa||state!=='jogo')return;const c=saga.caps[saga.cap],i=saga.cap;if(c.evento&&c.evento(tipo,e)){$('sagaObj').classList.add('hide');sagaMarcar(null);setTimeout(()=>{if(saga.ativa&&saga.cap===i)sagaFimCap(i);},1200);}};
+// movimento na saga: preso (não sai do lugar, não sobe) ou rastejando (lento, colado ao fundo)
+saga.movimento=(x0,z0)=>{if(!saga.ativa)return;saga.debatendo=Math.abs(pl.pos.x-x0)+Math.abs(pl.pos.z-z0)>1e-3;
+  if(saga.preso){pl.pos.x=x0+(pl.pos.x-x0)*.04;pl.pos.z=z0+(pl.pos.z-z0)*.04;pl.pos.y=Math.min(pl.pos.y,H(x0,z0)+.9);}
+  else if(saga.rasteja){pl.pos.x=x0+(pl.pos.x-x0)*.25;pl.pos.z=z0+(pl.pos.z-z0)*.25;pl.pos.y=H(pl.pos.x,pl.pos.z)+.7;}};
+function sagaBotao(){$('bSaga').textContent=saga.alcancado>1&&!(saga.fim&&saga.alcancado>=NCAPS)?'Saga: capítulo '+saga.alcancado:'Modo Saga';}
+$('bSaga').onclick=()=>{if(saga.fim&&saga.alcancado>=NCAPS)saga.alcancado=1;saga.iniciar(saga.alcancado);};
+$('sgGo').onclick=()=>{$('sagaCard').classList.add('hide');const f=saga.aoOk;saga.aoOk=null;if(f)f();};
+$('sgSair').onclick=()=>{$('sagaCard').classList.add('hide');saga.sair();$('hud').classList.add('hide');$('title').classList.remove('hide');state='titulo';updTitle();};
+
 // =============================================================== laço principal
 let last=performance.now(),tt=0;
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;tt+=dt;
   try{
-    if(state==='jogo'){if(obs.on)updateObs(dt);else updatePlayer(dt);}
+    if(state==='jogo'){if(obs.on)updateObs(dt);else updatePlayer(dt);saga.atualizar(dt);}
     if(state!=='pausa'&&state!=='caderno'){updateCreatures(dt,tt);updateWorld(dt,tt);}
     if(state==='titulo'||state==='caderno'&&prevState==='titulo'){const a=tt*.05;camera.position.set(cxAt(-40)+Math.sin(a)*30,7,-40+Math.cos(a)*30);camera.lookAt(cxAt(-40),-1,-40);}
     else updateCamera(dt,tt);
@@ -1428,7 +1558,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,lenhosas,gulmars,tambores,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,saga,lagartas,lenhosas,gulmars,tambores,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};
