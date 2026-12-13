@@ -23,13 +23,13 @@ MODULOS = sorted(glob.glob(os.path.join(ROOT, "src/client/Kappa/*.lua")))
 SIMULADO = os.path.join(ROOT, "tools/simulador/roblox.luau")
 
 # modelos da loja: só importam o tipo e ter peças
-LOJA = ["taboa", "junco", "lenhosa", "folha", "rocha", "arvore", "lirio_loja", "grama", "grama_alta", "caule", "borboletas",
+LOJA = ["taboa", "junco", "lenhosa", "cipo", "folha", "rocha", "arvore", "lirio_loja", "grama", "grama_alta", "caule", "borboletas",
         "vitoria", "raiz", "gavinha", "folha_leve"]
 # criaturas: tipo -> tabelas de medidas no código (nome -> centro em metros)
 CRIATURAS = {"rafael": ["RAFAEL_CENTROS"], "tambor": ["TAMBOR_CENTROS"], "gulmar": ["GULMAR_CENTROS"],
              "chul": ["CHUL_CENTROS"], "threll": ["THRELL_C"], "broad": ["BROAD_C"], "urfa": ["URFA_C"],
              "asa": ["ASA_C"], "cupula": ["CUPULA_C"], "nohu": ["NOHU_M", "NOHU_F"], "mariposa": ["MARIPOSA_C"],
-             "glorm": ["GLORM_C"]}
+             "glorm": ["GLORM_C"], "lagarta": ["LAGARTA_C"]}
 
 
 def longa(s):
@@ -100,6 +100,7 @@ local pasta = SIM.Instance.new("Folder") pasta.Name = "ModelosKappa"
 {chr(10).join(modelos)}
 pasta.Parent = SIM.ReplicatedStorage
 SIM.workspace:SetAttribute("TerrenoPronto", true)
+SIM.workspace:SetAttribute("KappaTeste", true)
 SIM.workspace:SetAttribute("ModelosProntos", true)
 SIM.workspace:SetAttribute("ArvoresVariantes", 1)
 local t0 = os.clock()
@@ -118,6 +119,47 @@ SIM.rodar(3) relatorio("carregar e montar o mundo")
 assert(SIM.clicar("Jogar"), "não achei o botão Jogar")
 SIM.rodar(20, 1 / 20) relatorio("primeiros 20 s de jogo")
 SIM.rodar({duracao}, 1 / 10) relatorio("o ciclo do rio ({duracao} s: rio aberto, calmaria, floração, furacão)")
+-- Modo Saga: cada capítulo começa; os que dependem da simulação são cumpridos de verdade
+do
+	local K = SIM.shared.Kappa
+	assert(K and K.rig.saga, "a saga não carregou")
+	local saga = K.rig.saga
+	for i = 1, #saga.caps do
+		SIM.clicar("Tela inicial") SIM.rodar(0.5)
+		saga.iniciar(i) SIM.rodar(0.5)
+		assert(SIM.clicar("Começar"), "cartão do capítulo " .. i .. " sem botão Começar")
+		SIM.rodar(3, 1 / 20) relatorio("saga: capítulo " .. i .. " (" .. saga.caps[i].t .. ")")
+		assert(saga.ativa and saga.cap == i, "o capítulo " .. i .. " não ficou ativo")
+	end
+	-- capítulo 6: o Rafael fica preso até a Chulnogroth chegar e o soltar
+	SIM.clicar("Tela inicial") SIM.rodar(0.5)
+	saga.iniciar(6) SIM.rodar(0.5) SIM.clicar("Começar")
+	K.pl.ar = 100
+	local solto = false
+	for _ = 1, 120 do
+		SIM.rodar(0.5, 1 / 20)
+		K.pl.ar = 100
+		if not saga.preso then solto = true break end
+	end
+	assert(solto, "capítulo 6: a Chulnogroth não chegou até o Rafael em 60 s")
+	relatorio("saga: a Chulnogroth solta o Rafael")
+	SIM.rodar(2) assert(SIM.clicar("Próximo capítulo"), "capítulo 6 terminou sem o cartão de fim")
+	SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(2, 1 / 20) relatorio("saga: capítulo 7 depois do 6")
+	-- capítulo 7 até o fim: o Rafael chega às águas abertas
+	K.pl.pos = SIM.Vector3.new(K.pl.pos.X, -1, 140)
+	SIM.rodar(1, 1 / 20)
+	assert(SIM.clicar("Fim da saga"), "capítulo 7 não terminou nas águas abertas")
+	SIM.rodar(1) relatorio("saga: fim")
+	assert(saga.fim and not saga.ativa, "a saga não ficou concluída")
+	-- capítulo 2: respirar na abertura da Gulmar conclui
+	saga.iniciar(2) SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(1, 1 / 20)
+	K.pl.pos = SIM.Vector3.new(saga.ninho.X, -0.4, saga.ninho.Z)
+	SIM.rodar(1, 1 / 20)
+	assert(SIM.clicar("Próximo capítulo"), "capítulo 2 não terminou ao respirar na abertura")
+	SIM.rodar(0.5) relatorio("saga: capítulo 2 concluído")
+	SIM.clicar("Tela inicial") SIM.rodar(0.5)
+end
+if SIM.clicar("Modo observador") then SIM.rodar(10, 1 / 20) relatorio("modo observador") SIM.clicar("Voltar a ser Rafael") SIM.rodar(3, 1 / 20) relatorio("de volta ao Rafael") end
 print("TUDO OK")
 """
     with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False, encoding="utf-8") as f:

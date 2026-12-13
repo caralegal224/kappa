@@ -740,6 +740,31 @@ function rig.makeGlormProv()
 	end
 	return m
 end
+-- Lagartas-Larva-de-Bolha: colônias de sinos de mergulho no leito, perto dos ninhos da Gulmar
+rig.lagartas = {}
+for gi, gm in ipairs(gulmars) do
+	for c = 1, 2 do
+		local cx, cz
+		for _ = 1, 20 do
+			local a, d = R(0, TAU), R(5, 12)
+			local x, z = gm.home.X + math.cos(a) * d, gm.home.Z + math.sin(a) * d
+			if H(x, z) < -2.2 then cx, cz = x, z break end
+		end
+		if cx then
+			for k = 1, 3 + (gi + c) % 2 do
+				local x, z = cx + R(-1.4, 1.4), cz + R(-1.4, 1.4)
+				local m = newModel("SinoDeMergulho")
+				addPart(m, "ell", V(0.48, 0.46, 0.48), Color3.fromRGB(205, 225, 228), OFF(0, 0, 0), Enum.Material.Glass)
+				m.parts[1].Transparency = 0.4
+				m.lagarta = addPart(m, "ell", V(0.07, 0.06, 0.26), Color3.fromRGB(124, 138, 78), OFF(0, 0.04, 0))
+				local e = {sp = "lagarta", m = m, pos = V(x, H(x, z), z), yaw = R(0, TAU), ph = R(0, TAU), alive = true,
+					estado = "dentro", t = R(4, 30), h = 0.05}
+				rig.lagartas[#rig.lagartas + 1] = e
+				ents[#ents + 1] = e
+			end
+		end
+	end
+end
 -- dois Glorms, cada um com o esconderijo sob as raízes de uma Soberana (ou num poço fundo)
 rig.glorms = {}
 for k = 1, 2 do
@@ -1010,6 +1035,17 @@ task.spawn(function()
 				end)
 			end)
 		end
+		if tpl:GetAttribute("tipo") == "lagarta" then
+			local okL, errL = pcall(function()
+				for _, e in ipairs(rig.lagartas) do
+					local novo = rig.makeLagartaMesh(tpl)
+					setVisible(e.m, false)
+					e.m.model:Destroy()
+					e.m = novo
+				end
+			end)
+			if not okL then showErr("Aviso (modelo da Lagarta-Larva-de-Bolha): " .. tostring(errL)) end
+		end
 		if tpl:GetAttribute("tipo") == "glorm" then
 			local okG, errG = pcall(function()
 				for _, e in ipairs(rig.glorms) do
@@ -1054,7 +1090,7 @@ task.spawn(function()
 			pcall(function()   -- capim alto (3118703356) na beira d'água, onde o barranco encontra o rio
 				local n = 0
 				for k = 1, 120 do
-					if n >= 45 then break end
+					if n >= 30 then break end
 					local z = R(ZMIN + 6, ZMAX - 6)
 					local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * (hwAt(z) + R(-0.3, 4))
 					if x > XMIN + 3 and x < XMAX - 3 and H(x, z) > -0.2 then
@@ -1144,7 +1180,7 @@ task.spawn(function()
 	pcall(function()
 		local vit = porTipo.vitoria and porTipo.vitoria[1]
 		local pend = {}
-		for _, tp in ipairs({"raiz", "gavinha"}) do for _, t in ipairs(porTipo[tp] or {}) do pend[#pend + 1] = t end end
+		for _, tp in ipairs({"raiz", "gavinha", "cipo"}) do for _, t in ipairs(porTipo[tp] or {}) do pend[#pend + 1] = t end end
 		local nPend = 0
 		for n, c in ipairs(cells) do
 			if vit and n % 9 == 2 and H(c.x, c.z) < -1.5 then   -- só em água funda: na beira a folha some no barranco e a flor fica de fora
@@ -1602,7 +1638,8 @@ local function updateObs(dt)
 	local p = obs.pos + mv * sp * dt
 	local x, z = clamp(p.X, XMIN + 2, XMAX - 2), clamp(p.Z, ZMIN + 2, ZMAX - 2)
 	local y = clamp(p.Y + (up - down) * 4.5 * dt, math.max(H(x, z), chao(x, z)) + 1.1, 45)
-	obs.pos = V(x, y, z)
+	obs.pos = rig.colisoesObservador(V(x, y, z), 0.6)
+	x, y, z = obs.pos.X, obs.pos.Y, obs.pos.Z
 	local fy = y
 	if math.abs(fy) < 0.25 then fy = (fy < 0) and -0.25 or 0.25 end   -- nunca exatamente na linha d'água
 	foco.CFrame = CFrame.new(W(V(x, fy, z)))
@@ -1616,7 +1653,9 @@ local function salvar(comPartida)
 	if not remotes then return end
 	local run = nil
 	if comPartida then run = runAtual() end
-	pcall(function() remotes.Salvar:FireServer({caderno = caderno, run = run}) end)
+	if rig.saga and rig.saga.ativa then run = savedRun end   -- a saga não apaga a partida livre guardada
+	local sg = rig.saga and rig.saga.progresso() or nil
+	pcall(function() remotes.Salvar:FireServer({caderno = caderno, run = run, saga = sg}) end)
 end
 local function atualizarTitulo()
 	if savedRun then
@@ -1625,16 +1664,19 @@ local function atualizarTitulo()
 		bPlay.Position = UDim2.new(0.05, 0, 0.12, 314)
 		bCad2.Position = UDim2.new(0.05, 230, 0.12, 314)
 		bObs.Position = UDim2.new(0.05, 440, 0.12, 314)
-		keysL.Position = UDim2.new(0.05, 0, 0.12, 380)
+		keysL.Position = UDim2.new(0.05, 0, 0.12, 444)
+		if rig.saga then rig.saga.botao.Position = UDim2.new(0.05, 0, 0.12, 378) end
 		if workspace:GetAttribute("TerrenoPronto") then bPlay.Text = "Novo jogo" end
 	else
 		bCont.Visible = false
 		bPlay.Position = UDim2.new(0.05, 0, 0.12, 250)
 		bCad2.Position = UDim2.new(0.05, 230, 0.12, 250)
 		bObs.Position = UDim2.new(0.05, 440, 0.12, 250)
-		keysL.Position = UDim2.new(0.05, 0, 0.12, 316)
+		keysL.Position = UDim2.new(0.05, 0, 0.12, 380)
+		if rig.saga then rig.saga.botao.Position = UDim2.new(0.05, 0, 0.12, 314) end
 		if workspace:GetAttribute("TerrenoPronto") then bPlay.Text = "Jogar" end
 	end
+	if rig.saga then rig.saga.textoBotao() end
 end
 local function startGame(continuar)
 	obsSet(false)
@@ -1681,6 +1723,7 @@ local function die(why)
 	dWhy.Text = why .. "\n\nNo Merbos, a complacência é mortal. O caderno de campo foi mantido."
 	deadO.Visible = true
 	hud.Visible = false
+	if rig.saga and rig.saga.ativa then return end
 	savedRun = nil
 	salvar(false)
 	atualizarTitulo()
@@ -1718,11 +1761,15 @@ cadClose.MouseButton1Click:Connect(function()
 end)
 bMenu.MouseButton1Click:Connect(function() pause(true) end)
 pGo.MouseButton1Click:Connect(function() pause(false) end)
-pNext.MouseButton1Click:Connect(function() setFase(fase + 1) pause(false) end)
+pNext.MouseButton1Click:Connect(function() if not (rig.saga and rig.saga.ativa) then setFase(fase + 1) end pause(false) end)
 pObs.MouseButton1Click:Connect(function() pause(false) obsSet(not obs.on) end)
-pRestart.MouseButton1Click:Connect(function() startGame(false) end)
+pRestart.MouseButton1Click:Connect(function()
+	if rig.saga and rig.saga.ativa then pauseO.Visible = false rig.saga.reiniciar() else startGame(false) end
+end)
 local function toTitle()
-	if not pl.dead then
+	if rig.saga and rig.saga.ativa then
+		rig.saga.sair()
+	elseif not pl.dead then
 		savedRun = runAtual()
 		salvar(true)
 	end
@@ -1732,11 +1779,99 @@ local function toTitle()
 	atualizarTitulo()
 end
 pTitle.MouseButton1Click:Connect(toTitle)
-dGo.MouseButton1Click:Connect(function() startGame(false) end)
+rig.saga = require(script:WaitForChild("Saga"))({V = V, S = S, W = W, R = R, clamp = clamp, H = H, chao = chao, cxAt = cxAt, hwAt = hwAt,
+	pl = pl, chul = chul, gulmars = gulmars, glorms = rig.glorms, soberanasPos = soberanasPos, ZMAX = ZMAX,
+	frame = frame, label = label, button = button, corner = corner, overlay = overlay, PANEL = PANEL, MOSS = MOSS, COPPER = COPPER,
+	hud = hud, titleO = titleO, world = world, clearAround = clearAround, startGame = startGame, toTitle = toTitle,
+	salvar = function() salvar(false) end, setFase = setFase, setFaseT = function(v) faseT = v end,
+	getState = function() return state end, setState = function(v) state = v end,
+	enfeitarLabirinto = function(p) rig.enfeitarLabirinto(p) end, pedraLisa = function(p) rig.pedraLisa(p) end})
+if workspace:GetAttribute("KappaTeste") then shared.Kappa = {rig = rig, pl = pl, chul = chul} end   -- só no teste automático
+atualizarTitulo()
+dGo.MouseButton1Click:Connect(function()
+	if rig.saga and rig.saga.ativa then deadO.Visible = false rig.saga.reiniciar() else startGame(false) end
+end)
 dTitle.MouseButton1Click:Connect(toTitle)
 
 -- ================================================================ foto
-local RAIO = {glorm = 2.6, blundrith = 2, jacinto = 2.5, mariposa = 0.4, nohu = 3, urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
+local RAIO = {lagarta = 0.5, glorm = 2.6, blundrith = 2, jacinto = 2.5, mariposa = 0.4, nohu = 3, urfa = 2, threll = 0.35, broad = 0.7, cupula = 1, gulmar = 1.1, tambor = 1.4, asa = 1.3, chul = 8, soberana = 5, lirio = 1.6}
+-- cenário da saga: cipós, raízes e gavinhas pendendo em volta da Soberana do labirinto, e a pedra lisa
+local function moldesDe(tipos)
+	local l = {}
+	local pasta = game:GetService("ReplicatedStorage"):FindFirstChild("ModelosKappa")
+	if pasta then for _, m in ipairs(pasta:GetChildren()) do if tipos[m:GetAttribute("tipo") or ""] then l[#l + 1] = m end end end
+	return l
+end
+function rig.enfeitarLabirinto(c)
+	if rig.labirinto then rig.labirinto:Destroy() end
+	local pasta = Instance.new("Folder")
+	pasta.Name = "LabirintoDeRaizes"
+	pasta.Parent = plantFolder
+	rig.labirinto = pasta
+	local moldes = moldesDe({cipo = true, raiz = true, gavinha = true})
+	for k = 1, 22 do
+		local a, d = k * 2.4 + R(-0.3, 0.3), R(2.5, 11)
+		local x, z = c.X + math.cos(a) * d, c.Z + math.sin(a) * d
+		local fundo = chao(x, z)
+		local alt = math.max(1.5, -fundo - 0.4)
+		if #moldes > 0 then
+			pcall(function()
+				local m = moldes[(k - 1) % #moldes + 1]:Clone()
+				local _, sz = m:GetBoundingBox()
+				local rot = CFrame.new()
+				if sz.X >= sz.Y and sz.X >= sz.Z then rot = CFrame.Angles(0, 0, math.rad(90)) elseif sz.Z >= sz.Y then rot = CFrame.Angles(math.rad(90), 0, 0) end
+				m:ScaleTo(m:GetScale() * (alt * S) / math.max(sz.X, sz.Y, sz.Z, 0.01))
+				m:PivotTo(CFrame.new(x * S, 0, z * S) * CFrame.Angles(0, R(0, TAU), 0) * rot)
+				local cf, s2 = m:GetBoundingBox()
+				m:PivotTo(m:GetPivot() + Vector3.new(0, -0.1 * S - (cf.Position.Y + s2.Y / 2), 0))
+				for _, d2 in ipairs(m:GetDescendants()) do
+					if d2:IsA("BasePart") then d2.Anchored, d2.CanCollide, d2.CanQuery, d2.CanTouch, d2.CastShadow = true, false, false, false, false end
+				end
+				m.Parent = pasta
+			end)
+		else
+			rig.cylBetween(V(x, -0.1, z), V(x + R(-0.4, 0.4), fundo + 0.3, z + R(-0.4, 0.4)), 0.06, Color3.fromRGB(40, 26, 44))
+		end
+	end
+end
+function rig.pedraLisa(p)
+	if rig.pedra then rig.pedra:Destroy() rig.pedra = nil end
+	local moldes = moldesDe({rocha = true})
+	if #moldes == 0 then return end
+	pcall(function()
+		local m = moldes[1]:Clone()
+		for _, mm in ipairs(moldes) do if string.find(mm.Name, "4038061999") then m:Destroy() m = mm:Clone() break end end
+		local _, sz = m:GetBoundingBox()
+		m:ScaleTo(m:GetScale() * (3.2 * S) / math.max(sz.Y, 0.01))
+		m:PivotTo(CFrame.new(p.X * S, 0, p.Z * S) * CFrame.Angles(0, R(0, TAU), 0))
+		local cf, s2 = m:GetBoundingBox()
+		m:PivotTo(m:GetPivot() + Vector3.new(0, (chao(p.X, p.Z) - 0.3) * S - (cf.Position.Y - s2.Y / 2), 0))
+		m.Parent = plantFolder
+		rig.pedra = m
+	end)
+end
+-- modo observador: a câmera também não atravessa pedras, plantas e bichos
+function rig.colisoesObservador(p, r)
+	p = sairObst(p, r)
+	if chul.m.mesh and chul.ccf then p = rig.colideChul(chul.m, chul.ccf, p, r) end
+	for _, e in ipairs(nohus) do if e.macho and e.cf then p = rig.colideNohu(e, p, r) end end
+	for _, e in ipairs(ents) do
+		local raio = RAIO[e.sp]
+		if raio and e.alive and e.sp ~= "chul" and not (e.sp == "nohu" and e.macho) and e.pos and (e.fixed or (e.m and e.m.visible)) then
+			if e.sp == "blundrith" and e.pts then
+				for _, q in ipairs(e.pts) do p = rig.sairElipsoide(p, q + V(0, 0.42, 0), V(0.9 + r, 0.6 + r, 0.9 + r)) end
+			elseif e.sp == "soberana" or e.sp == "jacinto" or e.sp == "lirio" then
+				local d = V(p.X - e.pos.X, 0, p.Z - e.pos.Z)   -- plantas: só no plano (caule e tronco)
+				local m = ((e.sp == "soberana") and 1.6 or 0.8) + r
+				if d.Magnitude < m and d.Magnitude > 1e-3 then p = V(e.pos.X, p.Y, e.pos.Z) + d.Unit * m end
+			else
+				local c = e.pos + V(0, (e.sp == "glorm") and 1.4 or ((e.sp == "urfa") and 1.3 * (e.esc or 1) or 0), 0)
+				p = rig.sairElipsoide(p, c, V(raio + r, raio * 0.7 + r, raio + r))
+			end
+		end
+	end
+	return p
+end
 local function entPos(e)
 	if e.sp == "chul" then
 		if camera.CFrame.Position.Y > 0 then return e.headPos end
@@ -1835,6 +1970,7 @@ end)
 local function fwdVec() return V(math.sin(pl.yaw), 0, math.cos(pl.yaw)) end
 local function headPos() return pl.pos + fwdVec() * 2.6 + V(0, 0.2, 0) end
 local function eat(e)
+	if rig.saga then rig.saga.evento("come", e) end
 	e.alive = false
 	if e.sp == "gulmar" then e.respawn = 90 elseif e.sp == "cupula" then e.respawn = 60 else e.respawn = 30 end
 	setVisible(e.m, false)
@@ -1866,11 +2002,21 @@ local function doBite()
 	local hp = headPos()
 	local hit, hd = nil, 2.6
 	for _, e in ipairs(ents) do
-		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.sp ~= "mariposa" and e.sp ~= "blundrith" and e.sp ~= "glorm" and e.m.visible then
+		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.sp ~= "mariposa" and e.sp ~= "blundrith" and e.sp ~= "glorm" and e.sp ~= "lagarta" and e.m.visible then
 			local d = (e.pos - hp).Magnitude
 			local r = 1.8
 			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" and e.kid then r = 1.5 elseif e.sp == "gulmar" then r = 2.2 end
 			if d < r and d < hd then hd, hit = d, e end
+		end
+	end
+	if not hit then
+		for _, g in ipairs(rig.glorms) do
+			if g.m.visible and (g.pos + V(0, 1.4, 0) - hp).Magnitude < 3.4 then
+				g.recuaT, g.estado = 10, "recua"
+				toast("A mordida empurra o Glorm para a escuridão.", 4)
+				rig.saga.evento("mordeGlorm", g)
+				return
+			end
 		end
 	end
 	if hit then
@@ -1952,6 +2098,7 @@ local function updatePlayer(dt)
 	else
 		ny = lerp(ny, math.max(chao(nx, nz) + 0.5, -0.3), math.min(1, dt * 6))
 	end
+	if rig.saga then nx, ny, nz = rig.saga.movimento(pl.pos.X, pl.pos.Z, nx, ny, nz, dt) end
 	pl.pos = V(nx, ny, nz)
 	-- medidores
 	local breathing = (pl.mode == "terra") or (pl.pos.Y > -0.6)
@@ -2028,7 +2175,13 @@ function rig.atualizarGlorms(dt, t, flor)
 			end
 		end
 		if (e.estado == "ameaca" or e.estado == "ataca") and (state ~= "jogo" or obs.on) then e.estado, e.t = "ronda", 3 end
-		if e.estado == "ameaca" then
+		e.recuaT = math.max(0, (e.recuaT or 0) - dt)
+		if e.recuaT > 0 then
+			local fora = V(e.pos.X - pl.pos.X, 0, e.pos.Z - pl.pos.Z)
+			if fora.Magnitude < 0.01 then fora = V(0, 0, 1) end
+			alvo, vel, e.estado = e.pos + fora.Unit * 8, 2.2, "recua"
+			if e.recuaT <= dt then e.estado, e.t, e.cool = "ronda", 5, 8 end
+		elseif e.estado == "ameaca" then
 			alvo, vel = nil, 0
 			if e.t <= 0 then
 				if dp < 6 and naAgua then e.estado, e.atkT, e.golpe = "ataca", 0.9, true else e.estado, e.t = "ronda", 4 end
@@ -2077,13 +2230,14 @@ function rig.atualizarGlorms(dt, t, flor)
 			alvo = e.alvo
 		end
 		e.vel = 0
+		if H(e.pos.X, e.pos.Z) > -1.8 and e.estado ~= "ataca" then alvo = V(cxAt(e.pos.Z), 0, e.pos.Z) vel = 0.8 end   -- fora d'água: volta ao rio
 		if alvo then
 			local d = V(alvo.X - e.pos.X, 0, alvo.Z - e.pos.Z)
 			if d.Magnitude > 0.6 then
 				local ya = math.atan2(d.X, d.Z)
 				e.yaw = e.yaw + ((((ya - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * ((vel > 2) and 3 or 0.9))
 				local nx, nz = e.pos.X + math.sin(e.yaw) * vel * dt, e.pos.Z + math.cos(e.yaw) * vel * dt
-				if H(nx, nz) < -1.8 then
+				if H(nx, nz) < -1.8 or H(nx, nz) < H(e.pos.X, e.pos.Z) - 0.005 then   -- em terra, só desce para a água
 					e.pos = V(nx, e.pos.Y, nz)
 					e.vel = vel
 				else
@@ -2099,7 +2253,7 @@ function rig.atualizarGlorms(dt, t, flor)
 			e.yaw = e.yaw + ((((math.atan2(d.X, d.Z) - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 4)
 		end
 		e.pos = sairObst(e.pos, 1.4)
-		e.pos = rig.desviar(e.pos, 2)
+		e.pos = rig.desviar(e.pos, 2, -1.8)
 		e.pos = V(e.pos.X, lerp(e.pos.Y, chaoPes(e.pos.X, e.pos.Z, e.yaw, 1.2, 1.4) - 0.05, math.min(1, dt * 3)), e.pos.Z)
 		local vis = (W(e.pos) - camP).Magnitude < 90 * S
 		setVisible(e.m, vis)
@@ -2123,13 +2277,16 @@ function rig.atualizarGlorms(dt, t, flor)
 		if dp < 14 then once("glorm", "Um Glorm, o maior dos carniceiros: quase do tamanho do Rafael, peito largo e patas de hipopótamo. Esconde-se sob as cortinas de raízes.", 7) end
 	end
 end
--- todos contornam a Chulnogroth (corpo, patas e pescoço) e os Nohu machos (casco e pescoço)
-function rig.desviar(pos, r)
-	pos = rig.contornaChul(pos, r)
+-- todos contornam a Chulnogroth (corpo, patas e pescoço) e os Nohu machos (casco e pescoço).
+-- limH: para bichos de água, a altura do terreno acima da qual o desvio não empurra (ninguém vai parar
+-- na margem por dar passagem à titã: nesse caso fica onde está e espera)
+function rig.desviar(pos, r, limH)
+	local p = rig.contornaChul(pos, r)
 	for _, e in ipairs(nohus) do
-		if e.macho and e.cf then pos = rig.colideNohu(e, pos, r) end
+		if e.macho and e.cf then p = rig.colideNohu(e, p, r) end
 	end
-	return pos
+	if limH and H(p.X, p.Z) > limH and H(p.X, p.Z) > H(pos.X, pos.Z) then return pos end
+	return p
 end
 -- Gulmar fora da floração: passeia devagar perto do ninho, com os filhotes em fila atrás dela, sempre
 -- de frente para onde nada; com o Rafael perto, foge nadando rápido, e os filhotes vão junto
@@ -2177,6 +2334,40 @@ function rig.passeioGulmar(gm, dt, t)
 		lider = k.pos
 	end
 end
+-- Lagartas-Larva-de-Bolha: de tempos em tempos sobem até a tona (ou até a fresta mais próxima) para
+-- prender ar na penugem, e voltam ao sino; com o Rafael perto, mergulham de volta na hora
+function rig.atualizarLagartas(dt, t)
+	local camP = camera.CFrame.Position
+	for _, e in ipairs(rig.lagartas) do
+		local perto = (pl.pos - e.pos).Magnitude < 6 and not obs.on
+		local topo = -0.35 - e.pos.Y
+		e.t = e.t - dt
+		if perto and (e.estado == "sobe" or e.estado == "respira") then
+			e.estado = "desce"
+			once("lagarta", "Lagartas-Larva-de-Bolha mergulham de volta para os sinos de seda cheios de ar.", 6)
+		end
+		if e.estado == "dentro" then
+			e.h = 0.05
+			if e.t <= 0 and not perto then e.estado = "sobe" end
+		elseif e.estado == "sobe" then
+			e.h = math.min(topo, e.h + dt * 0.7)
+			if e.h >= topo then e.estado, e.t = "respira", R(2, 4) end
+		elseif e.estado == "respira" then
+			if e.t <= 0 then e.estado = "desce" end
+		else
+			e.h = math.max(0.05, e.h - dt * (perto and 2.2 or 0.8))
+			if e.h <= 0.05 then e.estado, e.t = "dentro", R(15, 40) end
+		end
+		local vis = (W(e.pos) - camP).Magnitude < 60 * S
+		setVisible(e.m, vis)
+		if vis then
+			local pitch = (e.estado == "sobe") and -math.pi / 2 or ((e.estado == "desce") and math.pi / 2 or 0)
+			local rel = OFF(math.sin(t * 0.8 + e.ph) * 0.1 * math.min(1, e.h), e.h, 0) * CFrame.Angles(pitch, 0, 0)
+			if e.m.mesh then rig.poseLagarta(e.m, rel, t, e.ph) else e.m.offs[e.m.lagarta] = rel end
+			pose(e.m, CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0))
+		end
+	end
+end
 -- ================================================================ IA das criaturas
 local function updateCreatures(dt, t)
 	local F = FASES[fase].id
@@ -2198,7 +2389,7 @@ local function updateCreatures(dt, t)
 		local gh = H(c.X, c.Z)
 		local cx = c.X
 		if gh > -1.2 then cx = lerp(cx, cxAt(c.Z), 0.05) end
-		sc.c = rig.desviar(V(cx, clamp(c.Y, gh + 0.6, -0.6), c.Z), 1.2)
+		sc.c = rig.desviar(V(cx, clamp(c.Y, gh + 0.6, -0.6), c.Z), 1.2, -1.2)
 		local yaw = math.atan2(v.X, v.Z)
 		for _, f in ipairs(sc.fish) do
 			if not f.alive then
@@ -2270,7 +2461,7 @@ local function updateCreatures(dt, t)
 				if (W(b.pos) - camera.CFrame.Position).Magnitude < 60 * S then
 					rig.animarBroad(b.m, t, b.ph, spd / 3.2, flor)
 				end
-				b.pos = rig.desviar(b.pos, 0.6)
+				b.pos = rig.desviar(b.pos, 0.6, -1.0)
 				pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, b.yawS, 0) * CFrame.Angles(pitch, 0, roll))
 			else
 				pose(b.m, CFrame.new(W(b.pos)) * CFrame.Angles(0, math.atan2(dir.X, dir.Z), roll))
@@ -2297,7 +2488,7 @@ local function updateCreatures(dt, t)
 			c.yaw = c.yaw + math.sin(t * 0.2 + c.pos.X) * dt * 0.3 * ((vel > 0) and 1 or 0)
 			local nx, nz = c.pos.X + math.sin(c.yaw) * dt * vel, c.pos.Z + math.cos(c.yaw) * dt * vel
 			if H(nx, nz) > -2.5 then c.yaw = c.yaw + math.pi nx, nz = c.pos.X, c.pos.Z end
-			c.pos = rig.desviar(V(nx, chao(nx, nz) + 0.02, nz), 1.0)
+			c.pos = rig.desviar(V(nx, chao(nx, nz) + 0.02, nz), 1.0, -2.5)
 			local desce = 0
 			if c.m.mesh and c.m.visible and (W(c.pos) - camera.CFrame.Position).Magnitude < 70 * S then desce = rig.animarCupula(c.m, t, c, dt) end
 			pose(c.m, CFrame.new(W(c.pos + V(0, desce, 0))) * CFrame.Angles(0, c.yaw, 0))
@@ -2354,7 +2545,7 @@ local function updateCreatures(dt, t)
 			rig.animarGulmar(gm.m, t, gm.modo or "boia", 0)
 			-- quando a Chulnogroth passa, a Gulmar nada para o lado (desvio guardado) e depois volta devagar
 			gm.fuga = gm.fuga or V(0, 0, 0)
-			local pd = rig.desviar(gm.pos + gm.fuga, 0.8)
+			local pd = rig.desviar(gm.pos + gm.fuga, 0.8, -1.0)
 			gm.fuga = V(pd.X - gm.pos.X, 0, pd.Z - gm.pos.Z) * (1 - math.min(1, dt * 0.25))
 			pose(gm.m, CFrame.new(W(gm.pos + gm.fuga)) * CFrame.Angles(0, gm.yaw + math.sin(t * 0.3) * 0.08, 0) * CFrame.Angles(tilt, 0, 0))
 			for i, k in ipairs(gm.kids) do
@@ -2468,7 +2659,13 @@ local function updateCreatures(dt, t)
 		end
 	end
 	-- a Chulnogroth
-	chul.z = chul.z + chul.dir * dt * 0.9
+	local alvoZ = rig.saga and rig.saga.ativa and rig.saga.chulAlvoZ
+	if alvoZ then   -- na saga, ela vai até o Rafael (ou rio abaixo), um pouco mais depressa
+		chul.dir = (alvoZ > chul.z) and 1 or -1
+		chul.z = chul.z + chul.dir * dt * math.min(2.2, math.abs(alvoZ - chul.z) + 0.3)
+	else
+		chul.z = chul.z + chul.dir * dt * 0.9
+	end
 	if chul.z > 130 then chul.dir = -1 end
 	if chul.z < -130 then chul.dir = 1 end
 	local cz = chul.z
@@ -2858,7 +3055,7 @@ local function updateCreatures(dt, t)
 				local v = ((F == "aberto") and 0.45 or 0.7) * (0.85 + 0.15 * math.sin(t * 0.7 + e.ph))
 				e.v = lerp(e.v or 0, v, math.min(1, dt * 0.8))
 				local nx, nz = e.pos.X + math.sin(e.yaw) * e.v * dt, e.pos.Z + math.cos(e.yaw) * e.v * dt
-				e.pos = rig.desviar(V(nx, lerp(e.pos.Y, chao(nx, nz), math.min(1, dt * 4)), nz), 1.0)
+				e.pos = rig.desviar(V(nx, lerp(e.pos.Y, chao(nx, nz), math.min(1, dt * 4)), nz), 1.0, -0.8)
 				if (e.pos - e.trilha[1]).Magnitude > 0.12 then
 					table.insert(e.trilha, 1, e.pos)
 					if #e.trilha > 62 then table.remove(e.trilha) end
@@ -2889,6 +3086,7 @@ local function updateCreatures(dt, t)
 		if (e.pos - pl.pos).Magnitude < 10 then once("blundrith", "Um Blundrith passa como um trem de carga: uma centopeia de 5,5 m, parente distante dos Triops.", 6) end
 	end
 	rig.atualizarGlorms(dt, t, flor)
+	rig.atualizarLagartas(dt, t)
 end
 
 -- ================================================================ mundo: fase, floração, clima
@@ -2917,6 +3115,7 @@ local lastWaterBloom = -1
 local function updateWorld(dt, t)
 	local F = FASES[fase]
 	faseT = faseT + dt
+	if rig.saga and rig.saga.ativa then faseT = math.min(faseT, F.d * 0.95) end   -- na saga, a fase do capítulo fica
 	if state == "jogo" and faseT > F.d then setFase(fase + 1) end
 	phaseFill.Size = UDim2.fromScale(math.min(1, faseT / F.d), 1)
 	local target = 0
@@ -2979,6 +3178,7 @@ local function frameStep(dt)
 			updateObs(state == "jogo" and dt or 0)
 		elseif state == "jogo" then updatePlayer(dt) else updatePlayer(0) end
 	end
+	if state == "jogo" then rig.saga.atualizar(dt) end
 	if state ~= "pausa" and state ~= "caderno" then
 		updateCreatures(dt, tt)
 		updateWorld(dt, tt)
@@ -3050,6 +3250,7 @@ task.spawn(function()
 			cadN()
 		end
 		if type(dados.run) == "table" and dados.run.x then savedRun = dados.run end
+		if type(dados.saga) == "table" then rig.saga.carregar(dados.saga) end
 		if state == "titulo" then atualizarTitulo() end
 	end
 	while true do

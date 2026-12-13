@@ -960,4 +960,22 @@ return function(K, rig)
 			o[1].Transform = b.eixoX and CFrame.Angles(0, 0, o[2] * ang) or CFrame.Angles(-o[2] * ang, 0, 0)
 		end
 	end
+
+	-- ---------------------------------------------------------------- Lagarta-Larva-de-Bolha e o sino de mergulho
+	rig.LAGARTA_C = {Sino = V(-0.0001, 0.1179, 0.0011), Seda = V(-0.0167, 0.1052, -0.0152), Lagarta = V(0.0017, 0.0041, 0.0022)}
+	function rig.makeLagartaMesh(tpl)
+		local m, idx = buildRig(tpl, rig.LAGARTA_C, "Sino", "Lagarta", "SinoDeMergulho")
+		m.lagarta = idx.Lagarta
+		m.parts[idx.Sino].Transparency = 0.35       -- a bolha de ar: translúcida e brilhante
+		m.parts[idx.Sino].Reflectance = 0.25
+		m.parts[idx.Sino].Material = Enum.Material.Glass
+		m.locL = m.base[m.lagarta]
+		return m
+	end
+	-- a lagarta fora do sino: nada ondulando o corpo, com o ar preso na penugem do abdômen
+	function rig.poseLagarta(m, rel, t, ph)
+		if not m.mesh then return end
+		local onda = math.sin(t * 9 + ph) * 0.35
+		m.offs[m.lagarta] = rel * CFrame.Angles(0, onda, 0) * CFrame.new(-m.locL.Position) * m.locL
+	end
 end

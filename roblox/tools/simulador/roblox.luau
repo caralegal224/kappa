@@ -5,7 +5,7 @@
 -- uma função que não existe, somar nil...) aparece aqui antes de chegar ao Roblox.
 -- Uso: tools/testar.py monta um arquivo com este simulado e os scripts, e o executa.
 
-local SIM = {erros = {}, avisos = 0, clock = 0}
+local SIM = {erros = {}, avisos = 0, clock = 0, shared = {}}
 
 -------------------------------------------------------------------------------- Vector3 / Vector2
 local Vector3 = {}
@@ -640,6 +640,7 @@ local function ambiente(scriptInst)
 	env.TweenInfo, env.Rect, env.PhysicalProperties, env.BrickColor, env.Font = TweenInfo, Rect, PhysicalProperties, BrickColor, Font
 	env.Random, env.RaycastParams, env.OverlapParams = Random, RaycastParams, OverlapParams
 	env.typeof = typeof_
+	env.shared = SIM.shared
 	env.wait, env.spawn, env.delay = task.wait, task.spawn, task.delay
 	env.tick = function() return SIM.clock end
 	env.time = function() return SIM.clock end

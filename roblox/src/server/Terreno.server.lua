@@ -172,7 +172,11 @@ local MODELOS = {
 	{id = 121795574959430, tipo = "mariposa"},
 	{id = 108916333070025, tipo = "blundrith"},
 	{id = 110220222925331, tipo = "glorm"},
+	{id = 136755265112167, tipo = "lagarta"},
 	{id = 15524357856, tipo = "lirio_loja"}, -- "Lily" (Creator Store), flutuando perto das margens
+	{id = 4038061999, tipo = "rocha"}, -- "Rock" (Creator Store): mais uma rocha, inteira
+	{id = 14557012510, tipo = "grama_alta"}, -- "Tall grass" (Creator Store): capim alto, junto com o 3118703356
+	{id = 102430142649143, tipo = "cipo"}, -- "Vines" (Creator Store): cipós pendentes nas raízes e no labirinto
 	{id = 449666652, tipo = "grama"}, -- "short grass" (Creator Store), nas margens
 	{id = 3118703356, tipo = "grama_alta"}, -- "tall grass / plant" (Creator Store): capim alto na beira d'água
 	{id = 290276836, tipo = "caule"}, -- "Stem" (Creator Store): caules saindo da água rasa nas margens
@@ -230,13 +234,28 @@ for _, info in ipairs(MODELOS) do
 			end
 			workspace:SetAttribute("ArvoresVariantes", n)
 		elseif info.separar then
+			-- cada filho do pacote (um modelo inteiro ou uma peça solta) vira uma variação: uma rocha
+			-- feita de várias peças continua inteira (separar peça por peça deixava rochas "cortadas").
+			-- Peças finas demais (placas, decalques) ficam de fora.
+			local raiz = res
+			while true do
+				local filhos = raiz:GetChildren()
+				if #filhos == 1 and (filhos[1]:IsA("Model") or filhos[1]:IsA("Folder")) then raiz = filhos[1] else break end
+			end
 			local n = 0
-			for _, d in ipairs(res:GetDescendants()) do
-				if d:IsA("BasePart") then
+			for _, c in ipairs(raiz:GetChildren()) do
+				local partes = {}
+				if c:IsA("BasePart") then partes = {c} else for _, d in ipairs(c:GetDescendants()) do if d:IsA("BasePart") then partes[#partes + 1] = d end end end
+				local ok2 = #partes > 0
+				for _, p in ipairs(partes) do
+					local sz = p.Size
+					if math.min(sz.X, sz.Y, sz.Z) < 0.12 * math.max(sz.X, sz.Y, sz.Z) then ok2 = false end
+				end
+				if ok2 then
 					n = n + 1
 					local m = Instance.new("Model")
 					m.Name = info.tipo .. "_" .. info.id .. "_" .. n
-					d:Clone().Parent = m
+					c:Clone().Parent = m
 					m:SetAttribute("tipo", info.tipo)
 					m.Parent = pasta
 				end
@@ -307,6 +326,11 @@ local function limpo(d)
 			if type(d.run[campo]) == "number" then r[campo] = d.run[campo] end
 		end
 		out.run = r
+	end
+	-- Modo Saga: o capítulo alcançado e se a saga já foi concluída
+	if type(d.saga) == "table" then
+		local cap = tonumber(d.saga.cap)
+		out.saga = {cap = cap and math.clamp(math.floor(cap), 1, 20) or 1, fim = d.saga.fim == true}
 	end
 	return out
 end
