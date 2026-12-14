@@ -146,7 +146,7 @@ do
 	SIM.rodar(2) assert(SIM.clicar("Próximo capítulo"), "capítulo 6 terminou sem o cartão de fim")
 	SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(2, 1 / 20) relatorio("saga: capítulo 7 depois do 6")
 	-- capítulo 7 até o fim: o Rafael chega às águas abertas
-	K.pl.pos = SIM.Vector3.new(K.pl.pos.X, -1, 140)
+	K.pl.pos = SIM.Vector3.new(K.pl.pos.X, -1, saga.fimZ + 2)
 	SIM.rodar(1, 1 / 20)
 	assert(SIM.clicar("Fim da saga"), "capítulo 7 não terminou nas águas abertas")
 	SIM.rodar(1) relatorio("saga: fim")

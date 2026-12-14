@@ -24,8 +24,8 @@ local function noise(x, z)
 	local cd = c + (d - c) * sx
 	return (ab + (cd - ab) * sz) * 2 - 1
 end
-local function cxAt(z) return 26 * math.sin(z / 46) + 8 * math.sin(z / 17 + 1) end
-local function hwAt(z) return 13 + 4 * math.sin(z / 29 + 2) end
+local function cxAt(z) return 60 * math.sin(z / 130) + 18 * math.sin(z / 47 + 1) end   -- o Merbos: curvas largas
+local function hwAt(z) return 34 + 10 * math.sin(z / 80 + 2) + 4 * math.sin(z / 23) end   -- 50 a 95 m de largura
 local function H(x, z)
 	local d, w = math.abs(x - cxAt(z)), hwAt(z)
 	local n = noise(x * 0.07, z * 0.07) * 0.9 + noise(x * 0.23, z * 0.23) * 0.35
@@ -33,7 +33,7 @@ local function H(x, z)
 		local t = d / w
 		local extra = 0
 		if t > 0.85 then extra = n * 0.3 end
-		return -7.2 * math.pow(1 - t * t, 0.85) - 0.35 + n * 0.5 * (1 - t) + extra
+		return -7.6 * math.pow(1 - t * t, 0.7) - 0.35 + n * 0.5 * (1 - t) + extra
 	end
 	return -0.35 + math.min(3.2, (d - w) * 0.42) + n * (0.6 + math.min(1, (d - w) * 0.05))
 end
@@ -42,8 +42,8 @@ local function gerar()
 -- ---------------------------------------------------------------- terreno
 local terrain = workspace.Terrain
 terrain:Clear()
-local VX0, VX1 = -300, 300
-local VZ0, VZ1 = -452, 452
+local VX0, VX1 = -600, 600
+local VZ0, VZ1 = -1356, 1356
 local VY0, NY = -28, 11
 local NZ = (VZ1 - VZ0) / 4
 local CHUNK = 25

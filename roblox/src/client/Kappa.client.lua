@@ -57,8 +57,8 @@ local function noise(x, z)
 	local cd = c + (d - c) * sx
 	return (ab + (cd - ab) * sz) * 2 - 1
 end
-local function cxAt(z) return 26 * math.sin(z / 46) + 8 * math.sin(z / 17 + 1) end
-local function hwAt(z) return 13 + 4 * math.sin(z / 29 + 2) end
+local function cxAt(z) return 60 * math.sin(z / 130) + 18 * math.sin(z / 47 + 1) end   -- o Merbos: curvas largas
+local function hwAt(z) return 34 + 10 * math.sin(z / 80 + 2) + 4 * math.sin(z / 23) end   -- 50 a 95 m de largura
 local function H(x, z)
 	local d, w = math.abs(x - cxAt(z)), hwAt(z)
 	local n = noise(x * 0.07, z * 0.07) * 0.9 + noise(x * 0.23, z * 0.23) * 0.35
@@ -66,11 +66,11 @@ local function H(x, z)
 		local t = d / w
 		local extra = 0
 		if t > 0.85 then extra = n * 0.3 end
-		return -7.2 * math.pow(1 - t * t, 0.85) - 0.35 + n * 0.5 * (1 - t) + extra
+		return -7.6 * math.pow(1 - t * t, 0.7) - 0.35 + n * 0.5 * (1 - t) + extra
 	end
 	return -0.35 + math.min(3.2, (d - w) * 0.42) + n * (0.6 + math.min(1, (d - w) * 0.05))
 end
-local ZMIN, ZMAX, XMIN, XMAX = -150, 150, -100, 100
+local ZMIN, ZMAX, XMIN, XMAX = -450, 450, -200, 200
 local function V(x, y, z) return Vector3.new(x, y, z) end
 local function W(v) return v * S end -- metros -> studs
 -- chão de verdade: o terreno de voxels do Roblox arredonda a função H; um raio para baixo acha a
@@ -270,7 +270,7 @@ local fixedEnts = {}
 -- juncos e taboas lenhosas: os lugares são sorteados agora; as plantas são montadas
 -- quando o servidor avisar se os modelos da Creator Store carregaram
 local juncoSpots = {}
-for i = 1, 380 do
+for i = 1, 700 do
 	local z = R(ZMIN + 4, ZMAX - 4)
 	local side = (rnd() < 0.5) and -1 or 1
 	local x = cxAt(z) + side * (hwAt(z) + R(-2.5, 9))
@@ -329,7 +329,7 @@ task.spawn(function()
 	end
 	-- rochas com musgo: metade nas margens, metade no leito do rio
 	if #rochas > 0 then
-		for k = 1, 36 do
+		for k = 1, 80 do
 			local z = R(ZMIN + 6, ZMAX - 6)
 			local x
 			if k % 2 == 0 then
@@ -385,7 +385,7 @@ task.spawn(function()
 		end
 		-- taboais lenhosos esculpidos: um denso (onde ficava a floresta) e dois bosques menores
 		local L = rig.lenhosas
-		local bosques = {{60, 125, 8, 32, 45}, {-95, -70, 6, 24, 14}, {-15, 10, 6, 24, 12}}
+		local bosques = {{180, 380, 8, 40, 90}, {-300, -210, 6, 30, 30}, {-60, 30, 6, 30, 26}}
 		for _, bq in ipairs(bosques) do
 			for k = 1, ((#L > 0) and bq[5] or 0) do
 				local x, z = lugarEmTerra(bq[1], bq[2], bq[3], bq[4])
@@ -398,10 +398,10 @@ task.spawn(function()
 		end
 		if #soltas > 0 then
 			-- árvores da loja (3256343670): esparsas pelas margens; sem os lenhosos, fazem também a floresta densa
-			for k = 1, ((#L > 0) and 16 or 55) do   -- poucas árvores: o celular sente o peso de cada uma
+			for k = 1, ((#L > 0) and 30 or 80) do   -- poucas árvores: o celular sente o peso de cada uma
 				local denso = #L == 0 and k <= 45
 				local x, z
-				if denso then x, z = lugarEmTerra(60, 125, 8, 32) else x, z = lugarEmTerra(ZMIN + 8, ZMAX - 8, 10, 45) end
+				if denso then x, z = lugarEmTerra(180, 380, 8, 40) else x, z = lugarEmTerra(ZMIN + 8, ZMAX - 8, 10, 45) end
 				if x then
 					addObst(x, z, 0.55)
 					pcall(rig.plantarModelo, soltas[math.floor(rnd() * #soltas) + 1], x, math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.1, z, R(7, 12.5), R(0, TAU), R(-0.06, 0.06))
@@ -410,7 +410,7 @@ task.spawn(function()
 			end
 		end
 		for k = 1, ((#L > 0) and 0 or math.min(6, #manchas * 3)) do   -- manchas prontas do pacote, só sem os lenhosos
-			local x, z = lugarEmTerra(30, 145, 15, 40)
+			local x, z = lugarEmTerra(90, 435, 15, 50)
 			if x then
 				pcall(function()
 					local m = manchas[(k - 1) % #manchas + 1]:Clone()
@@ -427,7 +427,7 @@ task.spawn(function()
 	end
 	-- vitórias-régias flutuando junto às margens, onde a água é mais calma
 	if #folhas > 0 then
-		for k = 1, 60 do
+		for k = 1, 120 do
 			local z = R(ZMIN + 6, ZMAX - 6)
 			local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * hwAt(z) * R(0.55, 0.95)
 			if H(x, z) < -0.8 then
@@ -447,7 +447,7 @@ task.spawn(function()
 	end
 end)
 -- Lírios-Lança perto das margens
-for i = 1, 200 do
+for i = 1, 450 do
 	local z = R(ZMIN + 5, ZMAX - 5)
 	local side = (rnd() < 0.5) and -1 or 1
 	local x = cxAt(z) + side * hwAt(z) * R(0.45, 0.95)
@@ -477,7 +477,7 @@ sobFolder.Parent = world
 local pastaPlantas = plantFolder
 plantFolder = sobFolder
 for i = 0, 40 do
-	if nSob >= 10 then break end
+	if nSob >= 18 then break end
 	local z = ZMIN + 10 + (i / 40) * (ZMAX - ZMIN - 20) + R(-3, 3)
 	local side = (i % 2 == 1) and 1 or -1
 	local x = cxAt(z) + side * hwAt(z) * R(0.42, 0.7)
@@ -519,7 +519,7 @@ for i = 0, 40 do
 end
 plantFolder = pastaPlantas
 -- Miriofilo de Gavinhas no leito
-for i = 1, 260 do
+for i = 1, 600 do
 	local z = R(ZMIN + 5, ZMAX - 5)
 	local x = cxAt(z) + R(-1, 1) * hwAt(z) * 0.8
 	local h = H(x, z)
@@ -530,7 +530,7 @@ for i = 1, 260 do
 end
 
 -- ================================================================ tapete da floração
-local CELL = 2.2
+local CELL = 3.2   -- células do tapete (o rio é grande: 3,2 m mantém o número de peças baixo)
 local cells, cellMap = {}, {}
 for z = ZMIN + 2, ZMAX - 2, CELL do
 	for x = XMIN + 2, XMAX - 2, CELL do
@@ -550,7 +550,7 @@ for i, c in ipairs(cells) do
 	local p = Instance.new("Part")
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 	p.Shape = Enum.PartType.Cylinder
-	p.Size = Vector3.new(0.15, 2.45 * S, 2.45 * S)
+	p.Size = Vector3.new(0.15, CELL * 1.12 * S, CELL * 1.12 * S)
 	p.Material = Enum.Material.Grass
 	p.Color = col
 	p.CFrame = at(c.x + R(-0.2, 0.2), 0.05, c.z + R(-0.2, 0.2)) * CFrame.Angles(0, R(0, TAU), math.rad(90))
@@ -620,7 +620,7 @@ local function waterPoint(margin, minDepth)
 end
 local threllCols = {Color3.fromRGB(200, 116, 58), Color3.fromRGB(196, 80, 42), Color3.fromRGB(63, 154, 156), Color3.fromRGB(58, 160, 100)}
 local schools = {}
-for s = 1, 5 do
+for s = 1, 9 do
 	local sc = {c = waterPoint(), tgt = waterPoint(), speed = R(1.5, 2.5), fish = {}}
 	for k = 1, 10 do
 		local f = {sp = "threll", m = rig.makeThrell(threllCols[(s - 1) % 4 + 1]), food = 6, alive = true, respawn = 0, off = V(R(-2, 2), R(-0.8, 0.8), R(-2, 2)), ph = R(0, TAU), pos = V(0, 0, 0)}
@@ -630,13 +630,13 @@ for s = 1, 5 do
 	schools[#schools + 1] = sc
 end
 local broads = {}
-for k = 1, 5 do
+for k = 1, 9 do
 	local e = {sp = "broad", m = rig.makeBroad(), pos = waterPoint(), tgt = waterPoint(), food = 14, alive = true, respawn = 0, ph = R(0, TAU), yaw = 0}
 	broads[#broads + 1] = e
 	ents[#ents + 1] = e
 end
 local cupulas = {}
-for k = 1, 8 do
+for k = 1, 16 do
 	local p = waterPoint(0.6, -3.5)
 	p = V(p.X, H(p.X, p.Z), p.Z)
 	local e = {sp = "cupula", m = rig.makeCupula(), pos = p, yaw = R(0, TAU), food = 26, hp = 2, alive = true, respawn = 0}
@@ -644,7 +644,7 @@ for k = 1, 8 do
 	ents[#ents + 1] = e
 end
 local gulmars = {}
-for _, gz in ipairs({{-60, 1}, {25, -1}, {95, 1}}) do
+for _, gz in ipairs({{-330, -1}, {-180, 1}, {-30, -1}, {75, -1}, {200, 1}, {330, -1}}) do
 	local z, side = gz[1], gz[2]
 	local x = cxAt(z) + side * hwAt(z) * 0.35
 	for _, c in ipairs({cellAt(x, z), cellAt(x + CELL, z), cellAt(x, z + CELL)}) do if c then c.hole = true end end
@@ -658,7 +658,7 @@ for _, gz in ipairs({{-60, 1}, {25, -1}, {95, 1}}) do
 	end
 end
 local tambores = {}
-for _, tz in ipairs({{-80, 1}, {-10, -1}, {60, 1}, {120, -1}}) do
+for _, tz in ipairs({{-380, -1}, {-240, 1}, {-90, 1}, {-30, -1}, {120, 1}, {260, -1}, {360, 1}}) do
 	local z, side = tz[1], tz[2]
 	local hx = cxAt(z) + side * (hwAt(z) + 11)
 	local home = V(hx, H(hx, z), z)
@@ -685,7 +685,7 @@ end
 local urfas = {}
 local urfaG = {ph = 0, lado = -1, modo = "pasto", dueloT = 25, duelo = 0}
 do
-	local z0 = 95
+	local z0 = 285
 	urfaG.c = V(cxAt(z0) + urfaG.lado * (hwAt(z0) + 7), 0, z0)
 	for k, d in ipairs({{1, true, V(0, 0, 0)}, {1, true, V(4, 0, -3.5)}, {0.85, true, V(-3.5, 0, 3)}, {0.85, true, V(3, 0, 4)},
 			{0.45, false, V(1.6, 0, 1.4)}, {0.45, false, V(-1.4, 0, -2.2)}}) do
@@ -711,7 +711,7 @@ function rig.makeNohuProv(macho)
 	return m
 end
 local nohus = {}
-for k, zc in ipairs({-45, 75}) do
+for k, zc in ipairs({-300, -135, 225, 380}) do
 	local x = cxAt(zc)
 	local macho = {sp = "nohu", macho = true, m = rig.makeNohuProv(true), zc = zc, pos = V(x, 0, zc), yaw = 0, ph = R(0, TAU), alive = true, clearT = 0}
 	local femea = {sp = "nohu", macho = false, m = rig.makeNohuProv(false), par = macho, pos = V(x + 4, -1.5, zc), yaw = 0, ph = R(0, TAU), alive = true, estado = "segue", cool = 3}
@@ -730,9 +730,9 @@ end
 local jacintos = {}
 do
 	local pasta0 = plantFolder
-	for k = 1, 6 do
+	for k = 1, 14 do
 		for _ = 1, 12 do
-			local z = -125 + k * 38 + R(-8, 8)
+			local z = -430 + k * 57 + R(-12, 12)
 			local x = cxAt(z) + ((k % 2 == 0) and 1 or -1) * hwAt(z) * R(0.2, 0.55)
 			if H(x, z) < -1.6 then
 				local jac = {x = x, z = z, colonia = (k % 2 == 1), ataque = 0, cool = 0, mariposas = {}}
@@ -769,7 +769,7 @@ function rig.makeBlundrithProv()
 	return m
 end
 local blundriths = {}
-for k, z0 in ipairs({-70, 40}) do
+for k, z0 in ipairs({-360, -210, 120, 330}) do
 	local x0 = cxAt(z0)
 	local e = {sp = "blundrith", m = rig.makeBlundrithProv(), pos = V(x0, H(x0, z0), z0), yaw = 0, trilha = {}, alive = true, ph = R(0, TAU),
 		alvo = V(x0, 0, z0 + 10), estado = "anda", respT = R(10, 30), passo = 0, lift = 0}
@@ -815,7 +815,7 @@ for gi, gm in ipairs(gulmars) do
 end
 -- dois Glorms, cada um com o esconderijo sob as raízes de uma Soberana (ou num poço fundo)
 rig.glorms = {}
-for k = 1, 2 do
+for k = 1, 4 do
 	local home
 	local sob = soberanasPos[(k * 3) % math.max(1, #soberanasPos) + 1]
 	if sob then
@@ -831,16 +831,16 @@ for k = 1, 2 do
 	ents[#ents + 1] = e
 end
 local asas = {}
-for k = 1, 6 do
-	local e = {sp = "asa", m = rig.makeAsa(), ph = R(0, TAU), r = R(10, 25), h = R(6, 14), zc = R(-120, 120), sp2 = R(0.08, 0.16), alive = true, pos = V(0, 10, 0), yaw = 0}
+for k = 1, 10 do
+	local e = {sp = "asa", m = rig.makeAsa(), ph = R(0, TAU), r = R(10, 25), h = R(6, 14), zc = R(-400, 400), sp2 = R(0.08, 0.16), alive = true, pos = V(0, 10, 0), yaw = 0}
 	asas[#asas + 1] = e
 	ents[#ents + 1] = e
 end
-local chul = {sp = "chul", m = rig.makeChul(), z = -20, dir = 1, alive = true, pos = V(0, 0, 0), clearT = 0, headPos = V(0, 0, 0)}
+local chul = {sp = "chul", m = rig.makeChul(), z = -60, dir = 1, alive = true, pos = V(0, 0, 0), clearT = 0, headPos = V(0, 0, 0)}
 ents[#ents + 1] = chul
 for _, f in ipairs(fixedEnts) do f.alive = true f.fixed = true ents[#ents + 1] = f end
 local carcasses = {}
-for k = 1, 10 do
+for k = 1, 24 do
 	local p = waterPoint(0.6, -3)
 	local m = rig.makeCupula(Color3.fromRGB(122, 112, 92))
 	carcasses[#carcasses + 1] = {m = m, cf = at(p.X, H(p.X, p.Z) + 0.5, p.Z) * CFrame.Angles(math.pi, R(0, TAU), 0)}
@@ -1071,9 +1071,9 @@ task.spawn(function()
 		if tpl:GetAttribute("tipo") == "borboletas" then
 			pcall(function()   -- borboletas do tamanho de pássaros; as asas batem por aqui
 				local voos = {}
-				for k = 1, 8 do
+				for k = 1, 14 do
 					local b = rig.prepararBorboleta(tpl:Clone())
-					b.zc, b.r, b.h, b.ph, b.v = R(-120, 120), R(8, 22), R(6, 14), R(0, TAU), R(0.12, 0.25)
+					b.zc, b.r, b.h, b.ph, b.v = R(-400, 400), R(8, 22), R(6, 14), R(0, TAU), R(0.12, 0.25)
 					b.m.Parent = world
 					voos[#voos + 1] = b
 				end
@@ -1145,8 +1145,8 @@ task.spawn(function()
 		if tpl:GetAttribute("tipo") == "grama" then
 			pcall(function()   -- tufos de grama baixa nas margens, apoiados no chão de verdade
 				local n = 0
-				for k = 1, 160 do
-					if n >= 60 then break end
+				for k = 1, 320 do
+					if n >= 120 then break end
 					local z = R(ZMIN + 6, ZMAX - 6)
 					local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * (hwAt(z) + R(0.5, 14))
 					if x > XMIN + 3 and x < XMAX - 3 and H(x, z) > 0.1 then
@@ -1159,8 +1159,8 @@ task.spawn(function()
 		if tpl:GetAttribute("tipo") == "grama_alta" then
 			pcall(function()   -- capim alto (3118703356) na beira d'água, onde o barranco encontra o rio
 				local n = 0
-				for k = 1, 120 do
-					if n >= 30 then break end
+				for k = 1, 220 do
+					if n >= 55 then break end
 					local z = R(ZMIN + 6, ZMAX - 6)
 					local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * (hwAt(z) + R(-0.3, 4))
 					if x > XMIN + 3 and x < XMAX - 3 and H(x, z) > -0.2 then
@@ -1172,7 +1172,7 @@ task.spawn(function()
 		end
 		if tpl:GetAttribute("tipo") == "caule" then
 			pcall(function()   -- caules (290276836) que saem da água rasa junto às margens
-				for k = 1, 36 do
+				for k = 1, 70 do
 					local z = R(ZMIN + 8, ZMAX - 8)
 					local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * hwAt(z) * R(0.72, 1.0)
 					local g = H(x, z)
@@ -1254,7 +1254,7 @@ task.spawn(function()
 		for _, tp in ipairs({"raiz", "gavinha", "cipo"}) do for _, t in ipairs(porTipo[tp] or {}) do pend[#pend + 1] = t end end
 		local nPend = 0
 		for n, c in ipairs(cells) do
-			if vit and n % 9 == 2 and H(c.x, c.z) < -1.5 then   -- só em água funda: na beira a folha some no barranco e a flor fica de fora
+			if vit and n % 16 == 2 and H(c.x, c.z) < -1.5 then   -- só em água funda: na beira a folha some no barranco e a flor fica de fora
 				pcall(function()
 					local m = vit:Clone()
 					local partes = {}
@@ -1301,7 +1301,7 @@ task.spawn(function()
 					refreshCell(c)
 				end)
 			end
-			if #pend > 0 and nPend < 45 and rnd() < 0.05 and H(c.x, c.z) < -2.5 then
+			if #pend > 0 and nPend < 90 and rnd() < 0.05 and H(c.x, c.z) < -2.5 then
 				nPend = nPend + 1
 				local m = pendurar(pend[math.floor(rnd() * #pend) + 1], c.x, c.z, -0.1, R(1.6, 3.2))
 				partesDe(m)
@@ -1331,7 +1331,7 @@ task.spawn(function()
 		end
 	end
 end)
-local pl = {pos = V(cxAt(-110), -1.6, -110), yaw = 0, vida = 100, fome = 85, ar = 100, calor = 70, mode = "agua", bite = 0, biteT = 0, poison = 0, hurtT = 0, anim = 0, dead = false}
+local pl = {pos = V(cxAt(-330), -1.6, -330), yaw = 0, vida = 100, fome = 85, ar = 100, calor = 70, mode = "agua", bite = 0, biteT = 0, poison = 0, hurtT = 0, anim = 0, dead = false}
 
 -- ================================================================ ciclo do rio
 local FASES = {
@@ -1751,14 +1751,14 @@ local function atualizarTitulo()
 end
 local function startGame(continuar)
 	obsSet(false)
-	pl.pos = V(cxAt(-110), -1.6, -110)
+	pl.pos = V(cxAt(-330), -1.6, -330)
 	pl.yaw, pl.vida, pl.fome, pl.ar, pl.calor, pl.poison, pl.dead = 0, 100, 85, 100, 70, 0, false
 	bloom, padCount = 0, 0
 	for _, c in ipairs(cells) do c.cleared = 0 refreshCell(c) end
 	setFase(1)
 	local r = (continuar == true) and savedRun or nil
 	if r then
-		pl.pos = V(clamp(r.x or 0, XMIN + 3, XMAX - 3), r.y or -1.6, clamp(r.z or -110, ZMIN + 3, ZMAX - 3))
+		pl.pos = V(clamp(r.x or 0, XMIN + 3, XMAX - 3), r.y or -1.6, clamp(r.z or -330, ZMIN + 3, ZMAX - 3))
 		pl.yaw = r.yaw or 0
 		pl.vida, pl.fome, pl.ar, pl.calor, pl.poison = r.vida or 100, r.fome or 85, r.ar or 100, r.calor or 70, r.poison or 0
 		if pl.vida < 10 then pl.vida = 10 end
@@ -2767,8 +2767,8 @@ local function updateCreatures(dt, t)
 	else
 		chul.z = chul.z + chul.dir * dt * 0.9
 	end
-	if chul.z > 130 then chul.dir = -1 end
-	if chul.z < -130 then chul.dir = 1 end
+	if chul.z > ZMAX - 25 then chul.dir = -1 end
+	if chul.z < ZMIN + 25 then chul.dir = 1 end
 	local cz = chul.z
 	-- ela anda pela parte mais rasa do rio (leito a uns 5,8 m, sem chegar à beira), onde o casco chega à superfície
 	local function trilhaOff(z)
@@ -2846,7 +2846,7 @@ local function updateCreatures(dt, t)
 	else
 		G.modo = "pasto"
 		G.ph = G.ph + dt * 0.02
-		local tz = 95 + math.sin(G.ph) * 24
+		local tz = 285 + math.sin(G.ph) * 40
 		alvoG = V(cxAt(tz) + G.lado * (hwAt(tz) + 7), 0, tz)
 	end
 	local dG = V(alvoG.X - G.c.X, 0, alvoG.Z - G.c.Z)
@@ -3123,7 +3123,7 @@ local function updateCreatures(dt, t)
 		if e.estado == "anda" and flora and e.respT <= 0 then
 			e.estado = "vaiRespirar"
 			for _ = 1, 60 do   -- um ponto com ~2,6 m de fundo, onde a cauda alcança a superfície
-				local z = clamp(e.pos.Z + R(-40, 40), ZMIN + 10, ZMAX - 10)
+				local z = clamp(e.pos.Z + R(-60, 60), ZMIN + 10, ZMAX - 10)
 				local x = cxAt(z) + ((rnd() < 0.5) and -1 or 1) * hwAt(z) * R(0.4, 0.95)
 				local h = H(x, z)
 				if h < -1.8 and h > -3.2 then e.alvo = V(x, 0, z) break end
@@ -3299,7 +3299,7 @@ local function frameStep(dt)
 		-- tela inicial: a câmera passeia pelo rio
 		camera.CameraType = Enum.CameraType.Scriptable
 		local a = tt * 0.05
-		local c = V(cxAt(-40), -1, -40)
+		local c = V(cxAt(-120), -1, -120)
 		camera.CFrame = CFrame.lookAt(W(c + V(math.sin(a) * 30, 8, math.cos(a) * 30)), W(c))
 		pose(rafael, CFrame.new(W(pl.pos)) * CFrame.Angles(0, pl.yaw, 0))
 	end

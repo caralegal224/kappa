@@ -54,7 +54,7 @@ return function(K)
 	-- ---------------------------------------------------------------- utilidades dos capítulos
 	local function ponto(z, frac, prof)   -- um lugar na água, no lado e na profundidade pedidos
 		for _ = 1, 30 do
-			local zz = clamp(z + R(-4, 4), -140, 140)
+			local zz = clamp(z + R(-4, 4), -430, 430)
 			local x = cxAt(zz) + frac * hwAt(zz) + R(-1.5, 1.5)
 			if H(x, zz) < prof then return V(x, math.max(H(x, zz) + 1.2, -2.2), zz) end
 			frac = frac * 0.8
@@ -74,9 +74,9 @@ return function(K)
 		local melhor, md = nil, -1
 		for _, p in ipairs(soberanasPos) do
 			local h = H(p.X, p.Z)
-			if h < -2.5 and math.abs(p.Z) < 120 and -h > md then melhor, md = p, -h end
+			if h < -2.5 and math.abs(p.Z) < 400 and -h > md then melhor, md = p, -h end
 		end
-		return melhor or V(cxAt(30), H(cxAt(30), 30), 30)
+		return melhor or V(cxAt(90), H(cxAt(90), 90), 90)
 	end
 
 	-- ---------------------------------------------------------------- os capítulos
@@ -86,7 +86,7 @@ return function(K)
 		obj = "Rafael está faminto. Encontre uma presa e coma.",
 		comeca = function()
 			floracao(70)
-			colocar(ponto(-95, -0.3, -2.5), 0)
+			colocar(ponto(-285, -0.3, -2.5), 0)
 			pl.fome = 18
 		end,
 		evento = function(tipo, e)
@@ -193,8 +193,8 @@ return function(K)
 		comeca = function()
 			floracao(110)
 			-- o lugar fica na trilha da Chulnogroth, à frente dela
-			local z = clamp(chul.z + 45 * chul.dir, -110, 110)
-			if math.abs(z) > 105 then chul.dir = -chul.dir z = clamp(chul.z + 45 * chul.dir, -110, 110) end
+			local z = clamp(chul.z + 45 * chul.dir, -400, 400)
+			if math.abs(z) > 395 then chul.dir = -chul.dir z = clamp(chul.z + 45 * chul.dir, -400, 400) end
 			local x = cxAt(z) + (chul.off or 0) + ((chul.lado or 1) > 0 and -4 or 4)
 			colocar(V(x, chao(x, z) + 0.75, z), 0)
 			pl.ar = 75
@@ -220,16 +220,17 @@ return function(K)
 		comeca = function()
 			floracao(110)
 			chul.dir = 1
-			saga.chulAlvoZ = ZMAX - 15
-			local z = clamp(chul.z - 12, -130, 100)
+			saga.fimZ = math.min(ZMAX - 45, chul.z + 110)   -- as águas abertas, uns 110 m rio abaixo
+			saga.chulAlvoZ = saga.fimZ + 30
+			local z = clamp(chul.z - 12, -430, 380)
 			colocar(ponto(z, 0, -2.5), 0)
-			marcar(V(cxAt(ZMAX - 18), 0, ZMAX - 18))
+			marcar(V(cxAt(saga.fimZ), 0, saga.fimZ))
 		end,
 		atualizar = function(dt)
 			local hp = chul.headPos
 			saga.limpaT = (saga.limpaT or 0) - dt
 			if hp and saga.limpaT <= 0 then saga.limpaT = 0.5 K.clearAround(hp.X, hp.Z, 8, 60) end   -- a titã e os Urfa abrem caminho
-			if pl.pos.Z > ZMAX - 45 then
+			if pl.pos.Z > (saga.fimZ or ZMAX - 45) then
 				saga.chulAlvoZ = nil
 				saga.fim = true
 				saga.nota = "Águas abertas. Assim termina a Saga de Rafael: um predador de topo errante, que sobreviveu ao túmulo verde graças a quem nem sabia que ele estava lá."

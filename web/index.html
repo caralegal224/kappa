@@ -204,13 +204,13 @@ let savedRun=null;try{savedRun=JSON.parse(localStorage.getItem('kappa-partida')|
 function saveRun(run){savedRun=run;try{if(run)localStorage.setItem('kappa-partida',JSON.stringify(run));else localStorage.removeItem('kappa-partida');}catch(e){}}
 
 // =============================================================== geografia do Merbos
-const ZMIN=-150,ZMAX=150,XMIN=-100,XMAX=100;
-const cxAt=z=>26*Math.sin(z/46)+8*Math.sin(z/17+1);
-const hwAt=z=>13+4*Math.sin(z/29+2);
+const ZMIN=-450,ZMAX=450,XMIN=-200,XMAX=200;
+const cxAt=z=>60*Math.sin(z/130)+18*Math.sin(z/47+1);   // o Merbos: curvas largas
+const hwAt=z=>34+10*Math.sin(z/80+2)+4*Math.sin(z/23);   // 50 a 95 m de largura
 function H(x,z){
   const d=Math.abs(x-cxAt(z)),w=hwAt(z);
   const n=noise(x*.07,z*.07)*.9+noise(x*.23,z*.23)*.35;
-  if(d<w){const t=d/w;return -7.2*Math.pow(1-t*t,.85)-.35+n*.5*(1-t)+(t>.85?n*.3:0);}
+  if(d<w){const t=d/w;return -7.6*Math.pow(1-t*t,.7)-.35+n*.5*(1-t)+(t>.85?n*.3:0);}
   return -.35+Math.min(3.2,(d-w)*.42)+n*(.6+Math.min(1,(d-w)*.05));
 }
 // o ponto mais alto sob as quatro patas, para nenhuma pata afundar em encosta
@@ -241,7 +241,7 @@ const P=(c,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading
 
 // --- terreno
 {
-  const g=new THREE.PlaneGeometry(XMAX-XMIN,ZMAX-ZMIN,110,165);g.rotateX(-Math.PI/2);
+  const g=new THREE.PlaneGeometry(XMAX-XMIN,ZMAX-ZMIN,200,450);g.rotateX(-Math.PI/2);
   const p=g.attributes.position,col=[];const c=new THREE.Color();
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i),h=H(x,z);p.setY(i,h);
@@ -257,14 +257,14 @@ const P=(c,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading
 }
 // --- água
 const WATER_N=new THREE.Color(0x3f5a4c),WATER_B=new THREE.Color(0x4f7a2e);
-const waterGeo=new THREE.PlaneGeometry(XMAX-XMIN,ZMAX-ZMIN,50,75);waterGeo.rotateX(-Math.PI/2);
+const waterGeo=new THREE.PlaneGeometry(XMAX-XMIN,ZMAX-ZMIN,80,180);waterGeo.rotateX(-Math.PI/2);
 const waterMat=new THREE.MeshPhongMaterial({color:WATER_N.clone(),transparent:true,opacity:.78,shininess:90,specular:0x99aa99,side:THREE.DoubleSide,depthWrite:false});
 const water=new THREE.Mesh(waterGeo,waterMat);scene.add(water);
 const wBase=Float32Array.from(waterGeo.attributes.position.array);
 // --- vulcão de Vosum ao fundo
 {
-  const v=new THREE.Mesh(new THREE.ConeGeometry(70,95,9,3),M(0x3c3a3a));v.position.set(-90,40,330);scene.add(v);
-  const v2=new THREE.Mesh(new THREE.ConeGeometry(50,60,8),M(0x474443));v2.position.set(60,22,300);scene.add(v2);
+  const v=new THREE.Mesh(new THREE.ConeGeometry(70,95,9,3),M(0x3c3a3a));v.position.set(-230,40,640);scene.add(v);
+  const v2=new THREE.Mesh(new THREE.ConeGeometry(50,60,8),M(0x474443));v2.position.set(190,22,600);scene.add(v2);
 }
 const smoke=[];for(let i=0;i<8;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(8,7,5),M(0x6e6a66,{transparent:true,opacity:.5}));s.userData.k=i/8;scene.add(s);smoke.push(s);}
 
@@ -273,7 +273,7 @@ const dummy=new THREE.Object3D();
 function instanced(geo,mat,list){const m=new THREE.InstancedMesh(geo,mat,list.length);list.forEach((t,i)=>{dummy.position.set(t[0],t[1],t[2]);dummy.rotation.set(t[4]||0,t[3]||0,t[5]||0);const s=t[6]||1;dummy.scale.set(s,t[7]||s,s);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);});scene.add(m);return m;}
 {
   const stems=[],heads=[];
-  for(let i=0;i<520;i++){
+  for(let i=0;i<1000;i++){
     const z=R(ZMIN+4,ZMAX-4),side=rnd()<.5?-1:1,d=hwAt(z)+R(-2.5,9),x=cxAt(z)+side*d;if(x<XMIN+2||x>XMAX-2)continue;
     const h=H(x,z),tall=R(3.5,7.5),lean=R(-.12,.12);
     addObst(x,z,.3);stems.push([x,h+tall/2,z,0,lean,lean,1,tall]);heads.push([x+lean*tall*.5,h+tall-.2,z,0,0,0,1,1]);
@@ -296,8 +296,8 @@ function plantarLenhosas(){if(lenhosas.modelos.length<2||lenhosas.feito)return;l
 {
   const troncos=[],folhas=[],cabecas=[];
   const lugar=(z0,z1,d0,d1)=>{for(let k=0;k<12;k++){const z=R(z0,z1),x=cxAt(z)+(rnd()<.5?-1:1)*(hwAt(z)+R(d0,d1));if(x>XMIN+3&&x<XMAX-3&&H(x,z)>.3)return [x,z];}return null;};
-  for(let k=0;k<150;k++){
-    const p=k<115?lugar(30,145,8,50):lugar(ZMIN+8,ZMAX-8,10,45);if(!p)continue;const [x,z]=p;
+  for(let k=0;k<300;k++){
+    const p=k<220?lugar(90,435,8,50):lugar(ZMIN+8,ZMAX-8,10,45);if(!p)continue;const [x,z]=p;
     const g=Math.min(H(x,z),H(x+.8,z),H(x-.8,z),H(x,z+.8),H(x,z-.8))-.1,alt=R(7,12.5),lx=R(-.05,.05),lz=R(-.05,.05);
     addObst(x,z,.55);troncos.push([x,g+alt/2,z,0,lx,lz,R(.8,1.25),alt]);
     const topo=(f)=>[x+lz*alt*f*-1+lx*0,g+alt*f,z+lx*alt*f];
@@ -317,7 +317,7 @@ function plantarLenhosas(){if(lenhosas.modelos.length<2||lenhosas.feito)return;l
 const lirioPts=[];
 {
   const sp=[],lf=[];
-  for(let i=0;i<260;i++){
+  for(let i=0;i<550;i++){
     const z=R(ZMIN+5,ZMAX-5),side=rnd()<.5?-1:1,d=hwAt(z)*R(.45,.95),x=cxAt(z)+side*d,h=H(x,z);if(h>-1)continue;
     sp.push([x,(h+.9)/2,z,0,R(-.1,.1),R(-.1,.1),1,(.9-h)]);
     for(let k=0;k<3;k++)lf.push([x+R(-1.4,1.4),.07,z+R(-1.4,1.4),R(0,6),0,0,R(.7,1.1),1]);
@@ -328,7 +328,7 @@ const lirioPts=[];
 }
 // --- Miriofilo de Gavinhas no leito
 {
-  const f=[];for(let i=0;i<420;i++){const z=R(ZMIN+5,ZMAX-5),x=cxAt(z)+R(-1,1)*hwAt(z)*.8,h=H(x,z);if(h>-2)continue;const t=R(1.5,Math.min(4.5,-h-.8));f.push([x,h+t/2,z,R(0,6),R(-.25,.25),R(-.25,.25),1,t]);}
+  const f=[];for(let i=0;i<900;i++){const z=R(ZMIN+5,ZMAX-5),x=cxAt(z)+R(-1,1)*hwAt(z)*.8,h=H(x,z);if(h>-2)continue;const t=R(1.5,Math.min(4.5,-h-.8));f.push([x,h+t/2,z,R(0,6),R(-.25,.25),R(-.25,.25),1,t]);}
   instanced(new THREE.BoxGeometry(.25,1,.08),M(0x3f6b3a),f);
 }
 // --- Soberanas do Pântano: plantas aquáticas gigantes (lâmina do dossiê): caules escuros e finos
@@ -339,7 +339,7 @@ const soberanas=[],sobGrupos=[];
   const cyl=new THREE.CylinderGeometry(1,1,1,6),leafG=new THREE.SphereGeometry(1,8,4),flG=new THREE.SphereGeometry(.22,6,4),padG=new THREE.CylinderGeometry(.65,.65,.04,9);
   const seg=(g,a,b,r,mat)=>{const d=b.clone().sub(a),L=d.length();if(L<.01)return;const m=new THREE.Mesh(cyl,mat);m.scale.set(r,L,r);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());g.add(m);};
   let n=0;
-  for(let i=0;i<=40&&n<10;i++){
+  for(let i=0;i<=40&&n<18;i++){
     const z=ZMIN+10+i/40*(ZMAX-ZMIN-20)+R(-3,3),side=i%2?1:-1,x=cxAt(z)+side*hwAt(z)*R(.42,.7),h=H(x,z);
     if(h>=-2.5)continue;n++;
     const g=new THREE.Group();const top=R(5,7),crown=V(x+R(-.5,.5),top,z+R(-.5,.5));
@@ -356,7 +356,7 @@ const soberanas=[],sobGrupos=[];
 }
 
 // =============================================================== tapete da floração (células)
-const CELL=2.2,cells=[],cellMap=new Map();
+const CELL=3.2,cells=[],cellMap=new Map();
 for(let z=ZMIN+2;z<ZMAX-2;z+=CELL)for(let x=XMIN+2;x<XMAX-2;x+=CELL){
   if(H(x,z)<-.9){const c={x,z,ord:rnd(),hole:false,cleared:0,i:0};cells.push(c);}
 }
@@ -752,23 +752,23 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
   blundriths.forEach(e=>{const g=blundrithEsc(P);if(!g)return;scene.remove(e.obj);e.obj=g;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='tambor_glb.js';sc.onload=()=>lerGlb(window.TAMBOR_GLB,gl=>{try{const P=pecasGlb(gl);
   tambores.forEach(tb=>{const g=tamborEsculpido(P);if(!g)return;g.position.copy(tb.obj.position);g.rotation.copy(tb.obj.rotation);g.visible=tb.obj.visible;scene.remove(tb.obj);tb.obj=g;scene.add(g);});}catch(e){console.warn(e);}});document.body.appendChild(sc);}
-const pl={pos:V(cxAt(-110),-1.6,-110),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
+const pl={pos:V(cxAt(-330),-1.6,-330),yaw:0,vel:V(),vida:100,fome:85,ar:100,calor:70,mode:'agua',bite:0,biteT:0,poison:0,hurtT:0,anim:0,dead:false};
 
 // =============================================================== entidades
 const ents=[];   // tudo que pode ser fotografado ou mordido
 function waterPoint(margin=.7,minDepth=-2.5){for(let k=0;k<50;k++){const z=R(ZMIN+10,ZMAX-10),x=cxAt(z)+R(-margin,margin)*hwAt(z),h=H(x,z);if(h<minDepth)return V(x,R(h+1,-1),z);}return V(cxAt(0),-2,0);}
 // Thrells em cardumes
 const schools=[];
-for(let s=0;s<6;s++){const col=threllCols[s%4],c=waterPoint();const fish=[];
+for(let s=0;s<10;s++){const col=threllCols[s%4],c=waterPoint();const fish=[];
   for(let k=0;k<14;k++){const m=makeThrell(col);scene.add(m);const f={sp:'threll',obj:m,food:6,alive:true,respawn:0,off:V(R(-2,2),R(-.8,.8),R(-2,2)),ph:R(0,TAU),school:null};fish.push(f);ents.push(f);}
   const sc={c,tgt:waterPoint(),fish,speed:R(1.5,2.5)};fish.forEach(f=>f.school=sc);schools.push(sc);}
 // Broadthrells
-const broads=[];for(let k=0;k<6;k++){const m=makeBroad();scene.add(m);const p=waterPoint();const e={sp:'broad',obj:m,pos:p,tgt:waterPoint(),food:14,alive:true,respawn:0,ph:R(0,TAU)};broads.push(e);ents.push(e);}
+const broads=[];for(let k=0;k<10;k++){const m=makeBroad();scene.add(m);const p=waterPoint();const e={sp:'broad',obj:m,pos:p,tgt:waterPoint(),food:14,alive:true,respawn:0,ph:R(0,TAU)};broads.push(e);ents.push(e);}
 // Cúpulas-do-lodo no leito
-const cupulas=[];for(let k=0;k<9;k++){const m=makeCupula();scene.add(m);const p=waterPoint(.6,-3.5);p.y=H(p.x,p.z);const e={sp:'cupula',obj:m,pos:p,yaw:R(0,TAU),food:26,hp:2,alive:true,respawn:0};cupulas.push(e);ents.push(e);}
+const cupulas=[];for(let k=0;k<16;k++){const m=makeCupula();scene.add(m);const p=waterPoint(.6,-3.5);p.y=H(p.x,p.z);const e={sp:'cupula',obj:m,pos:p,yaw:R(0,TAU),food:26,hp:2,alive:true,respawn:0};cupulas.push(e);ents.push(e);}
 // Gulmares e seus buracos de respiração
 const gulmars=[];
-for(const [z,side] of[[-60,1],[25,-1],[95,1]]){
+for(const [z,side] of[[-330,-1],[-180,1],[-30,-1],[75,-1],[200,1],[330,-1]]){
   const x=cxAt(z)+side*hwAt(z)*.35;const hole=cellAt(x,z);if(hole)hole.hole=true;
   for(const c of[cellAt(x+CELL,z),cellAt(x,z+CELL)])if(c)c.hole=true;
   for(const c of[hole,cellAt(x+CELL,z),cellAt(x,z+CELL)])if(c)setCellVisible(c,false);
@@ -778,15 +778,15 @@ for(const [z,side] of[[-60,1],[25,-1],[95,1]]){
 }
 // bandos de Tambor-mordedoras nas margens
 const tambores=[];
-for(const [z,side] of[[-80,1],[-10,-1],[60,1],[120,-1]]){
+for(const [z,side] of[[-380,-1],[-240,1],[-90,1],[-30,-1],[120,1],[260,-1],[360,1]]){
   const home=V(cxAt(z)+side*(hwAt(z)+11),0,z);home.y=H(home.x,home.z);
   for(let k=0;k<3;k++){const m=makeTambor();m.scale.setScalar(.78);scene.add(m);const p=home.clone().add(V(R(-6,6),0,R(-6,6)));const e={sp:'tambor',obj:m,home,pos:p,yaw:R(0,TAU),hp:30,alive:true,respawn:0,cool:0,tgt:p.clone(),step:R(0,6),atkT:0,spdNow:0,golpe:false};tambores.push(e);ents.push(e);}
 }
 // Asas-de-Espada no céu
-const asas=[];for(let k=0;k<7;k++){const m=makeAsa();scene.add(m);const e={sp:'asa',obj:m,c:V(cxAt(0),0,0),ph:R(0,TAU),r:R(10,25),h:R(6,14),zc:R(-120,120),sp2:R(.08,.16),alive:true};asas.push(e);ents.push(e);}
+const asas=[];for(let k=0;k<11;k++){const m=makeAsa();scene.add(m);const e={sp:'asa',obj:m,c:V(cxAt(0),0,0),ph:R(0,TAU),r:R(10,25),h:R(6,14),zc:R(-400,400),sp2:R(.08,.16),alive:true};asas.push(e);ents.push(e);}
 // a Chulnogroth
 const chulObj=makeChul();scene.add(chulObj);
-const chul={sp:'chul',obj:chulObj,z:-20,dir:1,alive:true,pos:V(),yaw:0,clearT:0};ents.push(chul);
+const chul={sp:'chul',obj:chulObj,z:-60,dir:1,alive:true,pos:V(),yaw:0,clearT:0};ents.push(chul);
 // Urfa: uma família (2 adultos, 2 jovens adultos com espinhos, 2 filhotes); corpo provisório até o modelo carregar
 function makeUrfa(esc,pel){const g=new THREE.Group();g.rotation.order='YXZ';const casco=pel==='bege'?0xa7977f:0x5d6573,pele=pel==='bege'?0x8f8574:0x626468;
   const c=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),M(casco));c.scale.set(1.05*esc,.75*esc,1.5*esc);c.position.y=1.7*esc;g.add(c);
@@ -795,18 +795,18 @@ function makeUrfa(esc,pel){const g=new THREE.Group();g.rotation.order='YXZ';cons
 function makeNohuProv(macho){const g=new THREE.Group();g.rotation.order='YXZ';const e=(sx,sy,sz,y,z,c)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),M(c));m.scale.set(sx,sy,sz);m.position.set(0,y,z);g.add(m);};
   if(macho){e(2.6,.7,3.3,-.4,0,0x3e5747);e(2.3,.15,2.9,.25,0,0x96be50);e(.7,.6,2,-.8,5,0x3e5747);}else{e(.5,.16,.65,0,0,0x2e8f7c);e(.11,.11,.5,.05,1,0x2e8f7c);}return g;}
 const nohus=[];
-[-45,75].forEach(zc=>{const x=cxAt(zc);const mo=makeNohuProv(true),fo=makeNohuProv(false);scene.add(mo);scene.add(fo);
+[-300,-135,225,380].forEach(zc=>{const x=cxAt(zc);const mo=makeNohuProv(true),fo=makeNohuProv(false);scene.add(mo);scene.add(fo);
   const macho={sp:'nohu',macho:true,obj:mo,zc,pos:V(x,0,zc),yaw:0,ph:R(0,TAU),alive:true,clearT:0};
   const femea={sp:'nohu',macho:false,obj:fo,par:macho,pos:V(x+4,-1.5,zc),yaw:0,ph:R(0,TAU),alive:true,estado:'segue',cool:3};
   nohus.push(macho,femea);ents.push(macho,femea);});
-const urfaG={ph:0,lado:-1,modo:'pasto',dueloT:25,duelo:0,c:V(cxAt(95)-(hwAt(95)+7),0,95)};
+const urfaG={ph:0,lado:-1,modo:'pasto',dueloT:25,duelo:0,c:V(cxAt(285)-(hwAt(285)+7),0,285)};
 const urfas=[[1,true,V(0,0,0)],[1,true,V(4,0,-3.5)],[.85,true,V(-3.5,0,3)],[.85,true,V(3,0,4)],[.45,false,V(1.6,0,1.4)],[.45,false,V(-1.4,0,-2.2)]].map(([esc,esp,off],k)=>{
   const pel=rnd()<.5?'bege':'cinza',p=urfaG.c.clone().add(off),obj=makeUrfa(esc,pel);scene.add(obj);
   const e={sp:'urfa',obj,esc,espinhos:esp,pel,off,jovem:k===2||k===3,pos:V(p.x,H(p.x,p.z),p.z),yaw:R(0,TAU),step:R(0,6),modo:'pasta',alive:true,spd:0,roll:0,pastaT:R(0,10)};ents.push(e);return e;});
 // pontos fixos fotografáveis (plantas)
 soberanas.forEach(p=>ents.push({sp:'soberana',pos:p,alive:true,fixed:true}));
 // Blundriths: centopeias de 5,5 m que andam pelo leito como um trem de carga (cada peça segue a trilha da cabeça)
-const blundriths=[-70,40].map(z0=>{const x0=cxAt(z0),g=new THREE.Group();for(let k=0;k<6;k++){const b=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),M(0xd9c9c0));b.scale.set(.5,.2,.5);b.position.set(0,.45,2.2-k*.9);g.add(b);}scene.add(g);
+const blundriths=[-360,-210,120,330].map(z0=>{const x0=cxAt(z0),g=new THREE.Group();for(let k=0;k<6;k++){const b=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),M(0xd9c9c0));b.scale.set(.5,.2,.5);b.position.set(0,.45,2.2-k*.9);g.add(b);}scene.add(g);
   const e={sp:'blundrith',obj:g,pos:V(x0,H(x0,z0),z0),yaw:0,ph:R(0,TAU),trilha:[],alive:true,alvo:V(x0,0,z0+10),estado:'anda',respT:R(10,30),passo:0,lift:0};for(let i=0;i<=60;i++)e.trilha.push(V(x0,e.pos.y,z0-i*.12));ents.push(e);return e;});
 function blundrithEsc(P){const nomes=['Cabeca','Cauda','Sifao'];for(let i=1;i<=14;i++){const n=String(i).padStart(2,'0');nomes.push('Seg'+n,'Pernas'+n);}if(!nomes.every(n=>P[n]))return null;
   const raiz=new THREE.Group();const pecas=[];const mk=(n,z,pivY)=>{const gr=new THREE.Group();const m=new THREE.Mesh(P[n].g,P[n].mat);m.position.set(0,0,-z);gr.add(m);raiz.add(gr);return gr;};
@@ -857,7 +857,7 @@ function animarGlorm(obj,t,dt,e){const u=obj.userData,amp=clamp((e.vel||0)/1.2,0
   u.jawA=lerp(u.jawA||0,jaw,Math.min(1,dt*(jaw<(u.jawA||0)?14:6)));   // fecha rápido, abre devagar
   u.head.position.set(u.H0.x,u.H0.y,u.H0.z-puxa);u.head.rotation.set(u.pitch,u.yawH,0);u.jaw.rotation.x=u.jawA;
   return Math.abs(Math.sin(u.step))*.03*Math.min(1,amp);}
-const glorms=[1,2].map(k=>{let home=null;const sob=soberanas.length?soberanas[(k*3)%soberanas.length]:null;
+const glorms=[1,2,3,4].map(k=>{let home=null;const sob=soberanas.length?soberanas[(k*3)%soberanas.length]:null;
   if(sob)for(let i=0;i<20;i++){const q=V(sob.x+R(-6,6),0,sob.z+R(-6,6));if(H(q.x,q.z)<-2.8){home=q;break;}}
   if(!home){const p=waterPoint(.5,-3);home=V(p.x,0,p.z);}
   const obj=makeGlormProv();scene.add(obj);
@@ -897,7 +897,7 @@ function atualizarGlorms(dt,t,flor){
     if(dp<14)once('glorm','Um Glorm, o maior dos carniceiros: quase do tamanho do Rafael, peito largo e patas de hipopótamo. Esconde-se sob as cortinas de raízes.',7);});}
 // Jacintos-Palácio: torres de 3 m sobre o tapete; metade abriga uma colônia de Mariposas-lança
 const jacintos=[];
-for(let k=1;k<=6;k++){for(let tent=0;tent<12;tent++){const z=-125+k*38+R(-8,8),x=cxAt(z)+(k%2===0?1:-1)*hwAt(z)*R(.2,.55);if(H(x,z)>=-1.6)continue;
+for(let k=1;k<=14;k++){for(let tent=0;tent<12;tent++){const z=-430+k*57+R(-12,12),x=cxAt(z)+(k%2===0?1:-1)*hwAt(z)*R(.2,.55);if(H(x,z)>=-1.6)continue;
   const g=new THREE.Group();const torre=new THREE.Mesh(new THREE.ConeGeometry(.6,2,9),M(0x3c6e2d));torre.position.y=1;g.add(torre);const esp=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),M(0xdf3ccf));esp.scale.set(.25,.65,.25);esp.position.y=2.4;g.add(esp);
   g.position.set(x,0,z);scene.add(g);const jac={x,z,obj:g,colonia:k%2===1,ataque:0,cool:0,mariposas:[]};
   ents.push({sp:'jacinto',pos:V(x,2,z),alive:true,fixed:true});addObst(x,z,.8);
@@ -910,7 +910,7 @@ function mariposaEsc(P){if(!['Corpo','AsaE','AsaD'].every(n=>P[n]))return null;c
 lirioPts.forEach(p=>ents.push({sp:'lirio',pos:p,alive:true,fixed:true}));
 // carcaças do túmulo verde (só aparecem na floração)
 const carcG=new THREE.Group();scene.add(carcG);
-for(let k=0;k<14;k++){const m=makeCupula();m.rotation.z=Math.PI;const p=waterPoint(.6,-3);m.position.set(p.x,H(p.x,p.z)+.5,p.z);m.scale.setScalar(R(.6,1.1));m.children[0].material=M(0x7a705c);carcG.add(m);}
+for(let k=0;k<30;k++){const m=makeCupula();m.rotation.z=Math.PI;const p=waterPoint(.6,-3);m.position.set(p.x,H(p.x,p.z)+.5,p.z);m.scale.setScalar(R(.6,1.1));m.children[0].material=M(0x7a705c);carcG.add(m);}
 carcG.visible=false;
 function carcacasEsc(P){if(!['Carcaca1','Carcaca2','Carcaca3'].every(n=>P[n]))return;const reais=[2.71,4.59,3.5];
   carcG.children.slice().forEach((old,k)=>{const n='Carcaca'+(k%3+1);P[n].g.computeBoundingBox();const bb=P[n].g.boundingBox,sz=bb.max.clone().sub(bb.min);
@@ -1027,7 +1027,7 @@ function colisoesObservador(p,r){sairObst(p,r);if(chul.obj.userData.esculpida)co
 function startGame(fresh,continuar){
   obsSet(false);
   audioInit();if(AC&&AC.state==='suspended')AC.resume();
-  if(fresh){Object.assign(pl,{pos:V(cxAt(-110),-1.6,-110),yaw:0,vida:100,fome:85,ar:100,calor:70,mode:'agua',poison:0,dead:false});bloom=0;padMesh.count=0;cells.forEach(c=>{if(c.cleared>0){c.cleared=0;setCellVisible(c,true);}});setFase(0);
+  if(fresh){Object.assign(pl,{pos:V(cxAt(-330),-1.6,-330),yaw:0,vida:100,fome:85,ar:100,calor:70,mode:'agua',poison:0,dead:false});bloom=0;padMesh.count=0;cells.forEach(c=>{if(c.cleared>0){c.cleared=0;setCellVisible(c,true);}});setFase(0);
     const r=continuar&&savedRun;if(r){pl.pos.set(clamp(r.x,XMIN+3,XMAX-3),r.y,clamp(r.z,ZMIN+3,ZMAX-3));Object.assign(pl,{yaw:r.yaw,vida:Math.max(10,r.vida),fome:r.fome,ar:r.ar,calor:r.calor,poison:r.poison||0});setFase(r.fase||0);faseT=r.faseT||0;if(r.hora!=null)hora=r.hora;toast('Partida retomada. '+FASES[fase].msg,6);}}
   ['title','dead','pause','cad'].forEach(i=>$(i).classList.add('hide'));$('hud').classList.remove('hide');state='jogo';
 }
@@ -1259,7 +1259,7 @@ function updateCreatures(dt,t){
     else{const flap=Math.sin(t*6+a.ph*10);a.obj.userData.wings.forEach((w,i)=>{w.rotation.z=(i?-1:1)*(glide?.12:flap*.7);});}});
   // Chulnogroth
   if(saga.ativa&&saga.chulAlvoZ!=null){chul.dir=saga.chulAlvoZ>chul.z?1:-1;chul.z+=chul.dir*dt*Math.min(2.2,Math.abs(saga.chulAlvoZ-chul.z)+.3);}else chul.z+=chul.dir*dt*.9;   // na saga, ela vai até o Rafael (ou rio abaixo)
-  if(chul.z>130)chul.dir=-1;if(chul.z<-130)chul.dir=1;
+  if(chul.z>ZMAX-25)chul.dir=-1;if(chul.z<ZMIN+25)chul.dir=1;
   // anda pela parte mais rasa do rio (leito a uns 5,8 m, sem chegar à beira), onde o casco chega à superfície
   const trilhaOff=z=>{const c=cxAt(z),hw=hwAt(z);let a=0,b=.5;if(H(c+b*hw,z)<-5.8)return b*hw;for(let i=0;i<10;i++){const m=(a+b)/2;if(H(c+m*hw,z)<-5.8)a=m;else b=m;}return a*hw;};
   const trilhaX=z=>cxAt(z)+trilhaOff(z);
@@ -1282,7 +1282,7 @@ function updateCreatures(dt,t){
   // os jovens adultos às vezes batem os ombros
   {const G=urfaG,flora=FASES[fase].id==='floracao'||bloom>.2,perto=Math.abs(chul.z-G.c.z)<70;let alvoG;
     if(flora&&perto&&chul.headPos){G.modo='agua';const hz=chul.headPos.z-7*chul.dir;alvoG=V(lerp(chul.headPos.x,cxAt(hz),.35),0,hz);}
-    else{G.modo='pasto';G.ph+=dt*.02;const tz=95+Math.sin(G.ph)*24;alvoG=V(cxAt(tz)+G.lado*(hwAt(tz)+7),0,tz);}
+    else{G.modo='pasto';G.ph+=dt*.02;const tz=285+Math.sin(G.ph)*40;alvoG=V(cxAt(tz)+G.lado*(hwAt(tz)+7),0,tz);}
     const dG=V(alvoG.x-G.c.x,0,alvoG.z-G.c.z),velG=G.modo==='agua'?1.3:.6;if(dG.length()>1.5)G.c.addScaledVector(dG.clone().normalize(),Math.min(dG.length(),velG*dt));
     G.dueloT-=dt;if(G.duelo>0)G.duelo-=dt;if(G.modo==='pasto'&&G.dueloT<=0){G.duelo=7;G.dueloT=40;}
     urfas.forEach((e,k)=>{
@@ -1331,7 +1331,7 @@ function updateCreatures(dt,t){
   // Blundriths: andam pelo leito; na floração vão ao raso, erguem a cauda, rasgam o tapete e estendem o sifão
   {const flora=FASES[fase].id==='floracao'||bloom>.2;
   blundriths.forEach(e=>{e.respT-=dt;
-    if(e.estado==='anda'&&flora&&e.respT<=0){e.estado='vaiRespirar';for(let k=0;k<60;k++){const z=clamp(e.pos.z+R(-40,40),ZMIN+10,ZMAX-10),x=cxAt(z)+(rnd()<.5?-1:1)*hwAt(z)*R(.4,.95),h=H(x,z);if(h<-1.8&&h>-3.2){e.alvo=V(x,0,z);break;}}}
+    if(e.estado==='anda'&&flora&&e.respT<=0){e.estado='vaiRespirar';for(let k=0;k<60;k++){const z=clamp(e.pos.z+R(-60,60),ZMIN+10,ZMAX-10),x=cxAt(z)+(rnd()<.5?-1:1)*hwAt(z)*R(.4,.95),h=H(x,z);if(h<-1.8&&h>-3.2){e.alvo=V(x,0,z);break;}}}
     const dx=e.alvo.x-e.pos.x,dz=e.alvo.z-e.pos.z,dl=Math.hypot(dx,dz);let anda=false;
     if(e.estado==='respira'){e.respiraT-=dt;e.lift=lerp(e.lift,clamp(-e.pos.y-.6,0,2.6),Math.min(1,dt*.8));if(e.pontaCauda&&e.lift>1)clearAround(e.pontaCauda.x,e.pontaCauda.z,2,25);if(e.respiraT<=0){e.estado='anda';e.respT=R(35,55);}}
     else{e.lift=lerp(e.lift,0,Math.min(1,dt*.8));
@@ -1408,7 +1408,7 @@ function updateWorld(dt,t){
   const under=camera.position.y<.02;
   const skyC=new THREE.Color(0x8e9b8a).lerp(new THREE.Color(0x4a524c),storm?.7:0).lerp(new THREE.Color(0xb5ba92),F.id==='calmaria'||F.id==='floracao'?.35:0);
   if(under){const uc=new THREE.Color(0x2c4436).lerp(new THREE.Color(0x24391a),bloom);uc.multiplyScalar(1-.55*bloom*(covered(camera.position.x,camera.position.z)?1:.4));scene.fog.color.copy(uc);scene.background.copy(uc);scene.fog.near=1;scene.fog.far=lerp(26,11,bloom);}
-  else{scene.fog.color.copy(skyC);scene.background.copy(skyC);scene.fog.near=storm?10:25;scene.fog.far=storm?90:170;}
+  else{scene.fog.color.copy(skyC);scene.background.copy(skyC);scene.fog.near=storm?10:30;scene.fog.far=storm?100:230;}
   // dia e noite: um dia inteiro leva 12 min (o dia, 8; a noite, 4); a noite é azulada, com lua
   hora=(hora+dt*12/(hora>=6&&hora<18?480:240))%24;const luz=clamp(Math.sin((hora-6)/12*Math.PI)*2.5+.35,0,1);
   const noite=new THREE.Color(0x1c2436);scene.fog.color.lerp(noite,(1-luz)*.85);scene.background.copy(scene.fog.color);
@@ -1493,10 +1493,10 @@ try{const d=JSON.parse(localStorage.getItem('kappa-saga')||'null');if(d){saga.al
 saga.salvar=()=>{try{localStorage.setItem('kappa-saga',JSON.stringify({cap:saga.alcancado,fim:saga.fim}));}catch(e){}};
 const sagaMarca=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,30,8,1,true),new THREE.MeshBasicMaterial({color:0xffd678,transparent:true,opacity:.45,depthWrite:false}));sagaMarca.visible=false;scene.add(sagaMarca);
 function sagaMarcar(p){saga.alvo=p;sagaMarca.visible=!!p;if(p)sagaMarca.position.set(p.x,H(p.x,p.z)+15,p.z);}
-function sagaPonto(z,frac,prof){for(let i=0;i<30;i++){const zz=clamp(z+R(-4,4),-140,140),x=cxAt(zz)+frac*hwAt(zz)+R(-1.5,1.5);if(H(x,zz)<prof)return V(x,Math.max(H(x,zz)+1.2,-2.2),zz);frac*=.8;}return V(cxAt(z),-2,z);}
+function sagaPonto(z,frac,prof){for(let i=0;i<30;i++){const zz=clamp(z+R(-4,4),-430,430),x=cxAt(zz)+frac*hwAt(zz)+R(-1.5,1.5);if(H(x,zz)<prof)return V(x,Math.max(H(x,zz)+1.2,-2.2),zz);frac*=.8;}return V(cxAt(z),-2,z);}
 function sagaColocar(p,yaw){pl.pos.copy(p);pl.yaw=yaw||0;}
 function sagaFloracao(t){setFase(2);faseT=t;bloom=.92;}   // o tapete já fechado
-function sagaSoberana(){let m=null,md=-1;soberanas.forEach(p=>{const h=H(p.x,p.z);if(h<-2.5&&Math.abs(p.z)<120&&-h>md){m=p;md=-h;}});return m||V(cxAt(30),H(cxAt(30),30),30);}
+function sagaSoberana(){let m=null,md=-1;soberanas.forEach(p=>{const h=H(p.x,p.z);if(h<-2.5&&Math.abs(p.z)<400&&-h>md){m=p;md=-h;}});return m||V(cxAt(90),H(cxAt(90),90),90);}
 let sagaEnfeite=null;
 function sagaLabirinto(c){if(sagaEnfeite)scene.remove(sagaEnfeite);sagaEnfeite=new THREE.Group();const mat=M(0x281a2c);
   for(let k=0;k<22;k++){const a=k*2.4+R(-.3,.3),d=R(2.5,11),x=c.x+Math.cos(a)*d,z=c.z+Math.sin(a)*d,fundo=H(x,z),alt=Math.max(1.5,-fundo-.4);
@@ -1507,7 +1507,7 @@ function sagaPedraLisa(p){if(sagaPedra)scene.remove(sagaPedra);sagaPedra=new THR
 saga.caps=[null,
  {ep:'Episódio VI · Rastro de Morte',t:'Faminto',txt:'Desde que foi expulso de casa, Rafael teve pouco sucesso na caça: quase duas semanas sem uma refeição de verdade. No calor de Kappa, o metabolismo acelerado cobra caro. O rio estreita, a correnteza para e a luz some: as plantas se fecham acima dele.',
   obj:'Rafael está faminto. Encontre uma presa e coma.',
-  comeca(){sagaFloracao(70);sagaColocar(sagaPonto(-95,-.3,-2.5),0);pl.fome=18;},
+  comeca(){sagaFloracao(70);sagaColocar(sagaPonto(-285,-.3,-2.5),0);pl.fome=18;},
   evento(tipo,e){if(tipo==='come'){saga.nota=e.sp==='broad'?'A presa nadava de forma errática: doente, e por isso fácil. Ao esmagá-la, Rafael sente o gosto de veneno. Caiu numa armadilha de flores, como no botulismo das aves: cada carcaça envenenada atrai a próxima vítima.':'Uma refeição, enfim. Mas o túmulo verde está só começando: a floração desta vez é de Lírios-Lança, Soberanas do Pântano e Miriofilos de Gavinhas.';return true;}}},
  {ep:'Episódio VI · Rastro de Morte',t:'Quase afogado',txt:'O mesmo metabolismo acelerado encurta o tempo que um réptil aguenta submerso. O tapete fechou a superfície e o fôlego está acabando. Algumas centenas de metros adiante há uma abertura quase perfeitamente circular. Não pode ser natural.',
   obj:'O fôlego está acabando. Ache uma abertura no tapete e respire.',
@@ -1529,15 +1529,15 @@ saga.caps=[null,
   evento(tipo){if(tipo==='mordeGlorm'){saga.nota='A mordida de Rafael empurra o necrófago para a escuridão. Na confusão, ele se enrosca nas gavinhas mortais do Miriofilo, espremido entre o peso da vegetação e uma enorme pedra lisa.';return true;}}},
  {ep:'Episódio VII · A Maior Tartaruga',t:'Preso',txt:'Quanto mais se debate, mais se enrosca. A luta esgotou o oxigênio e não há nenhuma abertura à vista. Rafael corre sério risco de se afogar. Algo enorme se aproxima pelo leito.',
   obj:'Preso nas gavinhas. Debater-se gasta fôlego: espere.',
-  comeca(){sagaFloracao(110);let z=clamp(chul.z+45*chul.dir,-110,110);if(Math.abs(z)>105){chul.dir=-chul.dir;z=clamp(chul.z+45*chul.dir,-110,110);}
+  comeca(){sagaFloracao(110);let z=clamp(chul.z+45*chul.dir,-400,400);if(Math.abs(z)>395){chul.dir=-chul.dir;z=clamp(chul.z+45*chul.dir,-400,400);}
    const x=cxAt(z)+(chul.off||0)+((chul.lado||1)>0?-4:4);sagaColocar(V(x,H(x,z)+.75,z),0);pl.ar=75;saga.preso=true;saga.chulAlvoZ=z;sagaPedraLisa(V(x+2.6,0,z+.5));sagaMarcar(null);},
   atualizar(dt){if(saga.debatendo)pl.ar=Math.max(0,pl.ar-dt*4);const hp=chul.headPos;
    if(hp&&Math.hypot(hp.x-pl.pos.x,hp.z-pl.pos.z)<11){clearAround(pl.pos.x,pl.pos.z,9,60);saga.preso=false;saga.chulAlvoZ=null;saga.nota='A Chulnogroth pasta: arranca o tapete e as gavinhas em volta, sem nem perceber o Rafael. A luz entra, e com ela o ar. Ao longo destes episódios, Rafael foi salvo duas vezes sem que ninguém soubesse: pelos buracos da Gulmar e pela Chulnogroth.';return true;}}},
  {ep:'Episódio VII · A Maior Tartaruga',t:'Engenheiros do ecossistema',txt:'Com comida suficiente, um grupo de Chulnogroths e Urfas limpa toda uma seção do rio, desfazendo o emaranhado de aguapé e dando uma chance a outras formas de vida. E, não menos importante, abre uma rota de fuga para um predador de topo errante.',
   obj:'Siga a Chulnogroth e os Urfa rio abaixo, até as águas abertas.',
-  comeca(){sagaFloracao(110);chul.dir=1;saga.chulAlvoZ=ZMAX-15;sagaColocar(sagaPonto(clamp(chul.z-12,-130,100),0,-2.5),0);sagaMarcar(V(cxAt(ZMAX-18),0,ZMAX-18));},
+  comeca(){sagaFloracao(110);chul.dir=1;saga.fimZ=Math.min(ZMAX-45,chul.z+110);saga.chulAlvoZ=saga.fimZ+30;sagaColocar(sagaPonto(clamp(chul.z-12,-430,380),0,-2.5),0);sagaMarcar(V(cxAt(saga.fimZ),0,saga.fimZ));},
   atualizar(dt){const hp=chul.headPos;saga.limpaT=(saga.limpaT||0)-dt;if(hp&&saga.limpaT<=0){saga.limpaT=.5;clearAround(hp.x,hp.z,8,60);}
-   if(pl.pos.z>ZMAX-45){saga.chulAlvoZ=null;saga.fim=true;saga.nota='Águas abertas. Assim termina a Saga de Rafael: um predador de topo errante, que sobreviveu ao túmulo verde graças a quem nem sabia que ele estava lá.';return true;}}}];
+   if(pl.pos.z>(saga.fimZ??ZMAX-45)){saga.chulAlvoZ=null;saga.fim=true;saga.nota='Águas abertas. Assim termina a Saga de Rafael: um predador de topo errante, que sobreviveu ao túmulo verde graças a quem nem sabia que ele estava lá.';return true;}}}];
 const NCAPS=saga.caps.length-1;
 function sagaCartao(ep,tit,txt,ok,depois){$('sgEp').textContent=ep;$('sgTit').textContent=tit;$('sgTxt').textContent=txt;$('sgGo').textContent=ok;saga.aoOk=depois;
   ['title','dead','pause'].forEach(i=>$(i).classList.add('hide'));$('sagaCard').classList.remove('hide');state='cartaoSaga';}
@@ -1567,7 +1567,7 @@ function frame(now){
   try{
     if(state==='jogo'){if(obs.on)updateObs(dt);else updatePlayer(dt);saga.atualizar(dt);}
     if(state!=='pausa'&&state!=='caderno'){updateCreatures(dt,tt);updateWorld(dt,tt);}
-    if(state==='titulo'||state==='caderno'&&prevState==='titulo'){const a=tt*.05;camera.position.set(cxAt(-40)+Math.sin(a)*30,7,-40+Math.cos(a)*30);camera.lookAt(cxAt(-40),-1,-40);}
+    if(state==='titulo'||state==='caderno'&&prevState==='titulo'){const a=tt*.05;camera.position.set(cxAt(-120)+Math.sin(a)*40,9,-120+Math.cos(a)*40);camera.lookAt(cxAt(-120),-1,-120);}
     else updateCamera(dt,tt);
     if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('on');}
     if(state==='jogo'&&!obs.on)updateHud();

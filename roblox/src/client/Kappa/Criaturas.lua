@@ -940,7 +940,7 @@ return function(K, rig)
 			b.vel = V(0, 0, 0)
 		end
 		if not b.alvo or (b.alvo - b.pos).Magnitude < 2 then
-			local z = clamp(b.zc + R(-40, 40), -125, 125)
+			local z = clamp(b.zc + R(-60, 60), -420, 420)
 			b.alvo = V(cxAt(z) + R(-22, 22), R(3, 12), z)
 		end
 		local d = b.alvo - b.pos
