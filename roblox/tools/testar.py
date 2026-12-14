@@ -23,7 +23,7 @@ MODULOS = sorted(glob.glob(os.path.join(ROOT, "src/client/Kappa/*.lua")))
 SIMULADO = os.path.join(ROOT, "tools/simulador/roblox.luau")
 
 # modelos da loja: só importam o tipo e ter peças
-LOJA = ["taboa", "junco", "lenhosa", "cipo", "folha", "rocha", "arvore", "lirio_loja", "grama", "grama_alta", "caule", "borboletas",
+LOJA = ["taboa", "junco", "lenhosa", "cipo", "carcaca", "folha", "rocha", "arvore", "lirio_loja", "grama", "grama_alta", "caule", "borboletas",
         "vitoria", "raiz", "gavinha", "folha_leve"]
 # criaturas: tipo -> tabelas de medidas no código (nome -> centro em metros)
 CRIATURAS = {"rafael": ["RAFAEL_CENTROS"], "tambor": ["TAMBOR_CENTROS"], "gulmar": ["GULMAR_CENTROS"],

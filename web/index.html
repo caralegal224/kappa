@@ -743,6 +743,7 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
 {const sc=document.createElement('script');sc.src='mariposa_glb.js';sc.onload=()=>lerGlb(window.MARIPOSA_GLB,gl=>{try{const P=pecasGlb(gl);
   jacintos.forEach(j=>j.mariposas.forEach(e=>{const g=mariposaEsc(P);if(!g)return;g.position.copy(e.obj.position);scene.remove(e.obj);e.obj=g;scene.add(g);}));}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 [['taboa_lenhosa_glb.js','TABOA_LENHOSA_GLB'],['junco_lenhoso_glb.js','JUNCO_LENHOSO_GLB']].forEach(([arq,v])=>{const sc=document.createElement('script');sc.src=arq;sc.onload=()=>lerGlb(window[v],gl=>{try{lenhosas.modelos.push(pecasGlb(gl));plantarLenhosas();}catch(err){console.warn(err);}});document.body.appendChild(sc);});
+{const sc=document.createElement('script');sc.src='carcacas_glb.js';sc.onload=()=>lerGlb(window.CARCACAS_GLB,gl=>{try{carcacasEsc(pecasGlb(gl));}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='lagarta_glb.js';sc.onload=()=>lerGlb(window.LAGARTA_GLB,gl=>{try{const P=pecasGlb(gl);
   lagartas.forEach(e=>{const r=lagartaEsc(P);if(!r)return;const [g,lg]=r;g.position.copy(e.obj.position);g.rotation.copy(e.obj.rotation);scene.remove(e.obj);e.obj=g;e.lg=lg;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='glorm_glb.js';sc.onload=()=>lerGlb(window.GLORM_GLB,gl=>{try{const P=pecasGlb(gl);
@@ -911,6 +912,10 @@ lirioPts.forEach(p=>ents.push({sp:'lirio',pos:p,alive:true,fixed:true}));
 const carcG=new THREE.Group();scene.add(carcG);
 for(let k=0;k<14;k++){const m=makeCupula();m.rotation.z=Math.PI;const p=waterPoint(.6,-3);m.position.set(p.x,H(p.x,p.z)+.5,p.z);m.scale.setScalar(R(.6,1.1));m.children[0].material=M(0x7a705c);carcG.add(m);}
 carcG.visible=false;
+function carcacasEsc(P){if(!['Carcaca1','Carcaca2','Carcaca3'].every(n=>P[n]))return;const reais=[2.71,4.59,3.5];
+  carcG.children.slice().forEach((old,k)=>{const n='Carcaca'+(k%3+1);P[n].g.computeBoundingBox();const bb=P[n].g.boundingBox,sz=bb.max.clone().sub(bb.min);
+    const m=new THREE.Mesh(P[n].g,P[n].mat);const sc=reais[k%3]*R(.8,1.15)/Math.max(sz.x,sz.y,sz.z);m.scale.setScalar(sc);
+    m.position.set(old.position.x,H(old.position.x,old.position.z)-.08-bb.min.y*sc,old.position.z);m.rotation.y=R(0,TAU);carcG.remove(old);carcG.add(m);});}
 
 // =============================================================== chuva
 const RAIN=900;const rainGeo=new THREE.BufferGeometry();const rainPos=new Float32Array(RAIN*6);rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
@@ -924,7 +929,7 @@ const FASES=[
  {id:'floracao',n:'Floração podre',d:170,msg:'Os tapetes bloqueiam a luz e o ar. O leito vira um túmulo verde. Só os buracos da Gulmar levam à superfície.'},
  {id:'furacao',n:'Furacão',d:45,msg:'O furacão rasga os tapetes. Folhas e pétalas por toda parte: o rio volta a se abrir.'}
 ];
-let fase=0,faseT=0,rainK=.35,lightning=0;
+let fase=0,faseT=0,rainK=.35,lightning=0,hora=9;
 function setFase(i){fase=i%FASES.length;faseT=0;toast(FASES[fase].msg,6);$('phName').textContent=FASES[fase].n;}
 
 // =============================================================== áudio
@@ -990,7 +995,7 @@ window.addEventListener('keyup',e=>{input.keys[e.code]=false;});
 
 // =============================================================== estados
 let state='titulo',prevState='jogo';
-function runAtual(){const pp=obs.on&&obs.plSave?obs.plSave:pl.pos;return pl.dead?null:{x:pp.x,y:pp.y,z:pp.z,yaw:pl.yaw,vida:pl.vida,fome:pl.fome,ar:pl.ar,calor:pl.calor,poison:pl.poison,fase,faseT};}
+function runAtual(){const pp=obs.on&&obs.plSave?obs.plSave:pl.pos;return pl.dead?null:{x:pp.x,y:pp.y,z:pp.z,yaw:pl.yaw,vida:pl.vida,fome:pl.fome,ar:pl.ar,calor:pl.calor,poison:pl.poison,fase,faseT,hora};}
 function updTitle(){if(typeof sagaBotao==='function')sagaBotao();$('bCont').classList.toggle('hide',!savedRun);$('bPlay').textContent=savedRun?'Novo jogo':'Jogar';$('bPlay').classList.toggle('ghost',!!savedRun);}
 // modo observador: um naturalista invisível que passeia por terra, água e ar. O Rafael fica
 // guardado fora do mapa (ninguém o ataca nem foge dele) e volta ao mesmo lugar ao sair do modo.
@@ -1023,7 +1028,7 @@ function startGame(fresh,continuar){
   obsSet(false);
   audioInit();if(AC&&AC.state==='suspended')AC.resume();
   if(fresh){Object.assign(pl,{pos:V(cxAt(-110),-1.6,-110),yaw:0,vida:100,fome:85,ar:100,calor:70,mode:'agua',poison:0,dead:false});bloom=0;padMesh.count=0;cells.forEach(c=>{if(c.cleared>0){c.cleared=0;setCellVisible(c,true);}});setFase(0);
-    const r=continuar&&savedRun;if(r){pl.pos.set(clamp(r.x,XMIN+3,XMAX-3),r.y,clamp(r.z,ZMIN+3,ZMAX-3));Object.assign(pl,{yaw:r.yaw,vida:Math.max(10,r.vida),fome:r.fome,ar:r.ar,calor:r.calor,poison:r.poison||0});setFase(r.fase||0);faseT=r.faseT||0;toast('Partida retomada. '+FASES[fase].msg,6);}}
+    const r=continuar&&savedRun;if(r){pl.pos.set(clamp(r.x,XMIN+3,XMAX-3),r.y,clamp(r.z,ZMIN+3,ZMAX-3));Object.assign(pl,{yaw:r.yaw,vida:Math.max(10,r.vida),fome:r.fome,ar:r.ar,calor:r.calor,poison:r.poison||0});setFase(r.fase||0);faseT=r.faseT||0;if(r.hora!=null)hora=r.hora;toast('Partida retomada. '+FASES[fase].msg,6);}}
   ['title','dead','pause','cad'].forEach(i=>$(i).classList.add('hide'));$('hud').classList.remove('hide');state='jogo';
 }
 function pause(on){if(on){state='pausa';$('pause').classList.remove('hide');$('pInfo').textContent='Fase: '+FASES[fase].n+'. Caderno: '+cadCount()+'/'+ESP.length+' espécies.';}else{$('pause').classList.add('hide');state='jogo';}}
@@ -1198,14 +1203,16 @@ function updateCreatures(dt,t){
     if(!gm.alive){gm.respawn-=dt;if(gm.respawn<=0){gm.alive=true;gm.obj.visible=true;}return;}
     gm.t-=dt;
     if(flor){
-      const fundo=V(gm.home.x,H(gm.home.x,gm.home.z)+.6,gm.home.z);
+      if(!gm.fundo||gm.state==='topo'){let alvoC=null,md=28;carcG.children.forEach(c=>{const d=Math.hypot(c.position.x-gm.home.x,c.position.z-gm.home.z);if(d<md){alvoC=c.position;md=d;}});
+        const bx=alvoC?alvoC.x+1.2:gm.home.x,bz=alvoC?alvoC.z:gm.home.z;gm.fundo=V(bx,H(bx,bz)+.7,bz);}   // desce até a carcaça mais próxima
+      const fundo=gm.fundo;
       if(gm.state==='topo'){gm.pos.lerp(V(gm.home.x+1.8,.15,gm.home.z),dt);gm.modo=((t+gm.home.z)%10<4)?'poda':'boia';if(gm.t<=0){gm.state='desce';gm.t=6;}}
       else if(gm.state==='desce'){gm.pos.lerp(fundo,dt*.8);gm.modo='nado';if(gm.t<=0){gm.state='come';gm.t=9;}}
       else if(gm.state==='come'){gm.pos.lerp(fundo,dt);gm.modo='come';if(gm.t<=0){gm.state='sobe';gm.t=7;}}
       else{gm.pos.lerp(V(gm.home.x+1.8,.15,gm.home.z),dt*.9);gm.modo='nado';if(gm.t<=0){gm.state='topo';gm.t=R(15,25);}}
-      gm.kids.forEach((k,i)=>{k.pos.set(gm.home.x+2+Math.cos(i*2.1)*1.3,.12,gm.home.z+Math.sin(i*2.1)*1.3);k.obj.position.copy(k.pos);});
+      filhotesGulmar(gm,dt,t,V(gm.home.x+1.8,0,gm.home.z));gm.kids.forEach(k=>k.obj.position.copy(k.pos));   // enquanto ela come, ficam no ninho
     }else{
-      gm.state='topo';passeioGulmar(gm,dt);
+      gm.state='topo';passeioGulmar(gm,dt);filhotesGulmar(gm,dt,t,gm.pos);
       gm.kids.forEach(k=>{k.obj.position.copy(desviar(k.pos.clone().add(gm.fuga||V(0,0,0)),.35));});
     }
     gm.fuga=gm.fuga||V(0,0,0);{const pd=desviar(gm.pos.clone().add(gm.fuga),.8,-1);gm.fuga.set(pd.x-gm.pos.x,0,pd.z-gm.pos.z).multiplyScalar(1-Math.min(1,dt*.25));}gm.obj.position.copy(gm.pos).add(gm.fuga);gm.obj.rotation.y=gm.yaw+Math.sin(t*.3)*.08;gm.obj.rotation.x=gm.state==='desce'?.6:gm.state==='sobe'?-.6:gm.state==='come'?.15:0;
@@ -1377,9 +1384,15 @@ function passeioGulmar(gm,dt){const dp=Math.hypot(pl.pos.x-gm.pos.x,pl.pos.z-gm.
   const dx=alvo.x-gm.pos.x,dz=alvo.z-gm.pos.z,dl=Math.hypot(dx,dz);gm.v=lerp(gm.v||0,dl>.5?vel:0,Math.min(1,dt*1.5));
   if(dl>.05)gm.yaw+=((((Math.atan2(dx,dz)-gm.yaw+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*(gm.foge?3:1));
   const nx=gm.pos.x+Math.sin(gm.yaw)*gm.v*dt,nz=gm.pos.z+Math.cos(gm.yaw)*gm.v*dt;if(H(nx,nz)<-1){gm.pos.set(nx,.05,nz);}else{gm.alvo=null;gm.yaw+=dt*2;}
-  let lider=gm.pos;gm.kids.forEach(k=>{const ox=k.pos.x-lider.x,oz=k.pos.z-lider.z,l=Math.hypot(ox,oz);
-    if(l>1.1){const np=V(lider.x+ox/l*1.1,.04,lider.z+oz/l*1.1);const mx=np.x-k.pos.x,mz=np.z-k.pos.z;if(Math.hypot(mx,mz)>.01)k.yaw=Math.atan2(mx,mz);k.pos.lerp(np,Math.min(1,dt*6));}
-    lider=k.pos;});}
+}
+// filhotes da Gulmar: cada um nada solto, escolhendo um lugar em volta da mãe (ou do ninho) e trocando de
+// tempos em tempos; se ficar longe, apressa-se para alcançá-la; na fuga, todos colam nela
+function filhotesGulmar(gm,dt,t,centro){gm.kids.forEach((k,i)=>{k.troca=(k.troca||0)-dt;const raio=gm.foge?1.6:4.5;
+  if(!k.alvoRel||k.troca<=0||k.alvoRel.length()>raio){const a=R(0,TAU);k.alvoRel=V(Math.cos(a),0,Math.sin(a)).multiplyScalar(R(1.2,raio));k.troca=R(3,8);}
+  let ax=centro.x+k.alvoRel.x,az=centro.z+k.alvoRel.z;if(H(ax,az)>-.9){ax=centro.x;az=centro.z;k.troca=0;}
+  const dx=ax-k.pos.x,dz=az-k.pos.z,dl=Math.hypot(dx,dz),vel=(gm.foge||dl>6)?2.6:.7;k.v=lerp(k.v||0,dl>.3?vel:0,Math.min(1,dt*2));
+  if(dl>.05)k.yaw=(k.yaw||0)+((((Math.atan2(dx,dz)-(k.yaw||0)+Math.PI)%TAU)+TAU)%TAU-Math.PI)*Math.min(1,dt*3);
+  const st=Math.min(dl,k.v*dt);k.pos.set(k.pos.x+Math.sin(k.yaw)*st,.04+Math.sin(t*1.3+i)*.02,k.pos.z+Math.cos(k.yaw)*st);});}
 
 // =============================================================== mundo: fase, chuva, água, câmera
 function updateWorld(dt,t){
@@ -1396,7 +1409,12 @@ function updateWorld(dt,t){
   const skyC=new THREE.Color(0x8e9b8a).lerp(new THREE.Color(0x4a524c),storm?.7:0).lerp(new THREE.Color(0xb5ba92),F.id==='calmaria'||F.id==='floracao'?.35:0);
   if(under){const uc=new THREE.Color(0x2c4436).lerp(new THREE.Color(0x24391a),bloom);uc.multiplyScalar(1-.55*bloom*(covered(camera.position.x,camera.position.z)?1:.4));scene.fog.color.copy(uc);scene.background.copy(uc);scene.fog.near=1;scene.fog.far=lerp(26,11,bloom);}
   else{scene.fog.color.copy(skyC);scene.background.copy(skyC);scene.fog.near=storm?10:25;scene.fog.far=storm?90:170;}
-  hemi.intensity=(under?.75-.4*bloom:1)+lightning*1.5;sun.intensity=storm?.15:.55;
+  // dia e noite: um dia inteiro leva 12 min (o dia, 8; a noite, 4); a noite é azulada, com lua
+  hora=(hora+dt*12/(hora>=6&&hora<18?480:240))%24;const luz=clamp(Math.sin((hora-6)/12*Math.PI)*2.5+.35,0,1);
+  const noite=new THREE.Color(0x1c2436);scene.fog.color.lerp(noite,(1-luz)*.85);scene.background.copy(scene.fog.color);
+  hemi.intensity=((under?.75-.4*bloom:1)+lightning*1.5)*lerp(.32,1,luz);sun.intensity=(storm?.15:.55)*luz;
+  sun.position.set(Math.cos((hora-6)/12*Math.PI)*80,Math.max(10,Math.sin((hora-6)/12*Math.PI)*80),-30);
+  if(luz<.25&&state==='jogo')once('noite','Anoitece sobre o Merbos. A água escura fica ainda mais escura.',5);
   $('tint').style.opacity=under?1:0;
   waterMat.color.copy(WATER_N).lerp(WATER_B,bloom);waterMat.opacity=lerp(.78,.9,bloom);
   // ondas
@@ -1477,7 +1495,7 @@ const sagaMarca=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,30,8,1,true),n
 function sagaMarcar(p){saga.alvo=p;sagaMarca.visible=!!p;if(p)sagaMarca.position.set(p.x,H(p.x,p.z)+15,p.z);}
 function sagaPonto(z,frac,prof){for(let i=0;i<30;i++){const zz=clamp(z+R(-4,4),-140,140),x=cxAt(zz)+frac*hwAt(zz)+R(-1.5,1.5);if(H(x,zz)<prof)return V(x,Math.max(H(x,zz)+1.2,-2.2),zz);frac*=.8;}return V(cxAt(z),-2,z);}
 function sagaColocar(p,yaw){pl.pos.copy(p);pl.yaw=yaw||0;}
-function sagaFloracao(t){setFase(2);faseT=t;}
+function sagaFloracao(t){setFase(2);faseT=t;bloom=.92;}   // o tapete já fechado
 function sagaSoberana(){let m=null,md=-1;soberanas.forEach(p=>{const h=H(p.x,p.z);if(h<-2.5&&Math.abs(p.z)<120&&-h>md){m=p;md=-h;}});return m||V(cxAt(30),H(cxAt(30),30),30);}
 let sagaEnfeite=null;
 function sagaLabirinto(c){if(sagaEnfeite)scene.remove(sagaEnfeite);sagaEnfeite=new THREE.Group();const mat=M(0x281a2c);
@@ -1492,18 +1510,18 @@ saga.caps=[null,
   comeca(){sagaFloracao(70);sagaColocar(sagaPonto(-95,-.3,-2.5),0);pl.fome=18;},
   evento(tipo,e){if(tipo==='come'){saga.nota=e.sp==='broad'?'A presa nadava de forma errática: doente, e por isso fácil. Ao esmagá-la, Rafael sente o gosto de veneno. Caiu numa armadilha de flores, como no botulismo das aves: cada carcaça envenenada atrai a próxima vítima.':'Uma refeição, enfim. Mas o túmulo verde está só começando: a floração desta vez é de Lírios-Lança, Soberanas do Pântano e Miriofilos de Gavinhas.';return true;}}},
  {ep:'Episódio VI · Rastro de Morte',t:'Quase afogado',txt:'O mesmo metabolismo acelerado encurta o tempo que um réptil aguenta submerso. O tapete fechou a superfície e o fôlego está acabando. Algumas centenas de metros adiante há uma abertura quase perfeitamente circular. Não pode ser natural.',
-  obj:'O fôlego está acabando. Chegue à abertura circular e respire.',
+  obj:'O fôlego está acabando. Ache uma abertura no tapete e respire.',
   comeca(){sagaFloracao(90);const gm=gulmars[0];saga.ninho=gm.home;sagaColocar(sagaPonto(gm.home.z-22,0,-2.5),0);pl.ar=42;sagaMarcar(V(gm.home.x,0,gm.home.z));},
-  atualizar(){const n=saga.ninho;if(n&&pl.pos.y>-.6&&Math.hypot(pl.pos.x-n.x,pl.pos.z-n.z)<7){saga.nota='Ar! A abertura é obra de uma Gulmar, que faz o ninho no topo dos tapetes mais altos e mantém os buracos de respiração. No caminho, as Lagartas-Larva-de-Bolha mergulhavam para os sinos de seda: no túmulo verde, todo o ar precisa vir de cima.';return true;}}},
+  atualizar(){const n=saga.ninho;if(pl.pos.y>-.6&&H(pl.pos.x,pl.pos.z)<-.7){if(n&&Math.hypot(pl.pos.x-n.x,pl.pos.z-n.z)>9){saga.nota='Ar! Rafael abriu caminho até a superfície. Mais adiante, uma abertura quase perfeitamente circular: obra de uma Gulmar, que faz o ninho no topo dos tapetes mais altos e mantém os buracos de respiração. No túmulo verde, todo o ar precisa vir de cima.';return true;}saga.nota='Ar! A abertura é obra de uma Gulmar, que faz o ninho no topo dos tapetes mais altos e mantém os buracos de respiração. No caminho, as Lagartas-Larva-de-Bolha mergulhavam para os sinos de seda: no túmulo verde, todo o ar precisa vir de cima.';return true;}}},
  {ep:'Episódio VI · Rastro de Morte',t:'O ataque',txt:'As toxinas da água protegem as Gulmares dos predadores. Da maioria deles. Quando a Gulmar está no alto do tapete, fica vulnerável. Mas é uma atitude perigosa: ela acumula toxinas no fígado e no intestino. Basta morder o ponto errado.',
   obj:'Ataque a Gulmar no alto do tapete, rompendo-o por baixo.',
   comeca(){sagaFloracao(90);const gm=gulmars[0];gm.state='topo';gm.t=60;sagaColocar(sagaPonto(gm.home.z-10,0,-2.5),0);sagaMarcar(V(gm.home.x+1.8,0,gm.home.z));},
   evento(tipo,e){if(tipo==='come'&&e.sp==='gulmar'&&!e.kid){saga.nota='Rafael irrompe do tapete e agarra a Gulmar no topo da vegetação, como um urso-polar num buraco do gelo. "Nas vias navegáveis do Rio Mybos, a complacência é mortal."\n\nFim do Episódio VI.';return true;}}},
  {ep:'Episódio VII · A Maior Tartaruga',t:'O labirinto de raízes',txt:'Rafael atravessa um labirinto de raízes pretas e roxas das Soberanas do Pântano. As gavinhas o prendem e ele não consegue nadar. As nadadeiras ainda têm as garras curvas dos ancestrais: com elas, ele rasteja pelo fundo, como a tartaruga-aligátor.',
-  obj:'Preso nas raízes, não dá para nadar: rasteje pelo fundo até a saída.',
+  obj:'Preso nas raízes, não dá para nadar: rasteje pelo fundo até sair do labirinto.',
   comeca(){sagaFloracao(90);const sb=sagaSoberana();saga.labirinto=sb;const lado=sb.z>0?-1:1;sagaColocar(V(sb.x,H(sb.x,sb.z+lado*10)+.7,sb.z+lado*10),lado>0?Math.PI:0);pl.ar=100;saga.saida=V(sb.x,0,sb.z-lado*12);sagaMarcar(saga.saida);sagaLabirinto(sb);},
-  atualizar(){const sb=saga.labirinto;saga.rasteja=!!sb&&Math.hypot(pl.pos.x-sb.x,pl.pos.z-sb.z)<13;const s2=saga.saida;
-   if(s2&&Math.hypot(pl.pos.x-s2.x,pl.pos.z-s2.z)<3){saga.rasteja=false;saga.nota='Fora do labirinto. Paralelo real: a tartaruga-de-nariz-de-porco, que tem nadadeiras com garras. Mas alguma coisa grande se esconde sob as cortinas de raízes.';return true;}}},
+  atualizar(){const sb=saga.labirinto,dentro=!!sb&&Math.hypot(pl.pos.x-sb.x,pl.pos.z-sb.z)<13;saga.rasteja=dentro;saga.inicio=saga.inicio||pl.pos.clone();const s2=saga.saida,andou=Math.hypot(pl.pos.x-saga.inicio.x,pl.pos.z-saga.inicio.z)>8;
+   if((s2&&Math.hypot(pl.pos.x-s2.x,pl.pos.z-s2.z)<3)||(!dentro&&andou)){saga.inicio=null;saga.rasteja=false;saga.nota='Fora do labirinto. Paralelo real: a tartaruga-de-nariz-de-porco, que tem nadadeiras com garras. Mas alguma coisa grande se esconde sob as cortinas de raízes.';return true;}}},
  {ep:'Episódio VII · A Maior Tartaruga',t:'Perto demais',txt:'O Glorm, o maior dos carniceiros, se esconde sob as cortinas de raízes. Quase do tamanho do Rafael, meia tonelada mais pesado, peito largo e patas de hipopótamo. Sempre curioso, Rafael chega perto demais.',
   obj:'Aproxime-se do Glorm e morda-o.',
   comeca(){sagaFloracao(90);const sb=sagaSoberana(),g=glorms[0],gp=sagaPonto(sb.z+6,0,-3);g.pos.set(gp.x,H(gp.x,gp.z),gp.z);g.home=V(gp.x,0,gp.z);g.alvo=g.home.clone();g.estado='esconde';g.t=999;g.cool=3;sagaColocar(sagaPonto(sb.z-10,0,-2.5),0);saga.glorm=g;},
@@ -1519,13 +1537,13 @@ saga.caps=[null,
   obj:'Siga a Chulnogroth e os Urfa rio abaixo, até as águas abertas.',
   comeca(){sagaFloracao(110);chul.dir=1;saga.chulAlvoZ=ZMAX-15;sagaColocar(sagaPonto(clamp(chul.z-12,-130,100),0,-2.5),0);sagaMarcar(V(cxAt(ZMAX-18),0,ZMAX-18));},
   atualizar(dt){const hp=chul.headPos;saga.limpaT=(saga.limpaT||0)-dt;if(hp&&saga.limpaT<=0){saga.limpaT=.5;clearAround(hp.x,hp.z,8,60);}
-   if(pl.pos.z>ZMAX-24){saga.chulAlvoZ=null;saga.fim=true;saga.nota='Águas abertas. Assim termina a Saga de Rafael: um predador de topo errante, que sobreviveu ao túmulo verde graças a quem nem sabia que ele estava lá.';return true;}}}];
+   if(pl.pos.z>ZMAX-45){saga.chulAlvoZ=null;saga.fim=true;saga.nota='Águas abertas. Assim termina a Saga de Rafael: um predador de topo errante, que sobreviveu ao túmulo verde graças a quem nem sabia que ele estava lá.';return true;}}}];
 const NCAPS=saga.caps.length-1;
 function sagaCartao(ep,tit,txt,ok,depois){$('sgEp').textContent=ep;$('sgTit').textContent=tit;$('sgTxt').textContent=txt;$('sgGo').textContent=ok;saga.aoOk=depois;
   ['title','dead','pause'].forEach(i=>$(i).classList.add('hide'));$('sagaCard').classList.remove('hide');state='cartaoSaga';}
 function sagaFimCap(i){const c=saga.caps[i],ultimo=i>=NCAPS;$('sagaObj').classList.add('hide');sagaMarcar(null);saga.alcancado=Math.max(saga.alcancado,Math.min(NCAPS,i+1));saga.salvar();
   sagaCartao(c.ep+'  ·  Capítulo '+i+' concluído',c.t,saga.nota||'',ultimo?'Fim da saga':'Próximo capítulo',()=>{if(ultimo){saga.ativa=false;saga.fim=true;saga.salvar();$('hud').classList.add('hide');$('title').classList.remove('hide');state='titulo';updTitle();}else saga.iniciar(i+1);});saga.nota=null;}
-saga.iniciar=i=>{i=clamp(i||1,1,NCAPS);saga.ativa=true;saga.cap=i;saga.alcancado=Math.max(saga.alcancado,i);saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;saga.glorm=null;saga.nota=null;sagaMarcar(null);saga.salvar();
+saga.iniciar=i=>{i=clamp(i||1,1,NCAPS);saga.ativa=true;saga.cap=i;saga.alcancado=Math.max(saga.alcancado,i);saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;saga.glorm=null;saga.nota=null;saga.inicio=null;sagaMarcar(null);saga.salvar();
   const c=saga.caps[i];sagaCartao(c.ep+'  ·  Capítulo '+i+' de '+NCAPS,c.t,c.txt,'Começar',()=>{startGame(true,false);saga.ativa=true;saga.cap=i;c.comeca();$('sagaObj').textContent=c.obj;$('sagaObj').classList.remove('hide');state='jogo';});};
 saga.reiniciar=()=>saga.iniciar(saga.cap);
 saga.sair=()=>{saga.ativa=false;saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;$('sagaObj').classList.add('hide');sagaMarcar(null);};
@@ -1558,7 +1576,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,saga,lagartas,lenhosas,gulmars,tambores,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,saga,setHora:v=>{hora=v;},lagartas,lenhosas,gulmars,tambores,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};

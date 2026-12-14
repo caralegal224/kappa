@@ -204,6 +204,54 @@ require(script:WaitForChild("Provisorios"))({V = V, OFF = OFF, R = R, TAU = TAU,
 local plantFolder = Instance.new("Folder")
 plantFolder.Name = "Plantas"
 plantFolder.Parent = world
+-- Desempenho: o cenário parado (plantas, pedras, modelos da loja) fica em blocos de 32 m; o que está a
+-- mais de ~130 m da câmera sai do mundo (Parent = nil) e volta quando ela se aproxima. A cada 2 s, o que
+-- foi plantado de novo entra num bloco; a cada 0,4 s, os blocos conferem a distância.
+rig.decor = {blocos = {}, visto = {}}
+function rig.registrarDecor()
+	local D = rig.decor
+	for _, o in ipairs(plantFolder:GetChildren()) do
+		if not D.visto[o] and not o:IsA("Folder") then
+			local p
+			if o:IsA("BasePart") then p = o.Position
+			elseif o:IsA("Model") then local ok, cf = pcall(function() return o:GetPivot() end) if ok then p = cf.Position end end
+			if p then
+				D.visto[o] = true
+				local k = math.floor(p.X / (32 * S)) .. "," .. math.floor(p.Z / (32 * S))
+				local b = D.blocos[k]
+				if not b then
+					b = {c = Vector3.new((math.floor(p.X / (32 * S)) + 0.5) * 32 * S, 0, (math.floor(p.Z / (32 * S)) + 0.5) * 32 * S), itens = {}, on = true}
+					D.blocos[k] = b
+				end
+				b.itens[#b.itens + 1] = o
+				if not b.on then o.Parent = nil end
+			end
+		end
+	end
+end
+function rig.cullDecor()
+	local cam = camera.CFrame.Position
+	local c2 = Vector3.new(cam.X, 0, cam.Z)
+	for _, b in pairs(rig.decor.blocos) do
+		local d = (b.c - c2).Magnitude / S
+		local on = d < (b.on and 140 or 125)   -- folga, para não piscar na borda
+		if on ~= b.on then
+			b.on = on
+			for _, o in ipairs(b.itens) do
+				if o.Parent ~= nil or on then pcall(function() o.Parent = on and plantFolder or nil end) end
+			end
+		end
+	end
+end
+task.spawn(function()
+	local n = 0
+	while true do
+		task.wait(0.4)
+		n = n + 1
+		if n % 5 == 0 then rig.registrarDecor() end
+		rig.cullDecor()
+	end
+end)
 local function staticPart(kind, size, color, cf, material)
 	local p
 	if kind == "wedge" then p = Instance.new("WedgePart") else p = Instance.new("Part") end
@@ -1035,6 +1083,28 @@ task.spawn(function()
 				end)
 			end)
 		end
+		if tpl:GetAttribute("tipo") == "carcaca" then
+			pcall(function()
+				for k, cc in ipairs(carcasses) do
+					local m = tpl:Clone()
+					local escolhida = "Carcaca" .. ((k - 1) % 3 + 1)
+					for _, d in ipairs(m:GetDescendants()) do
+						if d:IsA("BasePart") then
+							if d.Name ~= escolhida then d:Destroy() else d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false end
+						end
+					end
+					local _, sz = m:GetBoundingBox()
+					local real = ({2.71, 4.59, 3.5})[(k - 1) % 3 + 1] * R(0.8, 1.15)   -- maior medida de cada variação, em metros
+					if math.max(sz.X, sz.Y, sz.Z) > 0.01 then m:ScaleTo(m:GetScale() * real * S / math.max(sz.X, sz.Y, sz.Z)) end
+					local p = cc.cf.Position / S
+					m:PivotTo(CFrame.new(p.X * S, 0, p.Z * S) * CFrame.Angles(0, R(0, TAU), 0))
+					local cf, s2 = m:GetBoundingBox()
+					m:PivotTo(m:GetPivot() + Vector3.new(0, (chao(p.X, p.Z) - 0.08) * S - (cf.Position.Y - s2.Y / 2), 0))
+					setVisible(cc.m, false)
+					cc.modelo, cc.vis = m, nil
+				end
+			end)
+		end
 		if tpl:GetAttribute("tipo") == "lagarta" then
 			local okL, errL = pcall(function()
 				for _, e in ipairs(rig.lagartas) do
@@ -1171,7 +1241,8 @@ task.spawn(function()
 		if sz.X >= sz.Y and sz.X >= sz.Z then rot = CFrame.Angles(0, 0, math.rad(90)) elseif sz.Z >= sz.Y then rot = CFrame.Angles(math.rad(90), 0, 0) end
 		local maior = math.max(sz.X, sz.Y, sz.Z)
 		if maior > 0.01 then m:ScaleTo(m:GetScale() * (alt * S) / maior) end
-		m:PivotTo(CFrame.new(x * S, topoY * S, z * S) * CFrame.Angles(0, R(0, TAU), 0) * rot * CFrame.Angles(math.pi, 0, 0))
+		local virar = (tpl:GetAttribute("tipo") ~= "gavinha") and CFrame.Angles(math.pi, 0, 0) or CFrame.new()   -- as Vines já pendem
+		m:PivotTo(CFrame.new(x * S, topoY * S, z * S) * CFrame.Angles(0, R(0, TAU), 0) * rot * virar)
 		local cf, s2 = m:GetBoundingBox()
 		m:PivotTo(m:GetPivot() + Vector3.new(0, topoY * S - (cf.Position.Y + s2.Y / 2), 0))
 		m.Parent = padFolder
@@ -1647,7 +1718,7 @@ end
 local function runAtual()
 	if pl.dead then return nil end
 	local pp = (obs.on and obs.plSave) or pl.pos
-	return {x = pp.X, y = pp.Y, z = pp.Z, yaw = pl.yaw, vida = pl.vida, fome = pl.fome, ar = pl.ar, calor = pl.calor, fase = fase, faseT = faseT, poison = pl.poison}
+	return {x = pp.X, y = pp.Y, z = pp.Z, yaw = pl.yaw, vida = pl.vida, fome = pl.fome, ar = pl.ar, calor = pl.calor, fase = fase, faseT = faseT, poison = pl.poison, hora = rig.hora}
 end
 local function salvar(comPartida)
 	if not remotes then return end
@@ -1693,6 +1764,7 @@ local function startGame(continuar)
 		if pl.vida < 10 then pl.vida = 10 end
 		setFase(math.floor(r.fase or 1))
 		faseT = r.faseT or 0
+		rig.hora = r.hora or rig.hora
 		toast("Partida retomada. " .. FASES[fase].msg, 6)
 	end
 	titleO.Visible, deadO.Visible, pauseO.Visible, cadO.Visible = false, false, false, false
@@ -1783,7 +1855,7 @@ rig.saga = require(script:WaitForChild("Saga"))({V = V, S = S, W = W, R = R, cla
 	pl = pl, chul = chul, gulmars = gulmars, glorms = rig.glorms, soberanasPos = soberanasPos, ZMAX = ZMAX,
 	frame = frame, label = label, button = button, corner = corner, overlay = overlay, PANEL = PANEL, MOSS = MOSS, COPPER = COPPER,
 	hud = hud, titleO = titleO, world = world, clearAround = clearAround, startGame = startGame, toTitle = toTitle,
-	salvar = function() salvar(false) end, setFase = setFase, setFaseT = function(v) faseT = v end,
+	salvar = function() salvar(false) end, setFase = setFase, setFaseT = function(v) faseT = v end, setBloom = function(v) bloom = v end,
 	getState = function() return state end, setState = function(v) state = v end,
 	enfeitarLabirinto = function(p) rig.enfeitarLabirinto(p) end, pedraLisa = function(p) rig.pedraLisa(p) end})
 if workspace:GetAttribute("KappaTeste") then shared.Kappa = {rig = rig, pl = pl, chul = chul} end   -- só no teste automático
@@ -1821,7 +1893,8 @@ function rig.enfeitarLabirinto(c)
 				local rot = CFrame.new()
 				if sz.X >= sz.Y and sz.X >= sz.Z then rot = CFrame.Angles(0, 0, math.rad(90)) elseif sz.Z >= sz.Y then rot = CFrame.Angles(math.rad(90), 0, 0) end
 				m:ScaleTo(m:GetScale() * (alt * S) / math.max(sz.X, sz.Y, sz.Z, 0.01))
-				m:PivotTo(CFrame.new(x * S, 0, z * S) * CFrame.Angles(0, R(0, TAU), 0) * rot)
+				local virar = (m:GetAttribute("tipo") ~= "gavinha") and CFrame.Angles(math.pi, 0, 0) or CFrame.new()   -- igual ao tapete
+				m:PivotTo(CFrame.new(x * S, 0, z * S) * CFrame.Angles(0, R(0, TAU), 0) * rot * virar)
 				local cf, s2 = m:GetBoundingBox()
 				m:PivotTo(m:GetPivot() + Vector3.new(0, -0.1 * S - (cf.Position.Y + s2.Y / 2), 0))
 				for _, d2 in ipairs(m:GetDescendants()) do
@@ -2321,17 +2394,30 @@ function rig.passeioGulmar(gm, dt, t)
 	end
 	local nx, nz = gm.pos.X + math.sin(gm.yaw) * gm.v * dt, gm.pos.Z + math.cos(gm.yaw) * gm.v * dt
 	if H(nx, nz) < -1.0 then gm.pos = V(nx, 0.05, nz) else gm.alvo = nil gm.yaw = gm.yaw + dt * 2 end
-	-- filhotes em fila: cada um segue o da frente, a ~1,1 m
-	local lider = gm.pos
-	for _, k in ipairs(gm.kids) do
-		local o = V(k.pos.X - lider.X, 0, k.pos.Z - lider.Z)
-		if o.Magnitude > 1.1 then
-			local np = V(lider.X, 0.04, lider.Z) + o.Unit * 1.1
-			local mv = np - k.pos
-			if mv.Magnitude > 0.01 then k.yaw = lerp(k.yaw or gm.yaw, math.atan2(-mv.X, -mv.Z) + math.pi, 1) end
-			k.pos = k.pos:Lerp(np, math.min(1, dt * 6))
+end
+-- filhotes da Gulmar: cada um nada solto, escolhendo um lugar em volta da mãe (ou do ninho) e trocando de
+-- tempos em tempos; se ficar longe, apressa-se para alcançá-la; na fuga, todos colam nela
+function rig.filhotesGulmar(gm, dt, t, centro)
+	for i, k in ipairs(gm.kids) do
+		k.troca = (k.troca or 0) - dt
+		local raio = gm.foge and 1.6 or 4.5
+		if not k.alvoRel or k.troca <= 0 or k.alvoRel.Magnitude > raio then
+			local a = R(0, TAU)
+			k.alvoRel = V(math.cos(a), 0, math.sin(a)) * R(1.2, raio)
+			k.troca = R(3, 8)
 		end
-		lider = k.pos
+		local alvo = V(centro.X, 0.04, centro.Z) + k.alvoRel
+		if H(alvo.X, alvo.Z) > -0.9 then alvo = V(centro.X, 0.04, centro.Z) k.troca = 0 end
+		local d = V(alvo.X - k.pos.X, 0, alvo.Z - k.pos.Z)
+		local longe = d.Magnitude > 6
+		local vel = (gm.foge or longe) and 2.6 or 0.7
+		k.v = lerp(k.v or 0, (d.Magnitude > 0.3) and vel or 0, math.min(1, dt * 2))
+		if d.Magnitude > 0.05 then
+			local ya = math.atan2(d.X, d.Z)
+			k.yaw = (k.yaw or 0) + ((((ya - (k.yaw or 0) + math.pi) % TAU) - math.pi)) * math.min(1, dt * 3)
+		end
+		local passo = math.min(d.Magnitude, k.v * dt)
+		k.pos = V(k.pos.X + math.sin(k.yaw) * passo, 0.04 + math.sin(t * 1.3 + i) * 0.02, k.pos.Z + math.cos(k.yaw) * passo)
 	end
 end
 -- Lagartas-Larva-de-Bolha: de tempos em tempos sobem até a tona (ou até a fresta mais próxima) para
@@ -2494,9 +2580,14 @@ local function updateCreatures(dt, t)
 			pose(c.m, CFrame.new(W(c.pos + V(0, desce, 0))) * CFrame.Angles(0, c.yaw, 0))
 		end
 	end
+	local verCarc = flor and faseT > 25
 	for _, cc in ipairs(carcasses) do
-		setVisible(cc.m, flor and faseT > 25)
-		pose(cc.m, cc.cf)
+		if cc.modelo then
+			if cc.vis ~= verCarc then cc.vis = verCarc cc.modelo.Parent = verCarc and world or nil end
+		else
+			setVisible(cc.m, verCarc)
+			pose(cc.m, cc.cf)
+		end
 	end
 	for _, gm in ipairs(gulmars) do
 		for _, k in ipairs(gm.kids) do
@@ -2516,7 +2607,18 @@ local function updateCreatures(dt, t)
 			local tilt = 0
 			local topo = V(gm.home.X + 1.8, 0.15, gm.home.Z)
 			if flor then
-				local fundo = V(gm.home.X, H(gm.home.X, gm.home.Z) + 0.6, gm.home.Z)
+				-- desce até a carcaça mais próxima do ninho (ou ao leito ao lado dele), apoiada no chão de verdade
+				if not gm.fundo or gm.state == "topo" then
+					local alvoC, md = nil, 28
+					for _, cc in ipairs(carcasses) do
+						local p = cc.cf.Position / S
+						local d = V(p.X - gm.home.X, 0, p.Z - gm.home.Z).Magnitude
+						if d < md then alvoC, md = p, d end
+					end
+					local bx, bz = alvoC and alvoC.X + 1.2 or gm.home.X, alvoC and alvoC.Z or gm.home.Z
+					gm.fundo = V(bx, chao(bx, bz) + 0.7, bz)
+				end
+				local fundo = gm.fundo
 				if gm.state == "topo" then
 					gm.pos = gm.pos:Lerp(topo, math.min(1, dt))
 					gm.modo = ((t + gm.home.Z) % 10 < 4) and "poda" or "boia"
@@ -2535,12 +2637,11 @@ local function updateCreatures(dt, t)
 					tilt = -0.6
 					if gm.t <= 0 then gm.state, gm.t = "topo", R(15, 25) end
 				end
-				for i, k in ipairs(gm.kids) do
-					k.pos = V(gm.home.X + 2 + math.cos(i * 2.1) * 1.3, 0.12, gm.home.Z + math.sin(i * 2.1) * 1.3)
-				end
+				rig.filhotesGulmar(gm, dt, t, V(gm.home.X + 1.8, 0, gm.home.Z))   -- enquanto ela come, os filhotes ficam no ninho
 			else
 				gm.state = "topo"
 				rig.passeioGulmar(gm, dt, t)
+				rig.filhotesGulmar(gm, dt, t, gm.pos)
 			end
 			rig.animarGulmar(gm.m, t, gm.modo or "boia", 0)
 			-- quando a Chulnogroth passa, a Gulmar nada para o lado (desvio guardado) e depois volta devagar
@@ -3139,7 +3240,7 @@ local function updateWorld(dt, t)
 	local rk = 0.35
 	if storm then rk = 1 elseif F.id == "floracao" then rk = 0.08 elseif F.id == "calmaria" then rk = 0.05 end
 	rainK = lerp(rainK, rk, dt * 0.5)
-	rain.Rate = 900 * rainK
+	rain.Rate = 450 * rainK   -- menos gotas: pesa menos no celular
 	rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 60, 0))
 	if storm then rain.Acceleration = Vector3.new(40, 0, 0) else rain.Acceleration = Vector3.new() end
 	lightning = math.max(0, lightning - dt * 3)
@@ -3162,7 +3263,18 @@ local function updateWorld(dt, t)
 		atm.Density = lerp(atm.Density, storm and 0.6 or 0.42, dt * 0.5)
 		atm.Color = Color3.fromRGB(170, 180, 160):Lerp(Color3.fromRGB(90, 96, 92), storm and 0.7 or 0)
 	end
-	Lighting.Brightness = storm and 0.8 or 1.6
+	-- dia e noite: um dia inteiro leva 12 min (o dia, 8; a noite, mais curta, 4); a noite é azulada, com lua
+	local hora = rig.hora or 9
+	local diurno = hora >= 6 and hora < 18
+	hora = (hora + dt * 12 / ((diurno and 480) or 240)) % 24
+	rig.hora = hora
+	Lighting.ClockTime = hora
+	local luz = clamp(math.sin((hora - 6) / 12 * math.pi) * 2.5 + 0.35, 0, 1)   -- 0 de noite, 1 de dia (com crepúsculo)
+	Lighting.Brightness = (storm and 0.8 or 1.6) * lerp(0.3, 1, luz)
+	Lighting.Ambient = Color3.fromRGB(36, 42, 62):Lerp(Color3.fromRGB(70, 78, 64), luz)
+	Lighting.OutdoorAmbient = Color3.fromRGB(58, 66, 100):Lerp(Color3.fromRGB(120, 130, 110), luz)
+	if atm then atm.Color = atm.Color:Lerp(Color3.fromRGB(40, 46, 70), (1 - luz) * 0.8) end
+	if luz < 0.25 and state == "jogo" then once("noite", "Anoitece sobre o Merbos. A água escura fica ainda mais escura.", 5) end
 end
 
 -- ================================================================ laço

@@ -160,19 +160,20 @@ local MODELOS = {
 	{id = 132329658813849, tipo = "rafael"},
 	{id = 136181930550215, tipo = "tambor"},
 	{id = 91389887040236, tipo = "gulmar"},
-	{id = 99914574822932, tipo = "chul"},
+	{id = 75665298984427, tipo = "chul"},
 	{id = 79052198141408, tipo = "threll"},
 	{id = 111340987548839, tipo = "broad"},
 	{id = 96601893167552, tipo = "urfa"},
 	{id = 119377688034246, tipo = "asa"},
 	{id = 112289694610841, tipo = "cupula"},
 	{id = 83606086239502, tipo = "soberana"},
-	{id = 78741637891778, tipo = "nohu"},
+	{id = 105306358637029, tipo = "nohu"},
 	{id = 89371863232933, tipo = "jacinto"},
 	{id = 121795574959430, tipo = "mariposa"},
 	{id = 108916333070025, tipo = "blundrith"},
-	{id = 110220222925331, tipo = "glorm"},
+	{id = 129559429487596, tipo = "glorm"},
 	{id = 136755265112167, tipo = "lagarta"},
+	{id = 133758280010516, tipo = "carcaca"}, -- três carcaças esculpidas (modelos/gerar_carcacas.py)
 	{id = 15524357856, tipo = "lirio_loja"}, -- "Lily" (Creator Store), flutuando perto das margens
 	{id = 4038061999, tipo = "rocha"}, -- "Rock" (Creator Store): mais uma rocha, inteira
 	{id = 14557012510, tipo = "grama_alta"}, -- "Tall grass" (Creator Store): capim alto, junto com o 3118703356
@@ -322,7 +323,7 @@ local function limpo(d)
 	end
 	if type(d.run) == "table" then
 		local r = {}
-		for _, campo in ipairs({"x", "y", "z", "yaw", "vida", "fome", "ar", "calor", "fase", "faseT", "poison"}) do
+		for _, campo in ipairs({"x", "y", "z", "yaw", "vida", "fome", "ar", "calor", "fase", "faseT", "poison", "hora"}) do
 			if type(d.run[campo]) == "number" then r[campo] = d.run[campo] end
 		end
 		out.run = r

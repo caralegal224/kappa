@@ -197,7 +197,7 @@ def sdf_coxa(S0, K):
 
 def sdf_canela(K, F, frente):
     def f(P):
-        d = capsule(P, K, F + (0, 0.15, 0), 0.36, 0.38)
+        d = capsule(P, K, F + (0, 0.3, 0), 0.36, 0.38)
         d = smin(d, ellipsoid(P, F + (0, 0.1, 0.06), (0.42, 0.14, 0.44)), 0.1)   # pé largo
         n = 4 if frente else 3
         for k in range(n):
@@ -208,6 +208,7 @@ def sdf_canela(K, F, frente):
         # escamas grandes na frente da perna
         esc = np.abs(np.sin(P[..., 1] * 16)) * np.abs(np.sin(P[..., 0] * 14))
         d -= 0.012 * np.clip((esc - 0.5) * 5, 0, 1)
+        d = smax(d, -(P[..., 1] + 0.02), 0.03)                                   # sola plana e fechada, no chão
         return d + 0.006 * rC(P)
     return f
 
@@ -242,15 +243,15 @@ def cor_cauda(v, n):
 def main():
     partes = {}
     print("corpo…")
-    partes["Corpo"] = pintar(esculpir(sdf_corpo, (-1.9, 0.5, -2.75), (1.9, 2.55, 2.75), 0.03, 30000), cor_corpo)
+    partes["Corpo"] = pintar(esculpir(sdf_corpo, (-1.9, 0.2, -2.9), (1.9, 2.75, 3.3), 0.03, 30000), cor_corpo)
     print("cabeça…")
     partes["Cabeca"] = pintar(esculpir(sdf_cabeca, H + (-0.9, -0.75, -0.6), H + (0.9, 0.95, 1.95), 0.014, 20000), cor_cabeca)
-    partes["Mandibula"] = pintar(esculpir(sdf_mandibula, H + (-0.7, -0.85, -0.2), H + (0.7, 0.0, 1.75), 0.013, 5000), cor_mandibula)
+    partes["Mandibula"] = pintar(esculpir(sdf_mandibula, H + (-0.8, -1.0, -0.7), H + (0.8, 0.05, 1.8), 0.013, 5000), cor_mandibula)
     for nome, (S0, K, F, frente) in PATAS.items():
         print("pata", nome, "…")
         lo, hi = np.minimum(S0, K) - 0.55, np.maximum(S0, K) + 0.55
         partes["Coxa" + nome] = pintar(esculpir(sdf_coxa(S0, K), lo, hi, 0.025, 3500), cor_perna())
-        lo, hi = np.minimum(K, F) - np.array([0.65, 0.1, 0.6]), np.maximum(K, F) + np.array([0.65, 0.45, 0.75])
+        lo, hi = np.minimum(K, F) - np.array([0.65, 0.25, 0.65]), np.maximum(K, F) + np.array([0.65, 0.5, 0.75])
         partes["Canela" + nome] = pintar(esculpir(sdf_canela(K, F, frente), lo, hi, 0.02, 4500), cor_perna(F))
     print("cauda…")
     partes["Cauda"] = pintar(esculpir(sdf_cauda, T0 + (-0.55, -0.7, -1.2), T0 + (0.55, 0.55, 0.45), 0.02, 3000), cor_cauda)

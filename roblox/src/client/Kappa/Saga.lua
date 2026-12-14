@@ -68,6 +68,7 @@ return function(K)
 	local function floracao(t)   -- a floração podre já fechada sobre o rio
 		K.setFase(3)
 		K.setFaseT(t or 80)
+		K.setBloom(0.92)   -- o tapete já fechado, sem esperar ele crescer
 	end
 	local function soberanaFunda()
 		local melhor, md = nil, -1
@@ -100,7 +101,7 @@ return function(K)
 		end}
 	caps[2] = {ep = "Episódio VI · Rastro de Morte", t = "Quase afogado",
 		txt = "O mesmo metabolismo acelerado encurta o tempo que um réptil aguenta submerso. O tapete fechou a superfície e o fôlego está acabando. Algumas centenas de metros adiante há uma abertura quase perfeitamente circular. Não pode ser natural.",
-		obj = "O fôlego está acabando. Chegue à abertura circular e respire.",
+		obj = "O fôlego está acabando. Ache uma abertura no tapete e respire.",
 		comeca = function()
 			floracao(90)
 			local gm = gulmars[1]
@@ -111,8 +112,12 @@ return function(K)
 		end,
 		atualizar = function()
 			local n = saga.ninho
-			if n and pl.pos.Y > -0.6 and V(pl.pos.X - n.X, 0, pl.pos.Z - n.Z).Magnitude < 7 then
-				saga.nota = "Ar! A abertura é obra de uma Gulmar, que faz o ninho no topo dos tapetes mais altos e mantém os buracos de respiração. No caminho, as Lagartas-Larva-de-Bolha mergulhavam para os sinos de seda: no túmulo verde, todo o ar precisa vir de cima."
+			if pl.pos.Y > -0.6 and H(pl.pos.X, pl.pos.Z) < -0.7 then   -- respirou: em qualquer abertura
+				if n and V(pl.pos.X - n.X, 0, pl.pos.Z - n.Z).Magnitude > 9 then
+					saga.nota = "Ar! Rafael abriu caminho até a superfície. Mais adiante, uma abertura quase perfeitamente circular: obra de uma Gulmar, que faz o ninho no topo dos tapetes mais altos e mantém os buracos de respiração. No túmulo verde, todo o ar precisa vir de cima."
+					return true
+				end
+				saga.nota = saga.nota or "Ar! A abertura é obra de uma Gulmar, que faz o ninho no topo dos tapetes mais altos e mantém os buracos de respiração. No caminho, as Lagartas-Larva-de-Bolha mergulhavam para os sinos de seda: no túmulo verde, todo o ar precisa vir de cima."
 				return true
 			end
 		end}
@@ -134,7 +139,7 @@ return function(K)
 		end}
 	caps[4] = {ep = "Episódio VII · A Maior Tartaruga", t = "O labirinto de raízes",
 		txt = "Rafael atravessa um labirinto de raízes pretas e roxas das Soberanas do Pântano. As gavinhas o prendem e ele não consegue nadar. As nadadeiras ainda têm as garras curvas dos ancestrais: com elas, ele rasteja pelo fundo, como a tartaruga-aligátor.",
-		obj = "Preso nas raízes, não dá para nadar: rasteje pelo fundo até a saída.",
+		obj = "Preso nas raízes, não dá para nadar: rasteje pelo fundo até sair do labirinto.",
 		comeca = function()
 			floracao(90)
 			local sb = soberanaFunda()
@@ -148,9 +153,13 @@ return function(K)
 		end,
 		atualizar = function()
 			local sb = saga.labirinto
-			saga.rasteja = sb and V(pl.pos.X - sb.X, 0, pl.pos.Z - sb.Z).Magnitude < 13
+			local dentro = sb and V(pl.pos.X - sb.X, 0, pl.pos.Z - sb.Z).Magnitude < 13
+			saga.rasteja = dentro
+			saga.inicio = saga.inicio or pl.pos
 			local s2 = saga.saida
-			if s2 and V(pl.pos.X - s2.X, 0, pl.pos.Z - s2.Z).Magnitude < 3 then
+			local andou = V(pl.pos.X - saga.inicio.X, 0, pl.pos.Z - saga.inicio.Z).Magnitude > 8
+			if (s2 and V(pl.pos.X - s2.X, 0, pl.pos.Z - s2.Z).Magnitude < 3) or (not dentro and andou) then
+				saga.inicio = nil
 				saga.rasteja = false
 				saga.nota = "Fora do labirinto. Paralelo real: a tartaruga-de-nariz-de-porco, que tem nadadeiras com garras. Mas alguma coisa grande se esconde sob as cortinas de raízes."
 				return true
@@ -220,7 +229,7 @@ return function(K)
 			local hp = chul.headPos
 			saga.limpaT = (saga.limpaT or 0) - dt
 			if hp and saga.limpaT <= 0 then saga.limpaT = 0.5 K.clearAround(hp.X, hp.Z, 8, 60) end   -- a titã e os Urfa abrem caminho
-			if pl.pos.Z > ZMAX - 24 then
+			if pl.pos.Z > ZMAX - 45 then
 				saga.chulAlvoZ = nil
 				saga.fim = true
 				saga.nota = "Águas abertas. Assim termina a Saga de Rafael: um predador de topo errante, que sobreviveu ao túmulo verde graças a quem nem sabia que ele estava lá."
@@ -280,7 +289,7 @@ return function(K)
 		i = clamp(i or 1, 1, #caps)
 		saga.ativa, saga.cap = true, i
 		saga.alcancado = math.max(saga.alcancado, i)
-		saga.preso, saga.rasteja, saga.chulAlvoZ, saga.glorm, saga.nota = false, false, nil, nil, nil
+		saga.preso, saga.rasteja, saga.chulAlvoZ, saga.glorm, saga.nota, saga.inicio = false, false, nil, nil, nil, nil
 		marcar(nil)
 		K.salvar()
 		mostrarCartao(i, function()

@@ -33,7 +33,8 @@ mostram aonde ir. Morrer recomeça o capítulo, e o capítulo alcançado fica sa
 6. **Preso**: enroscado nas gavinhas junto a uma pedra lisa, sem ar; a Chulnogroth chega e o solta.
 7. **Engenheiros do ecossistema**: seguir a Chulnogroth e os Urfa rio abaixo, até as águas abertas.
 
-O código fica em `roblox/src/client/Kappa/Saga.lua` (Roblox) e no bloco "Modo Saga" de `web/index.html`.
+O capítulo passa assim que o objetivo é cumprido, mesmo longe do ponto marcado (respirar em qualquer
+abertura, sair do labirinto por qualquer lado). O código fica em `roblox/src/client/Kappa/Saga.lua` (Roblox) e no bloco "Modo Saga" de `web/index.html`.
 
 ## Roblox: gerar e publicar
 
@@ -49,6 +50,10 @@ O terreno é gerado pelo servidor (`src/server/Terreno.server.lua`); todo o rest
 esculpidos, animações e colisões), `Provisorios.lua` (corpos simples até os modelos chegarem) e
 `Textos.lua` (o caderno de campo). O `build.py` põe cada pasta `src/client/<Nome>/` como ModuleScripts
 dentro do LocalScript `<Nome>`. A chave de API nunca vai para o repositório.
+
+**Desempenho.** O cenário parado (plantas, pedras, modelos da loja) fica em blocos de 32 m, e o que está
+a mais de ~130 m da câmera sai do mundo até ela se aproximar. Os modelos mais pesados (Chulnogroth,
+Nohu, Glorm) são gerados com metade dos triângulos (`KAPPA_DETALHE=0.5 python modelos/gerar_X.py`).
 
 **Teste antes de publicar.** `tools/testar.py` roda o cliente no interpretador `luau`
 ([luau-lang/luau](https://github.com/luau-lang/luau/releases)), sobre um Roblox simulado
@@ -105,20 +110,21 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Rafael (Ossipteroth) | 132329658813849 | ~74 mil |
 | Grande Tambor-mordedor (pernas em coxa + canela) | 136181930550215 | ~77 mil |
 | Gulmar (pescoço e cabeça articulados; filhotes usam o mesmo modelo a 35%) | 91389887040236 | ~53 mil |
-| Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, bico em gancho com o bico inferior encaixado, patas com joelho; afunda a cabeça quando as Mariposas-lança atacam) | 99914574822932 | ~147 mil |
+| Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, bico em gancho com o bico inferior encaixado, patas com joelho; afunda a cabeça quando as Mariposas-lança atacam) | 75665298984427 | ~74 mil |
 | Thrells (quatro espécies na mesma escultura: cobre, ferroso, patinado e esmeralda; remos, patas e abdômen animados) | 79052198141408 | ~12 mil cada |
 | Broadthrell (escudo com três olhos, três pares de remos em onda, franjas, abdômen e cauda bifurcada) | 111340987548839 | ~29 mil |
 | Urfa (pelagens cinza e bege; espinhos dos ombros só nos adultos; pernas com joelho, pescoço, cabeça, mandíbula e cauda em dois segmentos) | 96601893167552 | ~55 mil por pelagem |
 | Asa-de-Espada (asas em espada articuladas na base, abdômen, antenas com clava) | 119377688034246 | ~30 mil |
 | Cúpula-do-lodo (domo, antenas em chicote, oito patas de cada lado que remam em onda, cauda com cercos; anda, pasta e se fecha) | 112289694610841 | ~28 mil |
 | Soberana do Pântano (procedural: raízes em labirinto, caule com arcos, folhas em pares, buquês de florzinhas, flor-coroa, vagens, folhas flutuantes) | 83606086239502 | ~48 mil |
-| Nohu (macho com jardim e cortina procedurais, pescoço, cabeça de olhos saltados, nadadeiras serrilhadas; fêmea de pescoço de cobra) | 78741637891778 | ~95 mil (os dois) |
+| Nohu (macho com jardim e cortina procedurais, pescoço, cabeça de olhos saltados, nadadeiras serrilhadas; fêmea de pescoço de cobra) | 105306358637029 | ~62 mil (os dois) |
 | Jacinto-Palácio (procedural: torre de 64 folhas, espiga de 110 flores, hastes laterais, bocas de ninho, boias, raízes plumosas; 3,15 m acima da água) | 89371863232933 | ~28 mil |
 | Mariposa-lança (corpo esculpido, pernas articuladas, asas abertas que se dobram ao pousar) | 121795574959430 | ~4,5 mil |
 | Blundrith (14 segmentos que seguem a trilha da cabeça, pernas em onda, cauda que se ergue e sifão; cores mais escuras) | 108916333070025 | ~36 mil |
-| Glorm (bico em gancho e bico inferior que abre por baixo dele, patas curtas de hipopótamo com joelho, cauda) | 110220222925331 | ~90 mil |
+| Glorm (bico em gancho e bico inferior que abre por baixo dele, patas curtas de hipopótamo com joelho, cauda) | 129559429487596 | ~45 mil |
 | Taboa lenhosa (tronco com raízes-escora, folhas em fita, espigas; `gerar_lenhosos.py`) | 79106958660802 | ~6 mil |
 | Junco lenhoso (tronco, folhas, coroa de hastes com plumas de sementes; `gerar_lenhosos.py`) | 115824692733149 | ~7 mil |
+| Carcaças do túmulo verde (Cúpula virada, Triops desmontando, casco velho com costelas; `gerar_carcacas.py`) | 133758280010516 | ~27 mil |
 | Lagarta-Larva-de-Bolha (sino de mergulho translúcido, trama de seda, lagarta de penugem; `gerar_lagarta.py`) | 136755265112167 | ~9 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo

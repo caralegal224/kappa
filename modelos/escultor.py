@@ -5,6 +5,8 @@ Formas simples (elipsoides, cápsulas que afinam, cones) são fundidas com uniõ
 como argila, e a superfície é extraída com marching cubes. Depois a malha é simplificada,
 pintada por vértice e exportada em .glb (glTF binário), formato aceito pelo Roblox.
 """
+import os
+
 import numpy as np
 import trimesh
 from scipy import ndimage
@@ -96,6 +98,8 @@ def esculpir(sdf, lo, hi, voxel, alvo_tris=None):
     vol = sdf(P)
     verts, faces, _, _ = measure.marching_cubes(vol, level=0.0, spacing=(voxel, voxel, voxel))
     verts += lo
+    if alvo_tris:   # KAPPA_DETALHE=0.5 gera os modelos com metade dos triângulos (mais leves no celular)
+        alvo_tris = int(alvo_tris * float(os.environ.get("KAPPA_DETALHE", "1")))
     if alvo_tris and fast_simplification is not None and len(faces) > alvo_tris:
         verts, faces = fast_simplification.simplify(verts.astype(np.float32), faces.astype(np.int32),
                                                     target_reduction=1 - alvo_tris / len(faces))
