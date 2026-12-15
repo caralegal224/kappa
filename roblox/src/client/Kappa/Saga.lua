@@ -1,4 +1,4 @@
--- Kappa — Modo Saga: os Episódios VI e VII da Saga de Rafael, em capítulos curtos com objetivo.
+-- Kappa — Modo Saga: a Saga de Rafael (Episódios II, III, VI e VII), em capítulos curtos com objetivo.
 -- Cada capítulo começa com um cartão (título, o que o dossiê conta) e coloca o Rafael num lugar e numa
 -- fase do rio; um marcador de luz e a distância no topo da tela mostram aonde ir. Morrer recomeça o
 -- capítulo. O progresso (capítulo alcançado e se a saga foi concluída) vai no salvamento.
@@ -6,6 +6,7 @@
 return function(K)
 	local V, S, W, R, clamp, H, chao, cxAt, hwAt = K.V, K.S, K.W, K.R, K.clamp, K.H, K.chao, K.cxAt, K.hwAt
 	local pl, chul, gulmars, glorms, soberanasPos = K.pl, K.chul, K.gulmars, K.glorms, K.soberanasPos
+	local tambores, cupulas, schools, nohus = K.tambores, K.cupulas, K.schools, K.nohus
 	local frame, label, button, corner = K.frame, K.label, K.button, K.corner
 	local ZMAX = K.ZMAX
 
@@ -70,6 +71,13 @@ return function(K)
 		K.setFaseT(t or 80)
 		K.setBloom(0.92)   -- o tapete já fechado, sem esperar ele crescer
 	end
+	local function rioAberto(t)   -- a correnteza arrasta as plantas e mantém a água aberta
+		K.setFase(1)
+		K.setFaseT(t or 30)
+		K.setBloom(0)
+	end
+	local function plano(p) return V(p.X, 0, p.Z) end
+	local function dist(a, b) return V(a.X - b.X, 0, a.Z - b.Z).Magnitude end
 	local function soberanaFunda()
 		local melhor, md = nil, -1
 		for _, p in ipairs(soberanasPos) do
@@ -81,7 +89,155 @@ return function(K)
 
 	-- ---------------------------------------------------------------- os capítulos
 	local caps = {}
-	caps[1] = {ep = "Episódio VI · Rastro de Morte", t = "Faminto",
+	-- ---------------------------------------------------------------- Episódio II: Bico & Garras
+	caps[#caps + 1] = {ep = "Episódio II · Bico & Garras", t = "A curva do rio",
+		txt = "Rafael nasceu na curva do rio e passou ali toda a sua curta vida. É um Ossipteroth ainda não adulto: mais de 4 m, quase uma tonelada, com uma cabeça colossal e um bico como um par duplo de alicates. A correnteza arrasta as plantas e mantém a água aberta: escura, turva e viva.",
+		obj = "Esta curva do rio é de Rafael. Cace uma presa blindada: uma Cúpula-do-lodo.",
+		comeca = function()
+			rioAberto(20)
+			local p = ponto(-345, 0, -3)
+			colocar(p, 0)
+			-- uma Cúpula-do-lodo no leito, um pouco à frente
+			local c = cupulas[1]
+			if c then
+				local q = ponto(-325, 0.2, -3.5)
+				c.alive, c.respawn, c.hp = true, 0, 2
+				c.pos = V(q.X, H(q.X, q.Z), q.Z)
+				saga.presa = c
+			end
+		end,
+		atualizar = function()
+			if saga.presa and saga.presa.alive then marcar(saga.presa.pos) end
+		end,
+		evento = function(tipo, e)
+			if tipo == "come" and e.sp == "cupula" then
+				saga.nota = "Presa blindada esmagada. É para isso que serve o bico: conforme as presas blindadas cresciam, a linhagem do Ossipteroth cresceu junto. A mordida dele é mais forte que a do crocodilo-de-água-salgada."
+				return true
+			end
+		end}
+	caps[#caps + 1] = {ep = "Episódio II · Bico & Garras", t = "Em terra",
+		txt = "O Ossipteroth passa a maior parte do tempo na água, mas sai à terra para se aquecer e digerir. Em terra, só consegue se arrastar pela lama. Na margem desta curva vive um bando de Grandes Tambores-mordedores, onívoros do tamanho de um urso-negro, com garras enormes.",
+		obj = "Suba à margem e aqueça-se ao sol.",
+		comeca = function()
+			rioAberto(40)
+			local tb = tambores[1]
+			local z = tb and tb.home.Z or -380
+			local lado = (tb and tb.home.X > cxAt(z)) and 1 or -1
+			local x = cxAt(z) + lado * (hwAt(z) - 4)
+			colocar(V(x, math.max(chao(x, z) + 0.75, -1.2), z), (lado > 0) and math.pi / 2 or -math.pi / 2)
+			saga.emTerra = 0
+			marcar(V(cxAt(z) + lado * (hwAt(z) + 4), 0, z))
+		end,
+		atualizar = function(dt)
+			if pl.mode == "terra" then saga.emTerra = (saga.emTerra or 0) + dt end
+			local perto = false
+			for _, tb in ipairs(tambores) do if tb.alive and dist(tb.pos, pl.pos) < 7 then perto = true end end
+			if (saga.emTerra or 0) > 9 or (perto and (saga.emTerra or 0) > 1) then
+				saga.nota = "Em terra para se aquecer, Rafael é confrontado por uma Tambor-mordedora. Depois, por várias. Uma mãe sozinha raramente o enfrentaria; em bando, e em terra, elas levam vantagem."
+				return true
+			end
+		end}
+	caps[#caps + 1] = {ep = "Episódio II · Bico & Garras", t = "Cercado",
+		txt = "Na água, Rafael as mataria com facilidade. Em terra, rápidas e agressivas, as Tambor-mordedoras levam vantagem. As mães formam bandos fluidos e oportunistas, que atacam em grupo, como gaivotas. Rafael está ferido e cercado.",
+		obj = "Ferido e cercado: arraste-se de volta para a água funda.",
+		comeca = function()
+			rioAberto(50)
+			local tb = tambores[1]
+			local z = tb and tb.home.Z or -380
+			local lado = (tb and tb.home.X > cxAt(z)) and 1 or -1
+			local x = cxAt(z) + lado * (hwAt(z) + 3)
+			colocar(V(x, chao(x, z) + 0.5, z), (lado > 0) and -math.pi / 2 or math.pi / 2)
+			pl.vida = 62
+			-- o bando em volta, já perto
+			local k = 0
+			for _, t2 in ipairs(tambores) do
+				if t2.home == (tb and tb.home) then
+					k = k + 1
+					local a = k * 2.1 + 0.4
+					local p = V(x + lado * (2.5 + math.cos(a) * 1.5), 0, z + math.sin(a) * 3.5)
+					t2.pos = V(p.X, chao(p.X, p.Z), p.Z)
+					t2.flee, t2.cool, t2.hp, t2.alive = 0, 0.8 + k * 0.4, 30, true
+				end
+			end
+			marcar(V(cxAt(z) + lado * (hwAt(z) * 0.55), 0, z))
+		end,
+		atualizar = function()
+			if pl.mode == "agua" and H(pl.pos.X, pl.pos.Z) < -2.2 then
+				saga.nota = "Ferido, Rafael foge. O bando segue o rastro dele por quilômetros pela margem e o impede de voltar à terra. É hora de encontrar um novo lar.\n\nFim do Episódio II."
+				return true
+			end
+		end}
+	-- ---------------------------------------------------------------- Episódio III: As Tartarugas-Ilha
+	caps[#caps + 1] = {ep = "Episódio III · As Tartarugas-Ilha", t = "Três dias depois",
+		txt = "Três dias depois do exílio, os ferimentos foram leves e Rafael se recupera bem. Ele chega a um trecho largo e lento do rio, de água cheia de sedimento. Rafael é excepcionalmente curioso para uma tartaruga: seus ancestrais perseguiam presas ativamente.",
+		obj = "Rafael está curioso. Persiga um cardume de Thrells.",
+		comeca = function()
+			rioAberto(60)
+			local alvoN = nohus[2] or nohus[1]
+			local z = alvoN and alvoN.pos.Z - 30 or -160
+			colocar(ponto(z, 0, -3), 0)
+			local sc = schools[1]
+			if sc then
+				local q = ponto(z + 18, 0.15, -3)
+				sc.c = V(q.X, -1.8, q.Z)
+				sc.tgt = V(q.X, -1.8, q.Z + 10)
+				for _, f in ipairs(sc.fish) do f.alive = true f.respawn = 0 end
+				saga.cardume = sc
+			end
+		end,
+		atualizar = function()
+			local sc = saga.cardume
+			if sc then
+				marcar(sc.c)
+				for _, f in ipairs(sc.fish) do
+					if f.alive and f.pos and (f.pos - pl.pos).Magnitude < 3.2 then
+						saga.nota = "Os Thrells se espalham num clarão de cobre e ferro: o brilho vem de cristais microscópicos na carapaça, e confunde predadores como o reflexo dos peixes prateados. Rafael os ataca sem intenção predatória real. Talvez esteja brincando."
+						return true
+					end
+				end
+			end
+		end,
+		evento = function(tipo, e)
+			if tipo == "come" and e.sp == "threll" then
+				saga.nota = "Um Threll, pequeno demais para matar a fome de um Ossipteroth. Rafael os persegue sem intenção predatória real. Talvez esteja brincando."
+				return true
+			end
+		end}
+	caps[#caps + 1] = {ep = "Episódio III · As Tartarugas-Ilha", t = "A ilha viva",
+		txt = "Entre os Thrells passa um estranho caçador de pescoço de cobra, ágil, atrás das presas pequenas e velozes. Rafael o segue. Logo à frente, algo do tamanho de um barco flutua quase submerso, com um jardim de orquídeas no casco.",
+		obj = "Siga o caçador de pescoço de cobra.",
+		comeca = function()
+			rioAberto(70)
+			local femea, macho = nil, nil
+			for _, e in ipairs(nohus) do
+				if not e.macho and e.par == (nohus[3] or nohus[1]) then femea, macho = e, e.par end
+			end
+			femea = femea or nohus[2]
+			macho = macho or nohus[1]
+			saga.femea, saga.macho, saga.seguiu, saga.etapa = femea, macho, 0, 1
+			colocar(ponto(macho.pos.Z - 28, 0.2, -3), 0)
+			femea.pos = V(pl.pos.X + 3, -1.6, pl.pos.Z + 8)
+		end,
+		atualizar = function(dt)
+			local f, m = saga.femea, saga.macho
+			if not (f and m) then return end
+			if saga.etapa == 1 then
+				marcar(f.pos)
+				if (f.pos - pl.pos).Magnitude < 11 then saga.seguiu = saga.seguiu + dt end
+				if saga.seguiu > 8 then
+					saga.etapa = 2
+					K.toast("O caçador é uma fêmea de Nohu: pequena e ágil, com até 2 m. E o parceiro dela está logo ali.", 6)
+					saga.objTexto = "Aproxime-se do macho de Nohu: a ilha viva."
+				end
+			else
+				marcar(m.pos)
+				if dist(m.pos, pl.pos) < 15 then
+					saga.nota = "Um macho de Nohu, até 5 toneladas: um ecossistema inteiro sobre e sob o corpo, com orquídeas no casco e Thrells na cortina de plantas. As fêmeas têm o tamanho ideal para serem presas de Rafael, mas, com os machos enormes por perto, ele não arrisca. As presas protegidas, ele não alcança; as desprotegidas são rápidas e pequenas demais. O lugar não serve: Rafael terá que procurar um novo lar.\n\nFim do Episódio III."
+					return true
+				end
+			end
+		end}
+	caps[#caps + 1] = {ep = "Episódio VI · Rastro de Morte", t = "Faminto",
 		txt = "Desde que foi expulso de casa, Rafael teve pouco sucesso na caça: quase duas semanas sem uma refeição de verdade. No calor de Kappa, o metabolismo acelerado cobra caro. O rio estreita, a correnteza para e a luz some: as plantas se fecham acima dele.",
 		obj = "Rafael está faminto. Encontre uma presa e coma.",
 		comeca = function()
@@ -99,7 +255,7 @@ return function(K)
 				return true
 			end
 		end}
-	caps[2] = {ep = "Episódio VI · Rastro de Morte", t = "Quase afogado",
+	caps[#caps + 1] = {ep = "Episódio VI · Rastro de Morte", t = "Quase afogado",
 		txt = "O mesmo metabolismo acelerado encurta o tempo que um réptil aguenta submerso. O tapete fechou a superfície e o fôlego está acabando. Algumas centenas de metros adiante há uma abertura quase perfeitamente circular. Não pode ser natural.",
 		obj = "O fôlego está acabando. Ache uma abertura no tapete e respire.",
 		comeca = function()
@@ -121,7 +277,7 @@ return function(K)
 				return true
 			end
 		end}
-	caps[3] = {ep = "Episódio VI · Rastro de Morte", t = "O ataque",
+	caps[#caps + 1] = {ep = "Episódio VI · Rastro de Morte", t = "O ataque",
 		txt = "As toxinas da água protegem as Gulmares dos predadores. Da maioria deles. Quando a Gulmar está no alto do tapete, fica vulnerável. Mas é uma atitude perigosa: ela acumula toxinas no fígado e no intestino. Basta morder o ponto errado.",
 		obj = "Ataque a Gulmar no alto do tapete, rompendo-o por baixo.",
 		comeca = function()
@@ -137,7 +293,7 @@ return function(K)
 				return true
 			end
 		end}
-	caps[4] = {ep = "Episódio VII · A Maior Tartaruga", t = "O labirinto de raízes",
+	caps[#caps + 1] = {ep = "Episódio VII · A Maior Tartaruga", t = "O labirinto de raízes",
 		txt = "Rafael atravessa um labirinto de raízes pretas e roxas das Soberanas do Pântano. As gavinhas o prendem e ele não consegue nadar. As nadadeiras ainda têm as garras curvas dos ancestrais: com elas, ele rasteja pelo fundo, como a tartaruga-aligátor.",
 		obj = "Preso nas raízes, não dá para nadar: rasteje pelo fundo até sair do labirinto.",
 		comeca = function()
@@ -165,7 +321,7 @@ return function(K)
 				return true
 			end
 		end}
-	caps[5] = {ep = "Episódio VII · A Maior Tartaruga", t = "Perto demais",
+	caps[#caps + 1] = {ep = "Episódio VII · A Maior Tartaruga", t = "Perto demais",
 		txt = "O Glorm, o maior dos carniceiros, se esconde sob as cortinas de raízes. Quase do tamanho do Rafael, meia tonelada mais pesado, peito largo e patas de hipopótamo. Sempre curioso, Rafael chega perto demais.",
 		obj = "Aproxime-se do Glorm e morda-o.",
 		comeca = function()
@@ -187,7 +343,7 @@ return function(K)
 				return true
 			end
 		end}
-	caps[6] = {ep = "Episódio VII · A Maior Tartaruga", t = "Preso",
+	caps[#caps + 1] = {ep = "Episódio VII · A Maior Tartaruga", t = "Preso",
 		txt = "Quanto mais se debate, mais se enrosca. A luta esgotou o oxigênio e não há nenhuma abertura à vista. Rafael corre sério risco de se afogar. Algo enorme se aproxima pelo leito.",
 		obj = "Preso nas gavinhas. Debater-se gasta fôlego: espere.",
 		comeca = function()
@@ -214,7 +370,7 @@ return function(K)
 				return true
 			end
 		end}
-	caps[7] = {ep = "Episódio VII · A Maior Tartaruga", t = "Engenheiros do ecossistema",
+	caps[#caps + 1] = {ep = "Episódio VII · A Maior Tartaruga", t = "Engenheiros do ecossistema",
 		txt = "Com comida suficiente, um grupo de Chulnogroths e Urfas limpa toda uma seção do rio, desfazendo o emaranhado de aguapé e dando uma chance a outras formas de vida. E, não menos importante, abre uma rota de fuga para um predador de topo errante.",
 		obj = "Siga a Chulnogroth e os Urfa rio abaixo, até as águas abertas.",
 		comeca = function()
@@ -291,6 +447,7 @@ return function(K)
 		saga.ativa, saga.cap = true, i
 		saga.alcancado = math.max(saga.alcancado, i)
 		saga.preso, saga.rasteja, saga.chulAlvoZ, saga.glorm, saga.nota, saga.inicio = false, false, nil, nil, nil, nil
+		saga.presa, saga.cardume, saga.femea, saga.macho, saga.etapa, saga.emTerra, saga.objTexto = nil, nil, nil, nil, nil, nil, nil
 		marcar(nil)
 		K.salvar()
 		mostrarCartao(i, function()
@@ -313,7 +470,7 @@ return function(K)
 	function saga.atualizar(dt)
 		if not saga.ativa or K.getState() ~= "jogo" then return end
 		local c = caps[saga.cap]
-		local txt = c.obj
+		local txt = saga.objTexto or c.obj
 		if saga.alvo then
 			local d = V(saga.alvo.X - pl.pos.X, 0, saga.alvo.Z - pl.pos.Z).Magnitude
 			txt = txt .. string.format("  (%d m)", math.floor(d + 0.5))
@@ -350,10 +507,12 @@ return function(K)
 		end
 		return nx, ny, nz
 	end
-	function saga.progresso() return {cap = saga.alcancado, fim = saga.fim} end
+	function saga.progresso() return {cap = saga.alcancado, fim = saga.fim, v = 2} end
 	function saga.carregar(d)
 		if type(d) ~= "table" then return end
-		saga.alcancado = clamp(math.floor(tonumber(d.cap) or 1), 1, #caps)
+		local cap = math.floor(tonumber(d.cap) or 1)
+		if d.v ~= 2 and (cap > 1 or d.fim == true) then cap = cap + 5 end   -- salvamento de antes dos Episódios II e III
+		saga.alcancado = clamp(cap, 1, #caps)
 		saga.fim = d.fim == true
 	end
 	-- o botão da tela inicial: continua do capítulo alcançado (ou recomeça, depois do fim)

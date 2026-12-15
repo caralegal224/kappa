@@ -19,19 +19,31 @@ O mesmo protótipo existe em duas versões, para comparar qual segue adiante:
 - **Espécies**: Thrells, Broadthrell, Cúpula-do-lodo, Gulmar (com buracos de respiração e filhotes), Grande Tambor-mordedor (bandos em terra), Asa-de-Espada, Chulnogroth (abre clareiras no tapete), Soberana do Pântano, Lírio-Lança.
 - **Modo foto** e **caderno de campo** com os textos do dossiê.
 
-## Modo Saga (Episódios VI e VII)
+## Modo Saga (Episódios II, III, VI e VII)
 
-Na tela inicial, **Modo Saga** conta a reta final da Saga de Rafael em sete capítulos curtos, cada um
+Na tela inicial, **Modo Saga** conta a Saga de Rafael em doze capítulos curtos, cada um
 com um cartão (o que o dossiê conta) e um objetivo; uma coluna de luz e a distância no topo da tela
 mostram aonde ir. Morrer recomeça o capítulo, e o capítulo alcançado fica salvo.
 
-1. **Faminto**: quase duas semanas sem comer; a presa fácil é uma armadilha de flores.
-2. **Quase afogado**: o tapete fechou a superfície; chegar à abertura circular da Gulmar.
-3. **O ataque**: romper o tapete por baixo e agarrar a Gulmar no alto da vegetação.
-4. **O labirinto de raízes**: preso nas raízes da Soberana, o Rafael só rasteja pelo fundo.
-5. **Perto demais**: o Glorm se esconde sob as cortinas de raízes.
-6. **Preso**: enroscado nas gavinhas junto a uma pedra lisa, sem ar; a Chulnogroth chega e o solta.
-7. **Engenheiros do ecossistema**: seguir a Chulnogroth e os Urfa rio abaixo, até as águas abertas.
+Episódio II, Bico & Garras:
+1. **A curva do rio**: o Rafael na sua curva; caçar uma presa blindada (Cúpula-do-lodo).
+2. **Em terra**: subir à margem para se aquecer, até as Tambor-mordedoras chegarem.
+3. **Cercado**: ferido e cercado pelo bando, arrastar-se de volta à água funda.
+
+Episódio III, As Tartarugas-Ilha:
+4. **Três dias depois**: no trecho largo e lento, perseguir um cardume de Thrells (por curiosidade).
+5. **A ilha viva**: seguir o caçador de pescoço de cobra (a fêmea do Nohu) e chegar ao macho.
+
+Episódio VI, Rastro de Morte:
+6. **Faminto**: quase duas semanas sem comer; a presa fácil é uma armadilha de flores.
+7. **Quase afogado**: o tapete fechou a superfície; achar uma abertura e respirar.
+8. **O ataque**: romper o tapete por baixo e agarrar a Gulmar no alto da vegetação.
+
+Episódio VII, A Maior Tartaruga:
+9. **O labirinto de raízes**: preso nas raízes da Soberana, o Rafael só rasteja pelo fundo.
+10. **Perto demais**: o Glorm se esconde sob as cortinas de raízes.
+11. **Preso**: enroscado nas gavinhas junto a uma pedra lisa, sem ar; a Chulnogroth chega e o solta.
+12. **Engenheiros do ecossistema**: seguir a Chulnogroth e os Urfa rio abaixo, até as águas abertas.
 
 O capítulo passa assim que o objetivo é cumprido, mesmo longe do ponto marcado (respirar em qualquer
 abertura, sair do labirinto por qualquer lado). O código fica em `roblox/src/client/Kappa/Saga.lua` (Roblox) e no bloco "Modo Saga" de `web/index.html`.

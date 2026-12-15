@@ -1853,6 +1853,7 @@ end
 pTitle.MouseButton1Click:Connect(toTitle)
 rig.saga = require(script:WaitForChild("Saga"))({V = V, S = S, W = W, R = R, clamp = clamp, H = H, chao = chao, cxAt = cxAt, hwAt = hwAt,
 	pl = pl, chul = chul, gulmars = gulmars, glorms = rig.glorms, soberanasPos = soberanasPos, ZMAX = ZMAX,
+	tambores = tambores, cupulas = cupulas, schools = schools, nohus = nohus, toast = toast,
 	frame = frame, label = label, button = button, corner = corner, overlay = overlay, PANEL = PANEL, MOSS = MOSS, COPPER = COPPER,
 	hud = hud, titleO = titleO, world = world, clearAround = clearAround, startGame = startGame, toTitle = toTitle,
 	salvar = function() salvar(false) end, setFase = setFase, setFaseT = function(v) faseT = v end, setBloom = function(v) bloom = v end,

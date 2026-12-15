@@ -331,7 +331,7 @@ local function limpo(d)
 	-- Modo Saga: o capítulo alcançado e se a saga já foi concluída
 	if type(d.saga) == "table" then
 		local cap = tonumber(d.saga.cap)
-		out.saga = {cap = cap and math.clamp(math.floor(cap), 1, 20) or 1, fim = d.saga.fim == true}
+		out.saga = {cap = cap and math.clamp(math.floor(cap), 1, 20) or 1, fim = d.saga.fim == true, v = tonumber(d.saga.v)}
 	end
 	return out
 end

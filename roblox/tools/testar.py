@@ -133,7 +133,8 @@ do
 	end
 	-- capítulo 6: o Rafael fica preso até a Chulnogroth chegar e o soltar
 	SIM.clicar("Tela inicial") SIM.rodar(0.5)
-	saga.iniciar(6) SIM.rodar(0.5) SIM.clicar("Começar")
+	local function capDe(t) for i, c in ipairs(saga.caps) do if c.t == t then return i end end error("capítulo " .. t .. " não existe") end
+	saga.iniciar(capDe("Preso")) SIM.rodar(0.5) SIM.clicar("Começar")
 	K.pl.ar = 100
 	local solto = false
 	for _ = 1, 120 do
@@ -144,7 +145,7 @@ do
 	assert(solto, "capítulo 6: a Chulnogroth não chegou até o Rafael em 60 s")
 	relatorio("saga: a Chulnogroth solta o Rafael")
 	SIM.rodar(2) assert(SIM.clicar("Próximo capítulo"), "capítulo 6 terminou sem o cartão de fim")
-	SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(2, 1 / 20) relatorio("saga: capítulo 7 depois do 6")
+	SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(2, 1 / 20) relatorio("saga: o capítulo seguinte ao Preso")
 	-- capítulo 7 até o fim: o Rafael chega às águas abertas
 	K.pl.pos = SIM.Vector3.new(K.pl.pos.X, -1, saga.fimZ + 2)
 	SIM.rodar(1, 1 / 20)
@@ -152,11 +153,29 @@ do
 	SIM.rodar(1) relatorio("saga: fim")
 	assert(saga.fim and not saga.ativa, "a saga não ficou concluída")
 	-- capítulo 2: respirar na abertura da Gulmar conclui
-	saga.iniciar(2) SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(1, 1 / 20)
+	saga.iniciar(capDe("Quase afogado")) SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(1, 1 / 20)
 	K.pl.pos = SIM.Vector3.new(saga.ninho.X, -0.4, saga.ninho.Z)
 	SIM.rodar(1, 1 / 20)
 	assert(SIM.clicar("Próximo capítulo"), "capítulo 2 não terminou ao respirar na abertura")
-	SIM.rodar(0.5) relatorio("saga: capítulo 2 concluído")
+	SIM.rodar(0.5) relatorio("saga: Quase afogado concluído")
+	-- Episódio II: cercado em terra, o Rafael volta para a água funda
+	saga.iniciar(capDe("Cercado")) SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(2, 1 / 20)
+	local agua = saga.alvo
+	K.pl.pos = SIM.Vector3.new(agua.X, -2.5, agua.Z)
+	SIM.rodar(1, 1 / 20)
+	assert(SIM.clicar("Próximo capítulo"), "Cercado não terminou ao voltar para a água funda")
+	SIM.rodar(0.5) relatorio("saga: Cercado concluído")
+	-- Episódio III: seguir a fêmea de Nohu e chegar ao macho
+	saga.iniciar(capDe("A ilha viva")) SIM.rodar(0.5) SIM.clicar("Começar")
+	local fim3 = false
+	for _ = 1, 80 do
+		SIM.rodar(0.25, 1 / 20)
+		local alvo = (saga.etapa == 1) and saga.femea.pos or saga.macho.pos
+		K.pl.pos = SIM.Vector3.new(alvo.X + 4, -1.5, alvo.Z - 4)
+		if SIM.clicar("Próximo capítulo") then fim3 = true break end
+	end
+	assert(fim3, "A ilha viva não terminou ao seguir a fêmea e chegar ao macho")
+	relatorio("saga: A ilha viva concluída")
 	SIM.clicar("Tela inicial") SIM.rodar(0.5)
 end
 if SIM.clicar("Modo observador") then SIM.rodar(10, 1 / 20) relatorio("modo observador") SIM.clicar("Voltar a ser Rafael") SIM.rodar(3, 1 / 20) relatorio("de volta ao Rafael") end

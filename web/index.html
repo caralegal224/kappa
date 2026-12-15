@@ -1489,12 +1489,13 @@ function atualizarLagartas(dt,t){lagartas.forEach(e=>{
 // Capítulos curtos com objetivo. Cada um começa com um cartão e coloca o Rafael num lugar e numa fase;
 // uma coluna de luz e a distância mostram aonde ir. Morrer recomeça o capítulo. O progresso fica salvo.
 const saga={ativa:false,cap:1,alcancado:1,fim:false};
-try{const d=JSON.parse(localStorage.getItem('kappa-saga')||'null');if(d){saga.alcancado=Math.max(1,Math.min(7,d.cap|0||1));saga.fim=!!d.fim;}}catch(e){}
-saga.salvar=()=>{try{localStorage.setItem('kappa-saga',JSON.stringify({cap:saga.alcancado,fim:saga.fim}));}catch(e){}};
+try{const d=JSON.parse(localStorage.getItem('kappa-saga')||'null');if(d){let c=d.cap|0||1;if(d.v!==2&&(c>1||d.fim))c+=5;saga.alcancado=Math.max(1,Math.min(12,c));saga.fim=!!d.fim;}}catch(e){}   // salvamento de antes dos Episódios II e III: +5
+saga.salvar=()=>{try{localStorage.setItem('kappa-saga',JSON.stringify({cap:saga.alcancado,fim:saga.fim,v:2}));}catch(e){}};
 const sagaMarca=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,30,8,1,true),new THREE.MeshBasicMaterial({color:0xffd678,transparent:true,opacity:.45,depthWrite:false}));sagaMarca.visible=false;scene.add(sagaMarca);
 function sagaMarcar(p){saga.alvo=p;sagaMarca.visible=!!p;if(p)sagaMarca.position.set(p.x,H(p.x,p.z)+15,p.z);}
 function sagaPonto(z,frac,prof){for(let i=0;i<30;i++){const zz=clamp(z+R(-4,4),-430,430),x=cxAt(zz)+frac*hwAt(zz)+R(-1.5,1.5);if(H(x,zz)<prof)return V(x,Math.max(H(x,zz)+1.2,-2.2),zz);frac*=.8;}return V(cxAt(z),-2,z);}
 function sagaColocar(p,yaw){pl.pos.copy(p);pl.yaw=yaw||0;}
+function sagaRioAberto(t){setFase(0);faseT=t;bloom=0;}   // a correnteza mantém a água aberta
 function sagaFloracao(t){setFase(2);faseT=t;bloom=.92;}   // o tapete já fechado
 function sagaSoberana(){let m=null,md=-1;soberanas.forEach(p=>{const h=H(p.x,p.z);if(h<-2.5&&Math.abs(p.z)<400&&-h>md){m=p;md=-h;}});return m||V(cxAt(90),H(cxAt(90),90),90);}
 let sagaEnfeite=null;
@@ -1505,6 +1506,41 @@ function sagaLabirinto(c){if(sagaEnfeite)scene.remove(sagaEnfeite);sagaEnfeite=n
 let sagaPedra=null;
 function sagaPedraLisa(p){if(sagaPedra)scene.remove(sagaPedra);sagaPedra=new THREE.Mesh(new THREE.DodecahedronGeometry(1.7,1),M(0x6a6a5e));sagaPedra.scale.set(1,.9,1.2);sagaPedra.position.set(p.x,H(p.x,p.z)+1.1,p.z);scene.add(sagaPedra);}
 saga.caps=[null,
+ // ---- Episódio II: Bico & Garras
+ {ep:'Episódio II · Bico & Garras',t:'A curva do rio',txt:'Rafael nasceu na curva do rio e passou ali toda a sua curta vida. É um Ossipteroth ainda não adulto: mais de 4 m, quase uma tonelada, com uma cabeça colossal e um bico como um par duplo de alicates. A correnteza arrasta as plantas e mantém a água aberta: escura, turva e viva.',
+  obj:'Esta curva do rio é de Rafael. Cace uma presa blindada: uma Cúpula-do-lodo.',
+  comeca(){sagaRioAberto(20);sagaColocar(sagaPonto(-345,0,-3),0);const c=cupulas[0];if(c){const q=sagaPonto(-325,.2,-3.5);c.alive=true;c.respawn=0;c.hp=2;c.pos=V(q.x,H(q.x,q.z),q.z);saga.presa=c;}},
+  atualizar(){if(saga.presa&&saga.presa.alive)sagaMarcar(saga.presa.pos);},
+  evento(tipo,e){if(tipo==='come'&&e.sp==='cupula'){saga.nota='Presa blindada esmagada. É para isso que serve o bico: conforme as presas blindadas cresciam, a linhagem do Ossipteroth cresceu junto. A mordida dele é mais forte que a do crocodilo-de-água-salgada.';return true;}}},
+ {ep:'Episódio II · Bico & Garras',t:'Em terra',txt:'O Ossipteroth passa a maior parte do tempo na água, mas sai à terra para se aquecer e digerir. Em terra, só consegue se arrastar pela lama. Na margem desta curva vive um bando de Grandes Tambores-mordedores, onívoros do tamanho de um urso-negro, com garras enormes.',
+  obj:'Suba à margem e aqueça-se ao sol.',
+  comeca(){sagaRioAberto(40);const tb=tambores[0],z=tb?tb.home.z:-380,lado=tb&&tb.home.x>cxAt(z)?1:-1,x=cxAt(z)+lado*(hwAt(z)-4);
+   sagaColocar(V(x,Math.max(H(x,z)+.75,-1.2),z),lado>0?Math.PI/2:-Math.PI/2);saga.emTerra=0;sagaMarcar(V(cxAt(z)+lado*(hwAt(z)+4),0,z));},
+  atualizar(dt){if(pl.mode==='terra')saga.emTerra+=dt;const perto=tambores.some(tb=>tb.alive&&Math.hypot(tb.pos.x-pl.pos.x,tb.pos.z-pl.pos.z)<7);
+   if(saga.emTerra>9||(perto&&saga.emTerra>1)){saga.nota='Em terra para se aquecer, Rafael é confrontado por uma Tambor-mordedora. Depois, por várias. Uma mãe sozinha raramente o enfrentaria; em bando, e em terra, elas levam vantagem.';return true;}}},
+ {ep:'Episódio II · Bico & Garras',t:'Cercado',txt:'Na água, Rafael as mataria com facilidade. Em terra, rápidas e agressivas, as Tambor-mordedoras levam vantagem. As mães formam bandos fluidos e oportunistas, que atacam em grupo, como gaivotas. Rafael está ferido e cercado.',
+  obj:'Ferido e cercado: arraste-se de volta para a água funda.',
+  comeca(){sagaRioAberto(50);const tb=tambores[0],z=tb?tb.home.z:-380,lado=tb&&tb.home.x>cxAt(z)?1:-1,x=cxAt(z)+lado*(hwAt(z)+3);
+   sagaColocar(V(x,H(x,z)+.5,z),lado>0?-Math.PI/2:Math.PI/2);pl.vida=62;let k=0;
+   tambores.forEach(t2=>{if(tb&&t2.home===tb.home){k++;const a=k*2.1+.4;const px=x+lado*(2.5+Math.cos(a)*1.5),pz=z+Math.sin(a)*3.5;t2.pos.set(px,H(px,pz),pz);t2.flee=0;t2.cool=.8+k*.4;t2.hp=30;t2.alive=true;}});
+   sagaMarcar(V(cxAt(z)+lado*hwAt(z)*.55,0,z));},
+  atualizar(){if(pl.mode==='agua'&&H(pl.pos.x,pl.pos.z)<-2.2){saga.nota='Ferido, Rafael foge. O bando segue o rastro dele por quilômetros pela margem e o impede de voltar à terra. É hora de encontrar um novo lar.\n\nFim do Episódio II.';return true;}}},
+ // ---- Episódio III: As Tartarugas-Ilha
+ {ep:'Episódio III · As Tartarugas-Ilha',t:'Três dias depois',txt:'Três dias depois do exílio, os ferimentos foram leves e Rafael se recupera bem. Ele chega a um trecho largo e lento do rio, de água cheia de sedimento. Rafael é excepcionalmente curioso para uma tartaruga: seus ancestrais perseguiam presas ativamente.',
+  obj:'Rafael está curioso. Persiga um cardume de Thrells.',
+  comeca(){sagaRioAberto(60);const n=nohus[2]||nohus[0],z=n?n.pos.z-30:-160;sagaColocar(sagaPonto(z,0,-3),0);const sc=schools[0];
+   if(sc){const q=sagaPonto(z+18,.15,-3);sc.c.set(q.x,-1.8,q.z);if(sc.tgt)sc.tgt.set(q.x,-1.8,q.z+10);sc.fish.forEach(f=>{f.alive=true;f.respawn=0;});saga.cardume=sc;}},
+  atualizar(){const sc=saga.cardume;if(!sc)return;sagaMarcar(sc.c);
+   if(sc.fish.some(f=>f.alive&&f.obj.position.distanceTo(pl.pos)<3.2)){saga.nota='Os Thrells se espalham num clarão de cobre e ferro: o brilho vem de cristais microscópicos na carapaça, e confunde predadores como o reflexo dos peixes prateados. Rafael os ataca sem intenção predatória real. Talvez esteja brincando.';return true;}},
+  evento(tipo,e){if(tipo==='come'&&e.sp==='threll'){saga.nota='Um Threll, pequeno demais para matar a fome de um Ossipteroth. Rafael os persegue sem intenção predatória real. Talvez esteja brincando.';return true;}}},
+ {ep:'Episódio III · As Tartarugas-Ilha',t:'A ilha viva',txt:'Entre os Thrells passa um estranho caçador de pescoço de cobra, ágil, atrás das presas pequenas e velozes. Rafael o segue. Logo à frente, algo do tamanho de um barco flutua quase submerso, com um jardim de orquídeas no casco.',
+  obj:'Siga o caçador de pescoço de cobra.',
+  comeca(){sagaRioAberto(70);const m=nohus[2]||nohus[0],f=nohus.find(e=>!e.macho&&e.par===m)||nohus[1];saga.femea=f;saga.macho=f.par||m;saga.seguiu=0;saga.etapa=1;
+   sagaColocar(sagaPonto(saga.macho.pos.z-28,.2,-3),0);f.pos.set(pl.pos.x+3,-1.6,pl.pos.z+8);},
+  atualizar(dt){const f=saga.femea,m=saga.macho;if(!f||!m)return;
+   if(saga.etapa===1){sagaMarcar(f.pos);if(f.pos.distanceTo(pl.pos)<11)saga.seguiu+=dt;
+    if(saga.seguiu>8){saga.etapa=2;toast('O caçador é uma fêmea de Nohu: pequena e ágil, com até 2 m. E o parceiro dela está logo ali.',6);saga.objTexto='Aproxime-se do macho de Nohu: a ilha viva.';}}
+   else{sagaMarcar(m.pos);if(Math.hypot(m.pos.x-pl.pos.x,m.pos.z-pl.pos.z)<15){saga.nota='Um macho de Nohu, até 5 toneladas: um ecossistema inteiro sobre e sob o corpo, com orquídeas no casco e Thrells na cortina de plantas. As fêmeas têm o tamanho ideal para serem presas de Rafael, mas, com os machos enormes por perto, ele não arrisca. As presas protegidas, ele não alcança; as desprotegidas são rápidas e pequenas demais. O lugar não serve: Rafael terá que procurar um novo lar.\n\nFim do Episódio III.';return true;}}}},
  {ep:'Episódio VI · Rastro de Morte',t:'Faminto',txt:'Desde que foi expulso de casa, Rafael teve pouco sucesso na caça: quase duas semanas sem uma refeição de verdade. No calor de Kappa, o metabolismo acelerado cobra caro. O rio estreita, a correnteza para e a luz some: as plantas se fecham acima dele.',
   obj:'Rafael está faminto. Encontre uma presa e coma.',
   comeca(){sagaFloracao(70);sagaColocar(sagaPonto(-285,-.3,-2.5),0);pl.fome=18;},
@@ -1543,11 +1579,11 @@ function sagaCartao(ep,tit,txt,ok,depois){$('sgEp').textContent=ep;$('sgTit').te
   ['title','dead','pause'].forEach(i=>$(i).classList.add('hide'));$('sagaCard').classList.remove('hide');state='cartaoSaga';}
 function sagaFimCap(i){const c=saga.caps[i],ultimo=i>=NCAPS;$('sagaObj').classList.add('hide');sagaMarcar(null);saga.alcancado=Math.max(saga.alcancado,Math.min(NCAPS,i+1));saga.salvar();
   sagaCartao(c.ep+'  ·  Capítulo '+i+' concluído',c.t,saga.nota||'',ultimo?'Fim da saga':'Próximo capítulo',()=>{if(ultimo){saga.ativa=false;saga.fim=true;saga.salvar();$('hud').classList.add('hide');$('title').classList.remove('hide');state='titulo';updTitle();}else saga.iniciar(i+1);});saga.nota=null;}
-saga.iniciar=i=>{i=clamp(i||1,1,NCAPS);saga.ativa=true;saga.cap=i;saga.alcancado=Math.max(saga.alcancado,i);saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;saga.glorm=null;saga.nota=null;saga.inicio=null;sagaMarcar(null);saga.salvar();
+saga.iniciar=i=>{i=clamp(i||1,1,NCAPS);saga.ativa=true;saga.cap=i;saga.alcancado=Math.max(saga.alcancado,i);saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;saga.glorm=null;saga.nota=null;saga.inicio=null;saga.presa=saga.cardume=saga.femea=saga.macho=saga.etapa=saga.objTexto=null;saga.emTerra=0;sagaMarcar(null);saga.salvar();
   const c=saga.caps[i];sagaCartao(c.ep+'  ·  Capítulo '+i+' de '+NCAPS,c.t,c.txt,'Começar',()=>{startGame(true,false);saga.ativa=true;saga.cap=i;c.comeca();$('sagaObj').textContent=c.obj;$('sagaObj').classList.remove('hide');state='jogo';});};
 saga.reiniciar=()=>saga.iniciar(saga.cap);
 saga.sair=()=>{saga.ativa=false;saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;$('sagaObj').classList.add('hide');sagaMarcar(null);};
-saga.atualizar=dt=>{if(!saga.ativa||state!=='jogo')return;const c=saga.caps[saga.cap];let txt=c.obj;
+saga.atualizar=dt=>{if(!saga.ativa||state!=='jogo')return;const c=saga.caps[saga.cap];let txt=saga.objTexto||c.obj;
   if(saga.alvo)txt+='  ('+Math.round(Math.hypot(saga.alvo.x-pl.pos.x,saga.alvo.z-pl.pos.z))+' m)';$('sagaObj').textContent=txt;
   if(c.atualizar&&c.atualizar(dt))sagaFimCap(saga.cap);};
 saga.evento=(tipo,e)=>{if(!saga.ativa||state!=='jogo')return;const c=saga.caps[saga.cap],i=saga.cap;if(c.evento&&c.evento(tipo,e)){$('sagaObj').classList.add('hide');sagaMarcar(null);setTimeout(()=>{if(saga.ativa&&saga.cap===i)sagaFimCap(i);},1200);}};
