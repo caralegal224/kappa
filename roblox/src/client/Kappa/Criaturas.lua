@@ -884,10 +884,10 @@ return function(K, rig)
 	-- As asas são achadas pelo nome (wing/asa); se não tiver, pelas peças visíveis afastadas do meio do
 	-- corpo (uma peça invisível grande, como uma caixa de colisão, não entra na medida); se o modelo for
 	-- uma malha com ossos, pelos ossos dos lados. Sem nada disso, o corpo inteiro tremula.
-	function rig.prepararBorboleta(m)
+	function rig.prepararBorboleta(m, tamanho)
 		local _, sz = m:GetBoundingBox()
 		local maior = math.max(sz.X, sz.Y, sz.Z)
-		if maior > 0.01 then m:ScaleTo(m:GetScale() * (1.0 * S) / maior) end
+		if maior > 0.01 then m:ScaleTo(m:GetScale() * ((tamanho or 1.0) * S) / maior) end
 		local vis, ossos = {}, {}
 		for _, d in ipairs(m:GetDescendants()) do
 			if d:IsA("BasePart") then
@@ -939,10 +939,41 @@ return function(K, rig)
 			b.pos = V(cxAt(b.zc), b.h, b.zc)
 			b.vel = V(0, 0, 0)
 		end
-		if not b.alvo or (b.alvo - b.pos).Magnitude < 2 then
-			local z = clamp(b.zc + R(-60, 60), -420, 420)
-			b.alvo = V(cxAt(z) + R(-22, 22), R(3, 12), z)
+		-- pousada no jardim do casco de um Nohu: fica com ele, abrindo e fechando as asas devagar
+		if b.pouso then
+			b.pousoT = b.pousoT - dt
+			local n = b.pouso
+			if n.cf and b.pousoT > 0 then
+				local cf = n.cf * CFrame.new(b.pousoRel) * CFrame.Angles(0, b.ph, 0)
+				b.m:PivotTo(cf * b.rel)
+				local ang = 0.55 + 0.5 * math.sin(tt0 * 1.4 + b.ph)
+				for _, w in ipairs(b.asas) do
+					local rot = b.eixoX and CFrame.Angles(0, 0, w[2] * ang) or CFrame.Angles(-w[2] * ang, 0, 0)
+					w[1].CFrame = cf * rot * w[3]
+				end
+				return
+			end
+			b.pouso = nil
+			b.pos = (n.cf and n.cf.Position / S or b.pos) + V(0, 1.5, 0)
+			b.alvo = nil
 		end
+		if not b.alvo or (b.alvo - b.pos).Magnitude < 2 then
+			if b.indoPousar then
+				b.pouso, b.pousoT, b.indoPousar = b.indoPousar, R(8, 18), nil
+				b.pousoRel = V(R(-1.6, 1.6), 1.05, R(-2, 2)) * S
+				return
+			end
+			local nohus = rig.nohus or {}
+			local n = nohus[math.random(1, math.max(1, #nohus))]
+			if n and n.macho and n.cf and math.random() < 0.35 and (n.pos - b.pos).Magnitude < 120 then
+				b.alvo = n.pos + V(0, 2.2, 0)
+				b.indoPousar = n
+			else
+				local z = clamp(b.zc + R(-60, 60), -420, 420)
+				b.alvo = V(cxAt(z) + R(-22, 22), R(3, 12), z)
+			end
+		end
+		if b.indoPousar and b.indoPousar.pos then b.alvo = b.indoPousar.pos + V(0, 2.2, 0) end
 		local d = b.alvo - b.pos
 		local zig = V(math.sin(tt0 * 1.7 + b.ph) * 0.8, math.sin(tt0 * 2.3 + b.ph * 3) * 0.6, math.cos(tt0 * 1.3 + b.ph) * 0.8)
 		b.vel = b.vel:Lerp(d.Unit * 2.6 + zig, math.min(1, dt * 1.5))
@@ -962,13 +993,13 @@ return function(K, rig)
 	end
 
 	-- ---------------------------------------------------------------- Lagarta-Larva-de-Bolha e o sino de mergulho
-	rig.LAGARTA_C = {Sino = V(-0.0001, 0.1179, 0.0011), Seda = V(-0.0167, 0.1052, -0.0152), Lagarta = V(0.0017, 0.0041, 0.0022)}
+	rig.LAGARTA_C = {Sino = V(-0.0005, 0.1555, 0.0001), Seda = V(-0.0039, 0.1351, -0.0174), Lagarta = V(0.0008, 0.0060, 0.0070)}
 	function rig.makeLagartaMesh(tpl)
 		local m, idx = buildRig(tpl, rig.LAGARTA_C, "Sino", "Lagarta", "SinoDeMergulho")
 		m.lagarta = idx.Lagarta
-		m.parts[idx.Sino].Transparency = 0.35       -- a bolha de ar: translúcida e brilhante
-		m.parts[idx.Sino].Reflectance = 0.25
-		m.parts[idx.Sino].Material = Enum.Material.Glass
+		m.parts[idx.Sino].Transparency = 0.25       -- a bolha de ar: translúcida e brilhante
+		m.parts[idx.Sino].Reflectance = 0.35
+		m.parts[idx.Sino].Material = Enum.Material.SmoothPlastic   -- o vidro some debaixo d'água
 		m.locL = m.base[m.lagarta]
 		return m
 	end

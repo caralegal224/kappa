@@ -788,6 +788,7 @@ function rig.makeGlormProv()
 	end
 	return m
 end
+rig.nohus = nohus   -- as borboletas pousam no jardim dos machos
 -- Lagartas-Larva-de-Bolha: colônias de sinos de mergulho no leito, perto dos ninhos da Gulmar
 rig.lagartas = {}
 for gi, gm in ipairs(gulmars) do
@@ -1068,11 +1069,17 @@ task.spawn(function()
 				end
 			end)
 		end
-		if tpl:GetAttribute("tipo") == "borboletas" then
-			pcall(function()   -- borboletas do tamanho de pássaros; as asas batem por aqui
+		if tpl:GetAttribute("tipo") == "borboleta" then
+			pcall(function()   -- Chelonoriptera: três espécies; voam alto e às vezes pousam no jardim do Nohu
 				local voos = {}
-				for k = 1, 14 do
-					local b = rig.prepararBorboleta(tpl:Clone())
+				local esp = {"jade", "cobalto", "cobre"}
+				for k = 1, 18 do
+					local m = tpl:Clone()
+					local minha = esp[(k - 1) % 3 + 1]
+					for _, d in ipairs(m:GetDescendants()) do
+						if d:IsA("BasePart") and not string.find(d.Name, "_" .. minha, 1, true) then d:Destroy() end
+					end
+					local b = rig.prepararBorboleta(m, R(0.6, 0.8))
 					b.zc, b.r, b.h, b.ph, b.v = R(-400, 400), R(8, 22), R(6, 14), R(0, TAU), R(0.12, 0.25)
 					b.m.Parent = world
 					voos[#voos + 1] = b
@@ -1624,6 +1631,50 @@ local sShot = sound("rbxasset://sounds/electronicpingshort.wav", 0.4)
 local sBaque = sound("rbxasset://sounds/hit.wav", 0.7)   -- o choque dos ombros dos Urfa
 sBaque.PlaybackSpeed = 0.55
 local function play(s) s:Play() end
+-- sons próprios do jogo (sintetizados em sons/gerar_sons.py e enviados à conta). Ambiente em laço:
+-- chuva, vento nas folhas e o som abafado de debaixo d'água; mais os sons do Rafael e dos bichos.
+-- Mybos é "quase silêncio: sem pássaros nem insetos cantando, só chuva, folhas e vento".
+rig.SONS = {bolhas = 124556183393060, chuva = 130700535430922, vento = 97548229648186, submerso = 102381549572573,
+	trovao = 93658130740285, zumbido = 110886509573652, mordida = 131958499493923, respiro = 102010812821612,
+	chul = 72456983351738, rosnado = 88882643819598}
+rig.sons = {}
+for nome, id in pairs(rig.SONS) do
+	local sd = sound("rbxassetid://" .. id, 0)
+	sd.Name = "Som_" .. nome
+	rig.sons[nome] = sd
+end
+for _, nome in ipairs({"chuva", "vento", "submerso", "zumbido"}) do
+	rig.sons[nome].Looped = true
+	rig.sons[nome].Volume = 0
+	rig.sons[nome]:Play()
+end
+rig.sons.mordida.Volume = 0.6
+rig.sons.respiro.Volume = 0.45
+rig.sons.bolhas.Volume = 0.4
+rig.sons.trovao.Volume = 0.9
+-- um som que sai de um ponto do mundo (a cabeça da Chulnogroth, uma Tambor-mordedora): 3D, some com a distância
+function rig.somEm(nome, parte, vol, velocidade)
+	if not (parte and parte.Parent) then return end
+	local sd = rig.sons[nome]:Clone()
+	sd.Looped = false
+	sd.Volume = vol or 0.8
+	sd.PlaybackSpeed = velocidade or 1
+	sd.RollOffMode = Enum.RollOffMode.InverseTapered
+	sd.RollOffMinDistance = 6 * S
+	sd.RollOffMaxDistance = 140 * S
+	sd.Parent = parte
+	sd:Play()
+	task.delay(8, function() sd:Destroy() end)
+end
+-- volumes do ambiente, a cada quadro: chuva e vento por fora; debaixo d'água, tudo abafado
+function rig.ambienteSons(dt, rainK, storm, under, enxame)
+	local S2 = rig.sons
+	local function para(sd, alvo) sd.Volume = lerp(sd.Volume, alvo, math.min(1, dt * 1.5)) end
+	para(S2.chuva, (under and 0.12 or 0.75) * clamp(rainK * 1.2, 0, 1))
+	para(S2.vento, (under and 0.05 or 1) * (storm and 0.8 or 0.22))
+	para(S2.submerso, under and 0.55 or 0)
+	para(S2.zumbido, enxame or 0)
+end
 
 -- ================================================================ estados
 local state = "titulo"
@@ -2072,7 +2123,8 @@ end
 local function doBite()
 	if pl.biteT > 0 then return end
 	pl.biteT, pl.bite = 0.55, 0.3
-	play(sBite)
+	rig.sons.mordida:Play()
+	if pl.pos.Y < -0.8 then rig.sons.bolhas.PlaybackSpeed = 0.8 + math.random() * 0.4 rig.sons.bolhas:Play() end
 	local hp = headPos()
 	local hit, hd = nil, 2.6
 	for _, e in ipairs(ents) do
@@ -2177,7 +2229,7 @@ local function updatePlayer(dt)
 	-- medidores
 	local breathing = (pl.mode == "terra") or (pl.pos.Y > -0.6)
 	if breathing then
-		if pl.ar < 60 and pl.ar + dt * 40 >= 60 then play(sSplash) end
+		if pl.ar < 60 and pl.ar + dt * 40 >= 60 then play(sSplash) rig.sons.respiro:Play() end
 		pl.ar = math.min(100, pl.ar + dt * 40)
 	else
 		pl.ar = math.max(0, pl.ar - dt * 100 / 55)
@@ -2275,6 +2327,7 @@ function rig.atualizarGlorms(dt, t, flor)
 			if e.atkT <= 0 then e.estado, e.t, e.cool = "ronda", 4, 6 end
 		elseif dp < 6.5 and naAgua and e.cool <= 0 and state == "jogo" and not obs.on then
 			e.estado, e.t = "ameaca", 1.4
+			rig.somEm("rosnado", e.m.parts[1], 1, 0.55)
 			once("glorm_ameaca", "Um Glorm escancara o bico: é um aviso. Afaste-se!", 5)
 		elseif carcaca then
 			local cp = carcaca.cf.Position / S
@@ -2426,6 +2479,15 @@ end
 function rig.atualizarLagartas(dt, t)
 	local camP = camera.CFrame.Position
 	for _, e in ipairs(rig.lagartas) do
+		if not e.noChao and workspace:GetAttribute("TerrenoPronto") then
+			local g = chao(e.pos.X, e.pos.Z)
+			for k = 0, 5 do
+				local a = k / 6 * TAU
+				g = math.min(g, chao(e.pos.X + math.cos(a) * 0.34, e.pos.Z + math.sin(a) * 0.34))
+			end
+			e.pos = V(e.pos.X, g - 0.03, e.pos.Z)
+			e.noChao = true
+		end
 		local perto = (pl.pos - e.pos).Magnitude < 6 and not obs.on
 		local topo = -0.35 - e.pos.Y
 		e.t = e.t - dt
@@ -2708,6 +2770,7 @@ local function updateCreatures(dt, t)
 		tb.atkT = math.max(0, tb.atkT - dt)
 		if plLand and dp < 3.4 and tb.cool <= 0 and tb.flee <= 0 and state == "jogo" then
 			tb.cool, tb.atkT, tb.golpe = 1.4, 0.6, true
+			if math.random() < 0.5 then rig.somEm("rosnado", tb.m.parts[1], 0.7, 0.9 + math.random() * 0.3) end
 		end
 		if tb.golpe and tb.atkT > 0 and tb.atkT < 0.3 then
 			tb.golpe = false
@@ -2816,6 +2879,13 @@ local function updateCreatures(dt, t)
 	chul.headPos = (ccf * chul.m.anim[chul.m.headParts[1]].pivot * nrot * chul.m.anim[chul.m.headParts[1]].loc).Position / S
 	end
 	local hp = chul.headPos
+	chul.chamadoT = (chul.chamadoT or R(15, 30)) - dt
+	if chul.chamadoT <= 0 then
+		chul.chamadoT = R(35, 70)
+		local cab = chul.m.parts[(chul.m.seg and chul.m.seg[4]) or 1]
+		rig.somEm("chul", cab, 1, 0.9 + rnd() * 0.2)
+		if (chul.pos - pl.pos).Magnitude < 60 then once("chul_chamado", "Um gemido grave atravessa a água: a Chulnogroth chamando.", 5) end
+	end
 	chul.mergT = (chul.mergT or R(30, 60)) - dt
 	if chul.mergT <= 0 then   -- mergulho ocasional da cabeça
 		chul.mergT = R(45, 90)
@@ -3057,6 +3127,7 @@ local function updateCreatures(dt, t)
 	end
 	-- Jacintos-Palácio: a guarnição de Mariposas-lança patrulha, pousa e defende o palácio
 	local picadas = 0
+	local enxame = 0
 	for _, jac in ipairs(jacintos) do
 		if jac.colonia then
 			jac.cool = jac.cool - dt
@@ -3082,6 +3153,8 @@ local function updateCreatures(dt, t)
 				e.troca = e.troca - dt
 				if e.troca <= 0 then e.troca, e.pousa = R(6, 16), rnd() < 0.35 end
 				if jac.ataque > 0 then
+					local dc = (W(e.pos) - camP).Magnitude / S
+					if dc < 40 then enxame = math.max(enxame, 0.7 * (1 - dc / 40)) end
 					e.modo = "ataque"
 					local cen = (jac.alvo == "chul" and hp and V(hp.X, math.max(hp.Y, 0.7), hp.Z)) or (pl.pos + V(0, 0.7, 0))
 					local a = t * 4 + e.ph * 6.3
@@ -3109,6 +3182,7 @@ local function updateCreatures(dt, t)
 			end
 		end
 	end
+	rig.enxameVol = enxame
 	if picadas > 0 and state == "jogo" and not obs.on then
 		pl.vida = pl.vida - math.min(4, picadas * 0.8) * dt
 		pl.hurtT = math.max(pl.hurtT, 0.25)
@@ -3245,7 +3319,11 @@ local function updateWorld(dt, t)
 	rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 60, 0))
 	if storm then rain.Acceleration = Vector3.new(40, 0, 0) else rain.Acceleration = Vector3.new() end
 	lightning = math.max(0, lightning - dt * 3)
-	if storm and rnd() < dt * 0.25 then lightning = 1 end
+	if storm and rnd() < dt * 0.25 then
+		lightning = 1
+		task.delay(0.3 + rnd() * 1.4, function() rig.sons.trovao.PlaybackSpeed = 0.85 + rnd() * 0.3 rig.sons.trovao:Play() end)
+	end
+	rig.ambienteSons(dt, rainK, storm, camera.CFrame.Position.Y < 0, rig.enxameVol)
 	local under = camera.CFrame.Position.Y < 0
 	local coveredHere = covered(camera.CFrame.Position.X / S, camera.CFrame.Position.Z / S)
 	if math.abs(bloom - lastWaterBloom) > 0.02 then

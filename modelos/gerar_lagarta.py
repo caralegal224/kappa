@@ -24,7 +24,7 @@ SAIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "saida")
 os.makedirs(SAIDA, exist_ok=True)
 
 rA, rC = Ruido(seed=301, scale=14.0), Ruido(seed=302, scale=60.0)
-BOLHA = hexrgb("#c9dde0")
+BOLHA = hexrgb("#d6e8ea")
 BOLHA_BRILHO = hexrgb("#f2fbfb")
 SEDA = hexrgb("#e4e2d6")
 CORPO = hexrgb("#7c8a4e")
@@ -33,7 +33,7 @@ VENTRE = hexrgb("#b8b27a")
 CABECA = hexrgb("#3a2a1c")
 PELO = hexrgb("#e6e2d0")
 
-R_SINO = 0.24
+R_SINO = 0.32
 LAGARTA_Z = np.array([0.0, 0.0, 0.0])
 
 
@@ -57,65 +57,93 @@ def sdf_seda(P):
         c, s = np.cos(a), np.sin(a)
         q = P[..., 0] * s - P[..., 2] * c                                      # distância ao plano do meridiano
         anel = np.abs(np.sqrt(P[..., 0] ** 2 + P[..., 1] ** 2 / 0.9 + P[..., 2] ** 2) - R_SINO - 0.008)
-        ds.append(np.sqrt(q ** 2 + anel ** 2) - 0.0045 * (1 + 0.5 * rA(P)))
+        ds.append(np.sqrt(q ** 2 + anel ** 2) - 0.0065 * (1 + 0.3 * rA(P)))
     for h in (0.07, 0.15):
         r = np.sqrt(max(R_SINO ** 2 - (h / 0.95) ** 2, 1e-4)) + 0.008
-        ds.append(np.sqrt((np.sqrt(P[..., 0] ** 2 + P[..., 2] ** 2) - r) ** 2 + (P[..., 1] - h) ** 2) - 0.0045)
+        ds.append(np.sqrt((np.sqrt(P[..., 0] ** 2 + P[..., 2] ** 2) - r) ** 2 + (P[..., 1] - h) ** 2) - 0.0065)
     # fios de amarração, do rebordo até o leito
     for k in range(7):
         a = k / 7 * 2 * np.pi + 0.3
         b = np.array([np.cos(a) * R_SINO, 0.02, np.sin(a) * R_SINO])
         e = np.array([np.cos(a) * (R_SINO + 0.13), -0.03, np.sin(a) * (R_SINO + 0.13)])
-        ds.append(capsule(P, b, e, 0.007, 0.004))
+        ds.append(capsule(P, b, e, 0.009, 0.006))
     d = ds[0]
     for x in ds[1:]:
         d = np.minimum(d, x)
+    for k in range(9):                                       # pedrinhas e detritos presos na seda
+        a = k / 9 * 2 * np.pi + 0.5 * np.sin(k * 3.1)
+        r = R_SINO + 0.02 + 0.03 * np.sin(k * 1.7)
+        c = (np.cos(a) * r, 0.015 + 0.01 * (k % 3), np.sin(a) * r)
+        d = np.minimum(d, ellipsoid(P, c, (0.022 + 0.008 * (k % 2), 0.014, 0.018)))
     d = np.where(P[..., 1] < -0.04, np.maximum(d, -P[..., 1] - 0.04), d)
     return d
 
 
 def cor_seda(v, n):
-    return mistura(SEDA, BOLHA_BRILHO, 0.25 + 0.3 * rA(v))
+    c = mistura(SEDA, BOLHA_BRILHO, 0.25 + 0.3 * rA(v))
+    pedra = (v[:, 1] < 0.04) & (np.linalg.norm(v[:, [0, 2]], axis=1) > R_SINO - 0.01)
+    return np.where(pedra[:, None], mistura(hexrgb("#5e574a"), hexrgb("#8a8270"), 0.5 + 0.5 * rA(v * 3)), c)
+
+
+def eixo_lagarta(z):
+    """O corpo é levemente curvo (em S), como uma lagarta parada: desloca x e y ao longo do comprimento."""
+    return 0.012 * np.sin(z * 18), 0.008 * np.cos(z * 14)
 
 
 def sdf_lagarta(P):
-    """Lagarta de ~25 cm: segmentos, cabeça escura, falsas patas, e o abdômen de penugem rígida."""
+    """Lagarta de ~32 cm: 11 segmentos com constrições, cabeça com mandíbulas, três pares de patas verdadeiras
+    e as falsas patas; o abdômen leva uma camada de ar prateada presa na penugem (o "plastrão")."""
     ds = []
-    for k in range(9):
-        z = 0.1 - k * 0.028
-        r = 0.026 * (1 - 0.35 * max(0, k - 5) / 3) * (1.0 if k else 0.85)
-        ds.append(sphere(P, (0, 0.002 * np.sin(k), z), r))
-    d = union(ds, 0.012)
-    d = smin(d, sphere(P, (0, 0.004, 0.125), 0.02), 0.006)                     # cabeça
-    for k in range(3, 9, 1):                                                   # falsas patas
-        z = 0.1 - k * 0.028
+    for k in range(11):
+        z = 0.13 - k * 0.027
+        ox, oy = eixo_lagarta(z)
+        r = 0.028 * (0.8 if k == 0 else 1.0) * (1 - 0.45 * max(0, k - 7) / 3)
+        ds.append(ellipsoid(P, (ox, oy, z), (r, r * 0.92, 0.017)))
+    d = union(ds, 0.008)
+    hx, hy = eixo_lagarta(0.16)
+    d = smin(d, ellipsoid(P, (hx, hy + 0.004, 0.158), (0.022, 0.02, 0.019)), 0.006)          # cabeça
+    for sx in (-1, 1):                                                                     # mandíbulas
+        d = smin(d, capsule(P, (hx + sx * 0.009, hy - 0.008, 0.17), (hx + sx * 0.004, hy - 0.012, 0.182), 0.004, 0.002), 0.002)
+    for k in range(1, 4):                                                                  # patas verdadeiras
+        z = 0.13 - k * 0.027
+        ox, oy = eixo_lagarta(z)
         for sx in (-1, 1):
-            d = smin(d, capsule(P, (sx * 0.012, -0.015, z), (sx * 0.02, -0.03, z), 0.006, 0.004), 0.004)
-    # penugem: cerdas curtas no dorso e nos lados do abdômen (prendem o ar)
-    for k in range(4, 9):
-        z = 0.1 - k * 0.028
-        for j in range(7):
-            a = -0.2 + j / 6 * (np.pi + 0.4)
-            dir_ = np.array([np.cos(a), np.sin(a), 0])
-            b = np.array([0, 0.002, z]) + dir_ * 0.02
-            d = smin(d, capsule(P, b, b + dir_ * 0.018 + (0, 0, -0.006), 0.003, 0.0015), 0.002)
-    return d + 0.0015 * rC(P)
+            d = smin(d, capsule(P, (ox + sx * 0.015, oy - 0.018, z), (ox + sx * 0.024, oy - 0.034, z + 0.006), 0.004, 0.0025), 0.003)
+    for k in (5, 6, 7, 8, 10):                                                            # falsas patas
+        z = 0.13 - k * 0.027
+        ox, oy = eixo_lagarta(z)
+        for sx in (-1, 1):
+            d = smin(d, capsule(P, (ox + sx * 0.013, oy - 0.018, z), (ox + sx * 0.017, oy - 0.032, z), 0.0065, 0.005), 0.004)
+    # a camada de ar presa na penugem do abdômen: uma bolha achatada colada ao corpo
+    d = smin(d, ellipsoid(P, (0, 0.008, -0.085), (0.031, 0.026, 0.085)), 0.008)
+    # cerdas que sobram para fora do ar, no dorso
+    for k in range(1, 11, 2):
+        z = 0.13 - k * 0.027
+        ox, oy = eixo_lagarta(z)
+        for j in (-1, 0, 1):
+            b = np.array([ox + j * 0.012, oy + 0.024, z])
+            d = smin(d, capsule(P, b, b + (j * 0.01, 0.016, -0.004), 0.0022, 0.001), 0.0015)
+    return d + 0.001 * rC(P)
 
 
 def cor_lagarta(v, n):
     z = v[:, 2]
-    c = mistura(CORPO, CORPO_ESC, 0.3 + 0.4 * (np.sin(z * 225) > 0.6))        # anéis dos segmentos
+    c = mistura(CORPO, CORPO_ESC, 0.25 + 0.5 * (np.abs(np.sin(z * np.pi / 0.027)) < 0.25))      # anéis
+    faixa = np.abs(v[:, 0] - eixo_lagarta(z)[0]) < 0.006                                     # faixa escura no dorso
+    c = np.where((faixa & (n[:, 1] > 0.6))[:, None], CORPO_ESC, c)
     c = mistura(c, VENTRE, np.clip(-n[:, 1], 0, 1) * 0.7)
-    c = np.where((z > 0.11)[:, None], CABECA, c)
-    peludo = (z < -0.005) & (np.linalg.norm(v[:, :2], axis=1) > 0.024)
-    return np.where(peludo[:, None], mistura(PELO, BOLHA_BRILHO, 0.3), c)
+    c = np.where((z > 0.142)[:, None], mistura(CABECA, hexrgb("#5a4530"), 0.3 * np.clip(n[:, 1], 0, 1)), c)
+    # o ar preso: prateado e brilhante por cima do abdômen
+    ar = ((v[:, 0] / 0.031) ** 2 + ((v[:, 1] - 0.008) / 0.026) ** 2 + ((z + 0.085) / 0.085) ** 2) < 1.06
+    prata = mistura(hexrgb("#9fb4b8"), BOLHA_BRILHO, 0.2 + 0.7 * np.clip(n[:, 1], 0, 1) ** 2)
+    return np.where((ar & (n[:, 1] > 0.1))[:, None], mistura(c, prata, 0.85), c)
 
 
 def main():
     partes = {}
-    partes["Sino"] = pintar(esculpir(sdf_sino, (-0.3, -0.02, -0.3), (0.3, 0.27, 0.3), 0.006, 2500), cor_sino)
-    partes["Seda"] = pintar(esculpir(sdf_seda, (-0.42, -0.05, -0.42), (0.42, 0.28, 0.42), 0.003, 3500), cor_seda)
-    partes["Lagarta"] = pintar(esculpir(sdf_lagarta, (-0.07, -0.06, -0.16), (0.07, 0.06, 0.17), 0.0018, 3500), cor_lagarta)
+    partes["Sino"] = pintar(esculpir(sdf_sino, (-0.38, -0.02, -0.38), (0.38, 0.35, 0.38), 0.007, 2500), cor_sino)
+    partes["Seda"] = pintar(esculpir(sdf_seda, (-0.52, -0.06, -0.52), (0.52, 0.36, 0.52), 0.004, 4000), cor_seda)
+    partes["Lagarta"] = pintar(esculpir(sdf_lagarta, (-0.07, -0.06, -0.22), (0.07, 0.07, 0.2), 0.0016, 4500), cor_lagarta)
     tris = exportar(partes, os.path.join(SAIDA, "lagarta.glb"))
     exportar(partes, os.path.join(SAIDA, "lagarta_roblox.glb"), roblox=True)   # cores em sRGB para o Roblox
     print("OK -> modelos/saida/lagarta.glb", tris, "triângulos")

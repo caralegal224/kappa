@@ -172,7 +172,7 @@ local MODELOS = {
 	{id = 121795574959430, tipo = "mariposa"},
 	{id = 108916333070025, tipo = "blundrith"},
 	{id = 129559429487596, tipo = "glorm"},
-	{id = 136755265112167, tipo = "lagarta"},
+	{id = 90409127209239, tipo = "lagarta"},
 	{id = 133758280010516, tipo = "carcaca"}, -- três carcaças esculpidas (modelos/gerar_carcacas.py)
 	{id = 15524357856, tipo = "lirio_loja"}, -- "Lily" (Creator Store), flutuando perto das margens
 	{id = 4038061999, tipo = "rocha"}, -- "Rock" (Creator Store): mais uma rocha, inteira
@@ -181,7 +181,7 @@ local MODELOS = {
 	{id = 449666652, tipo = "grama"}, -- "short grass" (Creator Store), nas margens
 	{id = 3118703356, tipo = "grama_alta"}, -- "tall grass / plant" (Creator Store): capim alto na beira d'água
 	{id = 290276836, tipo = "caule"}, -- "Stem" (Creator Store): caules saindo da água rasa nas margens
-	{id = 646309370, tipo = "borboletas"}, -- "Animated Butterfly" (Creator Store), no céu; as asas batem pelo jogo
+	{id = 76112552450314, tipo = "borboleta"}, -- Chelonoriptera esculpidas (modelos/gerar_borboleta.py): três espécies
 	{id = 1789103495, tipo = "vitoria"}, -- vitória-régia (Creator Store) em parte do tapete
 	{id = 9069605580, tipo = "raiz"}, -- raízes que pendem sob o tapete e as Soberanas
 	{id = 16078553656, tipo = "gavinha"}, -- gavinhas, idem

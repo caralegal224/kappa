@@ -23,7 +23,7 @@ MODULOS = sorted(glob.glob(os.path.join(ROOT, "src/client/Kappa/*.lua")))
 SIMULADO = os.path.join(ROOT, "tools/simulador/roblox.luau")
 
 # modelos da loja: só importam o tipo e ter peças
-LOJA = ["taboa", "junco", "lenhosa", "cipo", "carcaca", "folha", "rocha", "arvore", "lirio_loja", "grama", "grama_alta", "caule", "borboletas",
+LOJA = ["taboa", "junco", "lenhosa", "cipo", "carcaca", "folha", "rocha", "arvore", "lirio_loja", "grama", "grama_alta", "caule", 
         "vitoria", "raiz", "gavinha", "folha_leve"]
 # criaturas: tipo -> tabelas de medidas no código (nome -> centro em metros)
 CRIATURAS = {"rafael": ["RAFAEL_CENTROS"], "tambor": ["TAMBOR_CENTROS"], "gulmar": ["GULMAR_CENTROS"],
@@ -82,6 +82,8 @@ def main():
     for i in range(1, 15):
         blu += [(f"Seg{i:02d}", 0, 0.436, 2.2 - (i - 1) * 0.36), (f"Pernas{i:02d}", 0, 0.23, 2.2 - (i - 1) * 0.36)]
     modelos.append(lua_modelo("blundrith", blu))
+    bor = [(f"{p}_{e}", x, 0.02, z) for e in ("jade", "cobalto", "cobre") for p, x, z in (("Corpo", 0, 0), ("AsaE", -0.19, -0.02), ("AsaD", 0.19, -0.02))]
+    modelos.append(lua_modelo("borboleta", bor))
     # a Cúpula: as patas são montadas num laço no código
     cup = [p for p in modelos if '"cupula"' in p]
     pat = [(f"Pata{l}{k}", sx * 0.81, 0.054, 0.6033 - (k - 1) * 0.17) for k in range(1, 9) for l, sx in (("E", -1), ("D", 1))]

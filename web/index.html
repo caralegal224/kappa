@@ -743,6 +743,8 @@ new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.RAFAEL_GLB),c=>c.charCo
 {const sc=document.createElement('script');sc.src='mariposa_glb.js';sc.onload=()=>lerGlb(window.MARIPOSA_GLB,gl=>{try{const P=pecasGlb(gl);
   jacintos.forEach(j=>j.mariposas.forEach(e=>{const g=mariposaEsc(P);if(!g)return;g.position.copy(e.obj.position);scene.remove(e.obj);e.obj=g;scene.add(g);}));}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 [['taboa_lenhosa_glb.js','TABOA_LENHOSA_GLB'],['junco_lenhoso_glb.js','JUNCO_LENHOSO_GLB']].forEach(([arq,v])=>{const sc=document.createElement('script');sc.src=arq;sc.onload=()=>lerGlb(window[v],gl=>{try{lenhosas.modelos.push(pecasGlb(gl));plantarLenhosas();}catch(err){console.warn(err);}});document.body.appendChild(sc);});
+{const sc=document.createElement('script');sc.src='sons_mp3.js';sc.onload=()=>sonsCarregar();document.body.appendChild(sc);}
+{const sc=document.createElement('script');sc.src='borboleta_glb.js';sc.onload=()=>lerGlb(window.BORBOLETA_GLB,gl=>{try{criarBorboletas(pecasGlb(gl));}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='carcacas_glb.js';sc.onload=()=>lerGlb(window.CARCACAS_GLB,gl=>{try{carcacasEsc(pecasGlb(gl));}catch(err){console.warn(err);}});document.body.appendChild(sc);}
 {const sc=document.createElement('script');sc.src='lagarta_glb.js';sc.onload=()=>lerGlb(window.LAGARTA_GLB,gl=>{try{const P=pecasGlb(gl);
   lagartas.forEach(e=>{const r=lagartaEsc(P);if(!r)return;const [g,lg]=r;g.position.copy(e.obj.position);g.rotation.copy(e.obj.rotation);scene.remove(e.obj);e.obj=g;e.lg=lg;scene.add(g);});}catch(err){console.warn(err);}});document.body.appendChild(sc);}
@@ -872,7 +874,7 @@ function atualizarGlorms(dt,t,flor){
     else if(e.estado==='ataca'){e.atkT-=dt;alvo=pl.pos;vel=3.6;
       if(e.golpe&&e.atkT<.35){e.golpe=false;if(dp<3.4&&naAgua){pl.vida-=14;pl.hurtT=.6;once('glorm_ataque','O Glorm investiu! Quase tão feroz quanto um hipopótamo: não chegue perto do esconderijo dele.',6);if(pl.vida<=0)die('Esmagado pelo bico de um Glorm. O maior dos carniceiros não divide o território.');}}
       if(e.atkT<=0){e.estado='ronda';e.t=4;e.cool=6;}}
-    else if(dp<6.5&&naAgua&&e.cool<=0&&state==='jogo'&&!obs.on){e.estado='ameaca';e.t=1.4;once('glorm_ameaca','Um Glorm escancara o bico: é um aviso. Afaste-se!',5);}
+    else if(dp<6.5&&naAgua&&e.cool<=0&&state==='jogo'&&!obs.on){e.estado='ameaca';e.t=1.4;somTocar('rosnado',1,.55,e.pos);once('glorm_ameaca','Um Glorm escancara o bico: é um aviso. Afaste-se!',5);}
     else if(carc){const cp=carc.position;if(Math.hypot(cp.x-e.pos.x,cp.z-e.pos.z)>3){e.estado='vaiCarcaca';alvo=cp;}
       else{e.estado='come';vel=0;e.yawAlvo=Math.atan2(cp.x-e.pos.x,cp.z-e.pos.z);if(dp<25)once('glorm_come','O Glorm força a carcaça blindada com o bico. Depois dele vêm a Gulmar e o Blundrith.',7);}}
     else if(e.estado==='esconde'){if(e.t<=0){e.estado='ronda';e.t=R(25,45);let p=waterPoint(.5,-2.5);if(p.distanceTo(e.home)>45)p=e.home.clone().add(V(R(-15,15),0,R(-15,15)));e.alvo=V(p.x,0,p.z);}alvo=e.home;}
@@ -933,16 +935,40 @@ let fase=0,faseT=0,rainK=.35,lightning=0,hora=9;
 function setFase(i){fase=i%FASES.length;faseT=0;toast(FASES[fase].msg,6);$('phName').textContent=FASES[fase].n;}
 
 // =============================================================== áudio
-let AC=null,rainGain=null,rainFilt=null;
+let AC=null,rainGain=null,rainFilt=null,enxameVol=0;
 function audioInit(){
   if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
   const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
   const src=AC.createBufferSource();src.buffer=buf;src.loop=true;rainFilt=AC.createBiquadFilter();rainFilt.type='lowpass';rainFilt.frequency.value=2200;
   rainGain=AC.createGain();rainGain.gain.value=0;src.connect(rainFilt).connect(rainGain).connect(AC.destination);src.start();
   AC._noise=buf;
+  sonsCarregar();
 }
+// sons próprios do jogo (sintetizados em sons/gerar_sons.py, embutidos em sons_mp3.js). Ambiente em laço:
+// chuva, vento nas folhas e o som abafado de debaixo d'água; e os sons do Rafael e dos bichos.
+// Mybos é "quase silêncio: sem pássaros nem insetos cantando, só chuva, folhas e vento".
+const SOM={buf:{},laco:{}};
+function sonsCarregar(){
+  if(!AC||!window.SONS_MP3||SOM.filtro)return;
+  SOM.filtro=AC.createBiquadFilter();SOM.filtro.type='lowpass';SOM.filtro.frequency.value=20000;SOM.filtro.connect(AC.destination);
+  for(const [n,b64] of Object.entries(window.SONS_MP3)){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    AC.decodeAudioData(u.buffer,b=>{SOM.buf[n]=b;if(['chuva','vento','submerso','zumbido'].includes(n)){const sr=AC.createBufferSource();sr.buffer=b;sr.loop=true;const g=AC.createGain();g.gain.value=0;sr.connect(g).connect(n==='submerso'?AC.destination:SOM.filtro);sr.start();SOM.laco[n]=g;}},()=>{});}
+}
+// toca um som; com "pos", ele vem de um ponto do mundo e some com a distância
+function somTocar(n,vol=.7,vel=1,pos=null){
+  if(!AC||!SOM.buf[n])return false;let v=vol;
+  if(pos){const d=pos.distanceTo(camera.position);v*=clamp(1-d/140,0,1)*clamp(8/Math.max(d,8),.15,1);if(v<.01)return true;}
+  const sr=AC.createBufferSource();sr.buffer=SOM.buf[n];sr.playbackRate.value=vel;const g=AC.createGain();g.gain.value=v;sr.connect(g).connect(SOM.filtro);sr.start();return true;}
+function sonsAmbiente(dt,storm,under,enxame){
+  if(!SOM.filtro)return;const L=SOM.laco,para=(n,a)=>{if(L[n])L[n].gain.value=lerp(L[n].gain.value,a,Math.min(1,dt*1.5));};
+  para('chuva',(under?.12:.75)*clamp(rainK*1.2,0,1));para('vento',(under?.05:1)*(storm?.8:.22));para('submerso',under?.55:0);para('zumbido',enxame||0);
+  SOM.filtro.frequency.value=under?600:20000;}
 function sfx(kind){
   if(!AC)return;const t=AC.currentTime;
+  // os sons gravados, quando já carregaram; os sintetizados na hora ficam de reserva
+  if(kind==='bite'&&somTocar('mordida',.7)){if(pl.pos.y<-.8)somTocar('bolhas',.4,.8+Math.random()*.4);return;}
+  if(kind==='thunder'&&somTocar('trovao',.9,.85+Math.random()*.3))return;
+  if(kind==='breath'&&somTocar('respiro',.5))return;
   const noiseBurst=(dur,f,q,vol,type='lowpass')=>{const s=AC.createBufferSource();s.buffer=AC._noise;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(fl).connect(g).connect(AC.destination);s.start(t,R(0,1));s.stop(t+dur);};
   const tone=(f1,f2,dur,vol,type='sine')=>{const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur);};
   if(kind==='bite'){noiseBurst(.18,900,1,.5);tone(140,60,.2,.5,'triangle');}
@@ -1235,7 +1261,7 @@ function updateCreatures(dt,t){
     else if(L>.01&&tgt===pl.pos)virar(Math.atan2(dir.x,dir.z));
     // o bote: o corpo avança, o pescoço estica e a mandíbula fecha no meio do movimento
     tb.atkT=Math.max(0,tb.atkT-dt);
-    if(plLand&&dp<3.4&&tb.cool<=0&&tb.flee<=0&&state==='jogo'){tb.cool=1.4;tb.atkT=.6;tb.golpe=true;}
+    if(plLand&&dp<3.4&&tb.cool<=0&&tb.flee<=0&&state==='jogo'){tb.cool=1.4;tb.atkT=.6;tb.golpe=true;if(Math.random()<.5)somTocar('rosnado',.7,.9+Math.random()*.3,tb.pos);}
     if(tb.golpe&&tb.atkT>0&&tb.atkT<.3){tb.golpe=false;if(plLand&&dp<4&&state==='jogo'){pl.vida-=7;pl.hurtT=.5;sfx('hurt');if(pl.vida<=0)die('Cercado em terra pelo bando de Tambor-mordedoras.');}}
     sairObst(tb.pos,.8);tb.pos.y=chaoPes(tb.pos.x,tb.pos.z,tb.yaw||0,.62,.62)-.03;tb.obj.position.copy(tb.pos);tb.obj.rotation.y=tb.yaw;
     const u=tb.obj.userData;
@@ -1274,6 +1300,7 @@ function updateCreatures(dt,t){
   chul.headPos=hw;
   chul.mergT=(chul.mergT==null?R(30,60):chul.mergT)-dt;if(chul.mergT<=0){chul.mergT=R(45,90);u.mergulhoT=Math.max(u.mergulhoT||0,R(4,7));}   // mergulho ocasional da cabeça
   chul.clearT-=dt;if(chul.clearT<=0&&bloom>0){chul.clearT=.6;clearAround(hw.x,hw.z,5,40);}
+  chul.chamadoT=(chul.chamadoT??R(15,30))-dt;if(chul.chamadoT<=0){chul.chamadoT=R(35,70);somTocar('chul',1,.9+Math.random()*.2,hw);if(chul.obj.position.distanceTo(pl.pos)<60)once('chul_chamado','Um gemido grave atravessa a água: a Chulnogroth chamando.',5);}
   if(chul.obj.position.distanceTo(pl.pos)<14)once('chul','Uma Chulnogroth, a titã de Kappa. Ao pastar, ela abre o tapete, e salva quem está preso embaixo sem perceber.',6);
   // empurrão do corpo da titã
   if(u.esculpida)colideChul(chul.obj,pl.pos,.45);
@@ -1313,13 +1340,13 @@ function updateCreatures(dt,t){
     for(let i=0;i<corpos.length;i++)for(let j=i+1;j<corpos.length;j++){const a=corpos[i][0].pos,b=corpos[j][0].pos,dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),m=corpos[i][1]+corpos[j][1];
       if(d<m&&d>1e-3){const k=(m-d)/d*.5;a.x-=dx*k;a.z-=dz*k;b.x+=dx*k;b.z+=dz*k;}}}
   // Jacintos-Palácio: a guarnição de Mariposas-lança patrulha, pousa e defende o palácio
-  {let picadas=0;
+  {let picadas=0;enxameVol=0;
   jacintos.forEach(j=>{if(!j.colonia)return;j.cool-=dt;j.ataque=Math.max(0,j.ataque-dt);
     if(Math.hypot(pl.pos.x-j.x,pl.pos.z-j.z)<3.5&&pl.pos.y>-2){j.ataque=8;j.alvo='rafael';}
     const hp=chul.headPos;if(hp&&Math.hypot(hp.x-j.x,hp.z-j.z)<7){j.ataque=8;j.alvo='chul';chul.obj.userData.mergulhoT=Math.max(chul.obj.userData.mergulhoT||0,5);if(j.cool<=0){j.cool=40;chul.dir=-chul.dir;if(Math.hypot(pl.pos.x-j.x,pl.pos.z-j.z)<40)once('mariposa_chul','A Chulnogroth invadiu a fortaleza: as Mariposas-lança se aglomeram e picam até a titã recuar.',7);}}
     const base=V(j.x,0,j.z);
     j.mariposas.forEach(e=>{let alvo,vel;e.troca-=dt;if(e.troca<=0){e.troca=R(6,16);e.pousa=rnd()<.35;}
-      if(j.ataque>0){e.modo='ataque';const cen=(j.alvo==='chul'&&hp)?V(hp.x,Math.max(hp.y,.7),hp.z):pl.pos.clone().add(V(0,.7,0)),a=t*4+e.ph*6.3;alvo=cen.add(V(Math.cos(a)*1.3,Math.sin(t*3+e.ph*9)*.6,Math.sin(a)*1.3));vel=7;
+      if(j.ataque>0){const dcs=e.pos.distanceTo(camera.position);if(dcs<40)enxameVol=Math.max(enxameVol,.7*(1-dcs/40));e.modo='ataque';const cen=(j.alvo==='chul'&&hp)?V(hp.x,Math.max(hp.y,.7),hp.z):pl.pos.clone().add(V(0,.7,0)),a=t*4+e.ph*6.3;alvo=cen.add(V(Math.cos(a)*1.3,Math.sin(t*3+e.ph*9)*.6,Math.sin(a)*1.3));vel=7;
         if(j.alvo==='rafael'&&e.pos.distanceTo(pl.pos)<2.6)picadas++;}
       else if(e.pousa){e.modo='pousada';alvo=base.clone().add(e.poso);vel=1.5;}
       else{e.modo='patrulha';const a=t*.8+e.ph*6.3,r=1.2+.8*Math.sin(e.ph*19);alvo=base.clone().add(V(Math.cos(a)*r,1.7+Math.sin(t*.7+e.ph*7)*.9,Math.sin(a)*r));vel=2.5;}
@@ -1370,6 +1397,7 @@ function updateCreatures(dt,t){
   });
   atualizarGlorms(dt,t);
   atualizarLagartas(dt,t);
+  atualizarBorboletas(dt,t);
 }
 
 // Gulmar fora da floração: passeia devagar perto do ninho com os filhotes em fila atrás, de frente para
@@ -1428,7 +1456,8 @@ function updateWorld(dt,t){
       const bx=camera.position.x+d.x,bz=camera.position.z+d.z,o=i*6;rainPos[o]=bx;rainPos[o+1]=d.y;rainPos[o+2]=bz;rainPos[o+3]=bx+wind*.05;rainPos[o+4]=d.y+.9;rainPos[o+5]=bz;}
     else{const o=i*6;rainPos[o+1]=rainPos[o+4]=-50;}}
   rainGeo.attributes.position.needsUpdate=true;
-  if(rainGain){rainGain.gain.value=lerp(rainGain.gain.value,.05+rainK*.25,dt*2);rainFilt.frequency.value=under?500:2200;}
+  if(rainGain){rainGain.gain.value=SOM.laco.chuva?0:lerp(rainGain.gain.value,.05+rainK*.25,dt*2);rainFilt.frequency.value=under?500:2200;}
+  sonsAmbiente(dt,storm,under,enxameVol);
   smoke.forEach(s=>{s.userData.k=(s.userData.k+dt*.02)%1;const k=s.userData.k;s.position.set(-90+k*20,88+k*60,330);s.scale.setScalar(.6+k*2.5);s.material.opacity=.5*(1-k);});
 }
 function updateCamera(dt,t){
@@ -1468,13 +1497,35 @@ gulmars.forEach((gm,gi)=>{for(let c=0;c<2;c++){let cx=null,cz=null;
   for(let i=0;i<20;i++){const a=R(0,TAU),d=R(5,12),x=gm.home.x+Math.cos(a)*d,z=gm.home.z+Math.sin(a)*d;if(H(x,z)<-2.2){cx=x;cz=z;break;}}
   if(cx===null)continue;
   for(let k=0;k<3+(gi+c)%2;k++){const x=cx+R(-1.4,1.4),z=cz+R(-1.4,1.4),g=new THREE.Group();
-    const sino=new THREE.Mesh(new THREE.SphereGeometry(.24,12,8,0,TAU,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0xcde1e4,transparent:true,opacity:.55}));g.add(sino);
+    let fundo=H(x,z);for(let a=0;a<6;a++)fundo=Math.min(fundo,H(x+Math.cos(a*1.047)*.34,z+Math.sin(a*1.047)*.34));fundo-=.03;   // o rebordo no ponto mais baixo
+    const sino=new THREE.Mesh(new THREE.SphereGeometry(.32,12,8,0,TAU,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0xcde1e4,transparent:true,opacity:.55}));g.add(sino);
     const lg=new THREE.Group();const corpo=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),M(0x7c8a4e));corpo.scale.set(.035,.03,.13);lg.add(corpo);g.add(lg);
-    g.position.set(x,H(x,z),z);g.rotation.y=R(0,TAU);scene.add(g);
-    const e={sp:'lagarta',obj:g,lg,pos:V(x,H(x,z),z),ph:R(0,TAU),alive:true,estado:'dentro',t:R(4,30),h:.05};lagartas.push(e);ents.push(e);}}});
+    g.position.set(x,fundo,z);g.rotation.y=R(0,TAU);scene.add(g);
+    const e={sp:'lagarta',obj:g,lg,pos:V(x,fundo,z),ph:R(0,TAU),alive:true,estado:'dentro',t:R(4,30),h:.05};lagartas.push(e);ents.push(e);}}});
 function lagartaEsc(P){if(!['Sino','Seda','Lagarta'].every(n=>P[n]))return null;const g=new THREE.Group();
   const mat=P.Sino.mat.clone();mat.transparent=true;mat.opacity=.55;g.add(new THREE.Mesh(P.Sino.g,mat));g.add(new THREE.Mesh(P.Seda.g,P.Seda.mat));
   const lg=new THREE.Group();lg.add(new THREE.Mesh(P.Lagarta.g,P.Lagarta.mat));g.add(lg);return [g,lg];}
+// Chelonoriptera: três espécies voando alto; às vezes pousam no jardim do casco de um Nohu macho
+const borboletas=[];
+function criarBorboletas(P){const esps=['jade','cobalto','cobre'];
+  for(let k=0;k<18;k++){const esp=esps[k%3];if(!P['Corpo_'+esp])return;const g=new THREE.Group();g.rotation.order='YXZ';g.add(new THREE.Mesh(P['Corpo_'+esp].g,P['Corpo_'+esp].mat));
+    const asas=[['AsaE_',-1],['AsaD_',1]].map(([n,sx])=>{const gr=new THREE.Group();gr.add(new THREE.Mesh(P[n+esp].g,P[n+esp].mat));g.add(gr);return [gr,sx];});
+    g.scale.setScalar(R(.85,1.15));scene.add(g);const z=R(-400,400);borboletas.push({obj:g,asas,zc:z,pos:V(cxAt(z),R(4,12),z),vel:V(),ph:R(0,TAU)});}}
+function atualizarBorboletas(dt,t){borboletas.forEach(b=>{
+  if(b.pouso){b.pousoT-=dt;const n=b.pouso;if(b.pousoT>0&&n.obj){n.obj.updateMatrixWorld(true);const p=n.obj.localToWorld(b.pousoRel.clone());b.obj.position.copy(p);b.obj.rotation.set(0,n.yaw+b.ph,0);
+      const ang=.55+.5*Math.sin(t*1.4+b.ph);b.asas.forEach(([w,sx])=>w.rotation.z=sx*ang);return;}
+    b.pouso=null;b.pos.copy(b.obj.position).add(V(0,1.5,0));b.alvo=null;}
+  if(!b.alvo||b.alvo.distanceTo(b.pos)<2){
+    if(b.indo){b.pouso=b.indo;b.indo=null;b.pousoT=R(8,18);b.pousoRel=V(R(-1.6,1.6),1.05,R(-2,2));return;}
+    const machos=nohus.filter(n=>n.macho),n=machos[Math.floor(Math.random()*machos.length)];
+    if(n&&Math.random()<.35&&n.pos.distanceTo(b.pos)<120){b.indo=n;b.alvo=n.pos.clone().add(V(0,2.2,0));}
+    else{const z=clamp(b.zc+R(-60,60),-420,420);b.alvo=V(cxAt(z)+R(-22,22),R(3,12),z);}}
+  if(b.indo)b.alvo=b.indo.pos.clone().add(V(0,2.2,0));
+  const d=b.alvo.clone().sub(b.pos).normalize().multiplyScalar(2.6).add(V(Math.sin(t*1.7+b.ph)*.8,Math.sin(t*2.3+b.ph*3)*.6,Math.cos(t*1.3+b.ph)*.8));
+  b.vel.lerp(d,Math.min(1,dt*1.5));b.pos.addScaledVector(b.vel,dt);
+  const vis=b.pos.distanceTo(camera.position)<90;b.obj.visible=vis;if(!vis)return;
+  b.obj.position.copy(b.pos);b.obj.rotation.set(0,Math.atan2(b.vel.x,b.vel.z),0);
+  const ang=.15+.75*Math.sin(t*11+b.ph*5);b.asas.forEach(([w,sx])=>w.rotation.z=sx*ang);});}
 function atualizarLagartas(dt,t){lagartas.forEach(e=>{
   const perto=e.pos.distanceTo(pl.pos)<6&&!obs.on,topo=-.35-e.pos.y;e.t-=dt;
   if(perto&&(e.estado==='sobe'||e.estado==='respira')){e.estado='desce';once('lagarta','Lagartas-Larva-de-Bolha mergulham de volta para os sinos de seda cheios de ar.',6);}
@@ -1612,7 +1663,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,saga,setHora:v=>{hora=v;},lagartas,lenhosas,gulmars,tambores,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,borboletas,SOM,saga,setHora:v=>{hora=v;},lagartas,lenhosas,gulmars,tambores,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};

@@ -95,6 +95,16 @@ plantas feitas por código e mostra um aviso na tela.
 | 102430142649143 | Vines (1 peça) | cipós pendendo sob o tapete e no labirinto de raízes da saga |
 | 290276836 | Stem | caules saindo da água rasa |
 
+## Sons
+
+Os sons são do próprio jogo: sintetizados em `sons/gerar_sons.py` (ruído filtrado, osciladores e
+envelopes), sem gravações de terceiros, e enviados à conta com `sons/enviar_som.sh` (IDs em
+`sons/ids.txt`). O dossiê descreve Mybos como "quase silêncio: sem pássaros nem insetos cantando, só
+chuva, folhas e vento", então o ambiente é chuva, vento nas folhas e o som abafado de debaixo d'água,
+com o trovão junto do relâmpago; os bichos têm poucos sons: o gemido grave da Chulnogroth, o rosnado das
+Tambor-mordedoras (e do Glorm, mais grave), o zumbido do enxame de Mariposas-lança, a mordida e o
+respiro do Rafael. Na web, os mesmos sons vão em MP3 em `web/sons_mp3.js`.
+
 ## Salvamento
 
 - **Roblox:** o caderno e a partida em andamento ficam num DataStore (`KappaSave_v1`), salvos a cada 10 s
@@ -137,7 +147,8 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Taboa lenhosa (tronco com raízes-escora, folhas em fita, espigas; `gerar_lenhosos.py`) | 79106958660802 | ~6 mil |
 | Junco lenhoso (tronco, folhas, coroa de hastes com plumas de sementes; `gerar_lenhosos.py`) | 115824692733149 | ~7 mil |
 | Carcaças do túmulo verde (Cúpula virada, Triops desmontando, casco velho com costelas; `gerar_carcacas.py`) | 133758280010516 | ~27 mil |
-| Lagarta-Larva-de-Bolha (sino de mergulho translúcido, trama de seda, lagarta de penugem; `gerar_lagarta.py`) | 136755265112167 | ~9 mil |
+| Lagarta-Larva-de-Bolha (sino de mergulho translúcido, trama de seda com pedrinhas, lagarta com patas e o ar preso na penugem; `gerar_lagarta.py`) | 90409127209239 | ~11 mil |
+| Borboletas Chelonoriptera (Jadelight, Cobalt Petalwisp e Burnished Skipper; corpo e asas que batem; `gerar_borboleta.py`) | 76112552450314 | ~11 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo
 `.glb` vai embutido em `web/rafael_glb.js` (base64), porque a hospedagem de páginas não serve `.glb`.
