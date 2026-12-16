@@ -595,9 +595,13 @@ local function covered(x, z)
 	return c ~= nil and c.i <= padCount and (not c.hole) and c.cleared <= 0
 end
 local function clearAround(x, z, r, t)
-	for dz = -r, r, CELL do
-		for dx = -r, r, CELL do
-			if dx * dx + dz * dz <= r * r then
+	local n = math.ceil(r / CELL)
+	local r2 = (r + CELL * 0.5) ^ 2   -- conta a célula que o círculo toca, não só a que tem o centro dentro
+	for iz = -n, n do
+		local dz = iz * CELL
+		for ix = -n, n do
+			local dx = ix * CELL
+			if dx * dx + dz * dz <= r2 then
 				local c = cellAt(x + dx, z + dz)
 				if c and not c.hole then c.cleared = t refreshCell(c) end
 			end
@@ -1634,9 +1638,9 @@ local function play(s) s:Play() end
 -- sons próprios do jogo (sintetizados em sons/gerar_sons.py e enviados à conta). Ambiente em laço:
 -- chuva, vento nas folhas e o som abafado de debaixo d'água; mais os sons do Rafael e dos bichos.
 -- Mybos é "quase silêncio: sem pássaros nem insetos cantando, só chuva, folhas e vento".
-rig.SONS = {bolhas = 124556183393060, chuva = 130700535430922, vento = 97548229648186, submerso = 102381549572573,
-	trovao = 93658130740285, zumbido = 110886509573652, mordida = 131958499493923, respiro = 102010812821612,
-	chul = 72456983351738, rosnado = 88882643819598}
+rig.SONS = {bolhas = 124556183393060, chuva = 87315855264451, vento = 138337491198238, submerso = 124946531481328,
+	trovao = 119964797221116, zumbido = 110886509573652, mordida = 131958499493923, respiro = 102010812821612,
+	chul = 100514417820232, rosnado = 88882643819598}
 rig.sons = {}
 for nome, id in pairs(rig.SONS) do
 	local sd = sound("rbxassetid://" .. id, 0)
@@ -1651,7 +1655,7 @@ end
 rig.sons.mordida.Volume = 0.6
 rig.sons.respiro.Volume = 0.45
 rig.sons.bolhas.Volume = 0.4
-rig.sons.trovao.Volume = 0.9
+rig.sons.trovao.Volume = 1
 -- um som que sai de um ponto do mundo (a cabeça da Chulnogroth, uma Tambor-mordedora): 3D, some com a distância
 function rig.somEm(nome, parte, vol, velocidade)
 	if not (parte and parte.Parent) then return end
@@ -1669,10 +1673,13 @@ end
 -- volumes do ambiente, a cada quadro: chuva e vento por fora; debaixo d'água, tudo abafado
 function rig.ambienteSons(dt, rainK, storm, under, enxame)
 	local S2 = rig.sons
-	local function para(sd, alvo) sd.Volume = lerp(sd.Volume, alvo, math.min(1, dt * 1.5)) end
-	para(S2.chuva, (under and 0.12 or 0.75) * clamp(rainK * 1.2, 0, 1))
-	para(S2.vento, (under and 0.05 or 1) * (storm and 0.8 or 0.22))
-	para(S2.submerso, under and 0.55 or 0)
+	local function para(sd, alvo)
+		sd.Volume = lerp(sd.Volume, alvo, math.min(1, dt * 1.5))
+		if alvo > 0.01 and not sd.IsPlaying then sd:Play() end   -- se o laço parou (ou nem começou), recomeça
+	end
+	para(S2.chuva, (under and 0.15 or 0.9) * clamp(rainK * 1.5, 0.25, 1))
+	para(S2.vento, (under and 0.06 or 1) * (storm and 1 or 0.4))
+	para(S2.submerso, under and 0.75 or 0)
 	para(S2.zumbido, enxame or 0)
 end
 
@@ -1986,9 +1993,11 @@ function rig.colisoesObservador(p, r)
 			if e.sp == "blundrith" and e.pts then
 				for _, q in ipairs(e.pts) do p = rig.sairElipsoide(p, q + V(0, 0.42, 0), V(0.9 + r, 0.6 + r, 0.9 + r)) end
 			elseif e.sp == "soberana" or e.sp == "jacinto" or e.sp == "lirio" then
-				local d = V(p.X - e.pos.X, 0, p.Z - e.pos.Z)   -- plantas: só no plano (caule e tronco)
-				local m = ((e.sp == "soberana") and 1.6 or 0.8) + r
-				if d.Magnitude < m and d.Magnitude > 1e-3 then p = V(e.pos.X, p.Y, e.pos.Z) + d.Unit * m end
+				-- plantas: o caule, do leito até a altura dele (a copa e as flores não barram)
+				local topo = (e.sp == "soberana") and 5 or ((e.sp == "jacinto") and 3 or 1)
+				local d = V(p.X - e.pos.X, 0, p.Z - e.pos.Z)
+				local m = ((e.sp == "soberana") and 1.2 or 0.7) + r
+				if p.Y < topo and d.Magnitude < m and d.Magnitude > 1e-3 then p = V(e.pos.X, p.Y, e.pos.Z) + d.Unit * m end
 			else
 				local c = e.pos + V(0, (e.sp == "glorm") and 1.4 or ((e.sp == "urfa") and 1.3 * (e.esc or 1) or 0), 0)
 				p = rig.sairElipsoide(p, c, V(raio + r, raio * 0.7 + r, raio + r))

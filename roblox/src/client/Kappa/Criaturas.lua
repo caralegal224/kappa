@@ -980,7 +980,7 @@ return function(K, rig)
 		b.pos = b.pos + b.vel * dt
 		local yaw = math.atan2(b.vel.X, b.vel.Z)
 		local ang = 0.15 + 0.75 * math.sin(tt0 * 11 + b.ph * 5)
-		local cf = CFrame.new(W(b.pos)) * CFrame.Angles(0, yaw, 0)
+		local cf = CFrame.new(W(b.pos)) * CFrame.Angles(0, yaw + math.pi, 0)   -- o modelo chega virado da importação
 		if b.tremer then cf = cf * CFrame.Angles(0, 0, math.sin(tt0 * 11 + b.ph) * 0.3) end
 		b.m:PivotTo(cf * b.rel)
 		for _, w in ipairs(b.asas) do

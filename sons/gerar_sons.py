@@ -65,6 +65,15 @@ def normal(x, pico=0.9):
     return x / (np.abs(x).max() + 1e-9) * pico
 
 
+def celular(x, rms=0.2):
+    """Para tocar bem em alto-falante de celular: corta abaixo de ~140 Hz (que ele não reproduz), dá um
+    pouco de presença entre 1 e 4 kHz e acerta a energia (rms) com um limitador suave."""
+    x = filtro(x, "hp", 140, 2)
+    x = x + 0.35 * filtro(x, "bp", [1000, 4000], 1)
+    x = x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * rms
+    return np.tanh(x * 1.4) / np.tanh(1.4)
+
+
 def salvar(nome, x):
     x = np.clip(x, -1, 1)
     wav = os.path.join(SAIDA, nome + ".wav")
@@ -88,29 +97,25 @@ def chuva(dur=12):
         k = rng.integers(200, 1200)
         g = rng.standard_normal(k) * np.exp(-np.arange(k) / (k / 6)) * rng.uniform(0.05, 0.4)
         gotas[i:i + k] += filtro(g, "bp", [rng.uniform(1500, 3500), rng.uniform(5000, 9000)], 1)
-    return normal(laco(base + gotas), 0.95)
+    return celular(laco(base + gotas), 0.2)
 
 
 def vento(dur=12):
-    x = ruido(dur + 1, "marrom")
-    f = 200 + 500 * suave(dur + 1, 0.15, 0.8)
-    lp = np.zeros_like(x)
-    y = 0.0
-    for i in range(len(x)):                    # passa-baixa que muda devagar: o vento sobe e desce
-        a = 1 - np.exp(-2 * np.pi * f[i] / SR)
-        y += a * (x[i] - y)
-        lp[i] = y
-    folhas = filtro(ruido(dur + 1), "bp", [2500, 7000]) * suave(dur + 1, 0.6, 0.95) ** 3 * 0.35
-    return normal(laco(normal(lp) * suave(dur + 1, 0.1, 0.6) + folhas), 0.7)
+    x = ruido(dur + 1, "rosa")
+    sopro = filtro(x, "bp", [250, 2500], 2) * suave(dur + 1, 0.12, 0.85) ** 1.5
+    assobio = filtro(ruido(dur + 1), "bp", [700, 1100], 2) * suave(dur + 1, 0.2, 0.95) ** 3 * 0.6
+    folhas = filtro(ruido(dur + 1), "bp", [2500, 7000]) * suave(dur + 1, 0.6, 0.95) ** 3 * 0.5
+    return celular(laco(normal(sopro) + normal(assobio) * 0.4 + normal(folhas) * 0.5), 0.2)
 
 
 def submerso(dur=10):
-    fundo = filtro(ruido(dur + 1, "marrom"), "lp", 260) * suave(dur + 1, 0.2, 0.4)
+    """Debaixo d'água: tudo abafado (passa-baixa em ~900 Hz), um pulsar lento e bolhas subindo."""
+    fundo = filtro(ruido(dur + 1, "rosa"), "lp", 900, 2) * (0.7 + 0.3 * suave(dur + 1, 0.25, 0.8))
     bolhas = np.zeros(int((dur + 1) * SR))
-    for _ in range(int(dur * 3)):
+    for _ in range(int(dur * 5)):
         i = rng.integers(0, len(bolhas) - 6000)
-        bolhas[i:i + 4000] += bolha(rng.uniform(350, 900), 4000) * rng.uniform(0.1, 0.35)
-    return normal(laco(normal(fundo) * 0.8 + bolhas), 0.65)
+        bolhas[i:i + 4000] += bolha(rng.uniform(400, 1100), 4000) * rng.uniform(0.2, 0.6)
+    return celular(laco(normal(fundo) + normal(bolhas) * 0.7), 0.18)
 
 
 def bolha(f0, n):
@@ -121,10 +126,11 @@ def bolha(f0, n):
 
 def trovao(dur=7):
     t = t_(dur)
-    estalo = filtro(ruido(dur), "hp", 900) * np.exp(-t * 14) * 0.6
-    ronco = filtro(ruido(dur, "marrom"), "lp", 140) * (np.exp(-t * 0.7) * (1 - np.exp(-t * 8)))
-    ronco *= 0.6 + 0.4 * suave(dur, 3, 0.9)     # o rolar do trovão
-    return normal(estalo + normal(ronco) * 0.9, 0.95)
+    estalo = filtro(ruido(dur), "hp", 900) * np.exp(-t * 10)
+    ronco = filtro(ruido(dur, "rosa"), "bp", [150, 900], 2) * (np.exp(-t * 0.6) * (1 - np.exp(-t * 6)))
+    ronco *= 0.5 + 0.5 * suave(dur, 3, 0.95) ** 2               # o rolar do trovão
+    estrondo = np.tanh(filtro(ruido(dur, "marrom"), "lp", 300) * 6) * np.exp(-t * 0.9)   # distorcido: o grave vira harmônicos
+    return celular(normal(estalo) * 0.8 + normal(ronco) + normal(filtro(estrondo, "hp", 150)) * 0.6, 0.28)
 
 
 def bolhas_som(dur=1.2):
@@ -168,15 +174,16 @@ def respiro(dur=1.1):
 
 
 def chamado_chul(dur=4.8):
-    """A titã: um gemido grave que sobe e desce, com harmônicos e um tremor na garganta."""
+    """A titã: um gemido longo, como o de uma baleia: fundamental grave, mas com formantes entre 300 e 1200 Hz,
+    que o celular toca; sobe, desce e treme na garganta."""
     t = t_(dur)
-    f = 46 + 14 * np.sin(np.pi * t / dur) - 6 * (t / dur)
+    f = 85 + 30 * np.sin(np.pi * t / dur) - 15 * (t / dur)
     fase = 2 * np.cumsum(np.pi * f) / SR
-    voz = sum(np.sin(fase * h) / h ** 1.2 for h in range(1, 9))
-    voz *= 1 + 0.25 * np.sin(2 * np.pi * 7 * t)
-    forma = filtro(voz, "bp", [60, 900])
-    e = np.sin(np.pi * np.clip(t / dur, 0, 1)) ** 0.8
-    return normal(forma * e + filtro(ruido(dur, "marrom"), "lp", 200) * e * 0.15, 0.9)
+    voz = sum(np.sin(fase * h) / h ** 0.7 for h in range(1, 16))
+    voz *= 1 + 0.3 * np.sin(2 * np.pi * 6.5 * t)
+    formante = filtro(voz, "bp", [300, 700], 2) + 0.6 * filtro(voz, "bp", [800, 1300], 2)
+    e = np.sin(np.pi * np.clip(t / dur, 0, 1)) ** 0.7
+    return celular(formante * e + filtro(ruido(dur), "bp", [200, 800]) * e * 0.08, 0.25)
 
 
 def rosnado(dur=1.3, f0=90):
