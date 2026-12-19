@@ -4,6 +4,7 @@ O dossiê descreve Mybos como "quase silêncio: sem pássaros nem insetos cantan
 vento". Por isso o ambiente é chuva, vento nas folhas e a água; e os bichos têm poucos sons, graves e
 curtos. Os sons em laço (chuva, vento, submerso, zumbido) emendam o fim no começo sem estalo.
 
+Todos têm menos de 6 s: no Roblox, áudio mais longo é tratado como música e segue outras regras.
 Rode:  python sons/gerar_sons.py  ->  sons/saida/*.ogg (vai para o Roblox com sons/enviar_som.sh e
 para a web embutido em web/sons_ogg.js)
 """
@@ -89,7 +90,7 @@ def salvar(nome, x):
 
 
 # ----------------------------------------------------------------------------- ambiente
-def chuva(dur=12):
+def chuva(dur=5.5):
     base = filtro(filtro(ruido(dur + 1, "rosa"), "hp", 500), "lp", 9000) * 0.5 * suave(dur + 1, 0.2, 0.25)
     gotas = np.zeros(int((dur + 1) * SR))
     for _ in range(int(dur * 260)):            # pingos nas folhas: estalos curtos, cada um num tom
@@ -100,7 +101,7 @@ def chuva(dur=12):
     return celular(laco(base + gotas), 0.2)
 
 
-def vento(dur=12):
+def vento(dur=5.5):
     x = ruido(dur + 1, "rosa")
     sopro = filtro(x, "bp", [250, 2500], 2) * suave(dur + 1, 0.12, 0.85) ** 1.5
     assobio = filtro(ruido(dur + 1), "bp", [700, 1100], 2) * suave(dur + 1, 0.2, 0.95) ** 3 * 0.6
@@ -108,7 +109,7 @@ def vento(dur=12):
     return celular(laco(normal(sopro) + normal(assobio) * 0.4 + normal(folhas) * 0.5), 0.2)
 
 
-def submerso(dur=10):
+def submerso(dur=5.5):
     """Debaixo d'água: tudo abafado (passa-baixa em ~900 Hz), um pulsar lento e bolhas subindo."""
     fundo = filtro(ruido(dur + 1, "rosa"), "lp", 900, 2) * (0.7 + 0.3 * suave(dur + 1, 0.25, 0.8))
     bolhas = np.zeros(int((dur + 1) * SR))
@@ -124,7 +125,7 @@ def bolha(f0, n):
     return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 30)
 
 
-def trovao(dur=7):
+def trovao(dur=5.5):
     t = t_(dur)
     estalo = filtro(ruido(dur), "hp", 900) * np.exp(-t * 10)
     ronco = filtro(ruido(dur, "rosa"), "bp", [150, 900], 2) * (np.exp(-t * 0.6) * (1 - np.exp(-t * 6)))

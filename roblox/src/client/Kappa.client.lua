@@ -94,7 +94,8 @@ local function chaoPes(x, z, yaw, hx, hz)
 	end
 	return m
 end
--- obstáculos (taboas, juncos, árvores, rochas) numa grade de 4 m: ninguém atravessa as plantas
+-- obstáculos (taboas lenhosas, árvores, Jacintos, rochas) numa grade de 4 m. Taboas e juncos macios não
+-- barram ninguém; e cada obstáculo tem um topo, para o observador poder passar por cima
 local obst = {}
 -- topo (opcional): altura do alto do obstáculo; quem passa por cima dele (nadando) não é barrado
 local function addObst(x, z, r, topo)
@@ -315,8 +316,7 @@ task.spawn(function()
 	end
 	local erro = workspace:GetAttribute("ModelosErro")
 	if erro then showErr("Aviso (modelos da loja): " .. erro) end
-	for n, sp in ipairs(juncoSpots) do
-		addObst(sp.x, sp.z, 0.3)
+	for n, sp in ipairs(juncoSpots) do   -- taboas e juncos macios: dobram e deixam passar (sem colisão)
 		local ok = false
 		-- touceiras de juncos (pesadas): só uma a cada 8 lugares, na beira da água
 		if #juncos > 0 and sp.i % 8 == 0 and sp.h < 0.6 then
@@ -390,8 +390,9 @@ task.spawn(function()
 			for k = 1, ((#L > 0) and bq[5] or 0) do
 				local x, z = lugarEmTerra(bq[1], bq[2], bq[3], bq[4])
 				if x then
-					addObst(x, z, 0.6)
-					pcall(rig.plantarModelo, L[math.floor(rnd() * #L) + 1], x, math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.05, z, R(7.5, 12.5), R(0, TAU), R(-0.05, 0.05))
+					local g, alt = math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.05, R(7.5, 12.5)
+					addObst(x, z, 0.6, g + alt * 0.92)   -- o caule lenhoso barra; por cima da espiga, passa-se
+					pcall(rig.plantarModelo, L[math.floor(rnd() * #L) + 1], x, g, z, alt, R(0, TAU), R(-0.05, 0.05))
 				end
 				if k % 5 == 0 then task.wait() end
 			end
@@ -403,8 +404,9 @@ task.spawn(function()
 				local x, z
 				if denso then x, z = lugarEmTerra(180, 380, 8, 40) else x, z = lugarEmTerra(ZMIN + 8, ZMAX - 8, 10, 45) end
 				if x then
-					addObst(x, z, 0.55)
-					pcall(rig.plantarModelo, soltas[math.floor(rnd() * #soltas) + 1], x, math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.1, z, R(7, 12.5), R(0, TAU), R(-0.06, 0.06))
+					local g, alt = math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.1, R(7, 12.5)
+					addObst(x, z, 0.55, g + alt * 0.7)   -- o tronco barra até a copa
+					pcall(rig.plantarModelo, soltas[math.floor(rnd() * #soltas) + 1], x, g, z, alt, R(0, TAU), R(-0.06, 0.06))
 				end
 				if k % 5 == 0 then task.wait() end
 			end
@@ -749,7 +751,7 @@ do
 				plantFolder = pasta0
 				jac.ent = {sp = "jacinto", pos = V(x, 2, z), fixed = true, alive = true}
 				fixedEnts[#fixedEnts + 1] = jac.ent
-				addObst(x, z, 0.8)
+				addObst(x, z, 0.8, 3.2)
 				if jac.colonia then
 					for i = 1, 8 do
 						local a, h = R(0, TAU), R(0.5, 1.5)
@@ -1638,8 +1640,8 @@ local function play(s) s:Play() end
 -- sons próprios do jogo (sintetizados em sons/gerar_sons.py e enviados à conta). Ambiente em laço:
 -- chuva, vento nas folhas e o som abafado de debaixo d'água; mais os sons do Rafael e dos bichos.
 -- Mybos é "quase silêncio: sem pássaros nem insetos cantando, só chuva, folhas e vento".
-rig.SONS = {bolhas = 124556183393060, chuva = 87315855264451, vento = 138337491198238, submerso = 124946531481328,
-	trovao = 119964797221116, zumbido = 110886509573652, mordida = 131958499493923, respiro = 102010812821612,
+rig.SONS = {bolhas = 124556183393060, chuva = 74038223638021, vento = 82121227136284, submerso = 134578813291718,
+	trovao = 119583794777355, zumbido = 110886509573652, mordida = 131958499493923, respiro = 102010812821612,
 	chul = 100514417820232, rosnado = 88882643819598}
 rig.sons = {}
 for nome, id in pairs(rig.SONS) do
@@ -1656,6 +1658,35 @@ rig.sons.mordida.Volume = 0.6
 rig.sons.respiro.Volume = 0.45
 rig.sons.bolhas.Volume = 0.4
 rig.sons.trovao.Volume = 1
+-- diagnóstico dos sons: o Roblox não avisa quando um áudio não carrega. Depois de alguns segundos,
+-- os que falharam aparecem numa faixa amarela no pé da tela (some sozinha), para o jogador poder contar.
+task.spawn(function()
+	local falhas = {}
+	local lista = {}
+	for _, sd in pairs(rig.sons) do table.insert(lista, sd) end
+	pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync(lista, function(id, estado)
+			if estado ~= Enum.AssetFetchStatus.Success then table.insert(falhas, tostring(id):match("%d+$") or "?") end
+		end)
+	end)
+	task.wait(10)
+	for nome, sd in pairs(rig.sons) do
+		if not sd.IsLoaded or sd.TimeLength <= 0 then
+			local id = tostring(rig.SONS[nome])
+			if not table.find(falhas, id) then table.insert(falhas, id) end
+		end
+	end
+	if #falhas > 0 then
+		local nomes = {}
+		for nome, id in pairs(rig.SONS) do if table.find(falhas, tostring(id)) then table.insert(nomes, nome) end end
+		table.sort(nomes)
+		rig.sonsFalhos = nomes
+		diag.BackgroundColor3 = Color3.fromRGB(120, 96, 10)
+		diag.Text = "Sons que não carregaram (" .. #nomes .. " de " .. #lista .. "): " .. table.concat(nomes, ", ")
+		diag.Visible = true
+		task.delay(25, function() if diag.Text:sub(1, 4) == "Sons" then diag.Visible = false end end)
+	end
+end)
 -- um som que sai de um ponto do mundo (a cabeça da Chulnogroth, uma Tambor-mordedora): 3D, some com a distância
 function rig.somEm(nome, parte, vol, velocidade)
 	if not (parte and parte.Parent) then return end
@@ -1695,8 +1726,9 @@ local function setCameraNormal()
 		player.CameraMinZoomDistance = 0.5
 		player.CameraMaxZoomDistance = 0.5
 	else
-		player.CameraMinZoomDistance = DEFAULT_MIN
-		player.CameraMaxZoomDistance = DEFAULT_MAX
+		local g = rig.tam and rig.tam() or 1   -- Rafael maior, câmera mais afastada
+		player.CameraMinZoomDistance = DEFAULT_MIN * g
+		player.CameraMaxZoomDistance = DEFAULT_MAX * g
 	end
 	camera.CameraType = Enum.CameraType.Custom
 	camera.CameraSubject = foco
@@ -1776,7 +1808,7 @@ end
 local function runAtual()
 	if pl.dead then return nil end
 	local pp = (obs.on and obs.plSave) or pl.pos
-	return {x = pp.X, y = pp.Y, z = pp.Z, yaw = pl.yaw, vida = pl.vida, fome = pl.fome, ar = pl.ar, calor = pl.calor, fase = fase, faseT = faseT, poison = pl.poison, hora = rig.hora}
+	return {x = pp.X, y = pp.Y, z = pp.Z, yaw = pl.yaw, vida = pl.vida, fome = pl.fome, ar = pl.ar, calor = pl.calor, fase = fase, faseT = faseT, poison = pl.poison, hora = rig.hora, cresc = pl.cresc}
 end
 local function salvar(comPartida)
 	if not remotes then return end
@@ -1810,7 +1842,7 @@ end
 local function startGame(continuar)
 	obsSet(false)
 	pl.pos = V(cxAt(-330), -1.6, -330)
-	pl.yaw, pl.vida, pl.fome, pl.ar, pl.calor, pl.poison, pl.dead = 0, 100, 85, 100, 70, 0, false
+	pl.yaw, pl.vida, pl.fome, pl.ar, pl.calor, pl.poison, pl.dead, pl.cresc = 0, 100, 85, 100, 70, 0, false, 0
 	bloom, padCount = 0, 0
 	for _, c in ipairs(cells) do c.cleared = 0 refreshCell(c) end
 	setFase(1)
@@ -1820,6 +1852,7 @@ local function startGame(continuar)
 		pl.yaw = r.yaw or 0
 		pl.vida, pl.fome, pl.ar, pl.calor, pl.poison = r.vida or 100, r.fome or 85, r.ar or 100, r.calor or 70, r.poison or 0
 		if pl.vida < 10 then pl.vida = 10 end
+		pl.cresc = clamp(tonumber(r.cresc) or 0, 0, 1)
 		setFase(math.floor(r.fase or 1))
 		faseT = r.faseT or 0
 		rig.hora = r.hora or rig.hora
@@ -1917,6 +1950,9 @@ rig.saga = require(script:WaitForChild("Saga"))({V = V, S = S, W = W, R = R, cla
 	salvar = function() salvar(false) end, setFase = setFase, setFaseT = function(v) faseT = v end, setBloom = function(v) bloom = v end,
 	getState = function() return state end, setState = function(v) state = v end,
 	enfeitarLabirinto = function(p) rig.enfeitarLabirinto(p) end, pedraLisa = function(p) rig.pedraLisa(p) end})
+require(script:WaitForChild("Crescimento"))({pl = pl, V = V, toast = toast, label = label, frame = frame, corner = corner,
+	meters = meters, status = status}, rig)
+rig.ajustarCamera = function() if state == "jogo" and not obs.on then setCameraNormal() end end
 if workspace:GetAttribute("KappaTeste") then shared.Kappa = {rig = rig, pl = pl, chul = chul} end   -- só no teste automático
 atualizarTitulo()
 dGo.MouseButton1Click:Connect(function()
@@ -2102,13 +2138,14 @@ end)
 
 -- ================================================================ mecânicas do jogador
 local function fwdVec() return V(math.sin(pl.yaw), 0, math.cos(pl.yaw)) end
-local function headPos() return pl.pos + fwdVec() * 2.6 + V(0, 0.2, 0) end
+local function headPos() local g = rig.tam() return pl.pos + fwdVec() * (2.6 * g) + V(0, 0.2 * g, 0) end
 local function eat(e)
 	if rig.saga then rig.saga.evento("come", e) end
 	e.alive = false
 	if e.sp == "gulmar" then e.respawn = 90 elseif e.sp == "cupula" then e.respawn = 60 else e.respawn = 30 end
 	setVisible(e.m, false)
 	pl.fome = math.min(100, pl.fome + e.food)
+	rig.crescer(e.food)
 	local flor = FASES[fase].id == "floracao"
 	if e.sp == "broad" and flor then
 		pl.poison = math.max(pl.poison, 10)
@@ -2135,12 +2172,14 @@ local function doBite()
 	rig.sons.mordida:Play()
 	if pl.pos.Y < -0.8 then rig.sons.bolhas.PlaybackSpeed = 0.8 + math.random() * 0.4 rig.sons.bolhas:Play() end
 	local hp = headPos()
-	local hit, hd = nil, 2.6
+	local gT = rig.tam()
+	local hit, hd = nil, 2.6 * gT
 	for _, e in ipairs(ents) do
 		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.sp ~= "mariposa" and e.sp ~= "blundrith" and e.sp ~= "glorm" and e.sp ~= "lagarta" and e.m.visible then
 			local d = (e.pos - hp).Magnitude
 			local r = 1.8
 			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" and e.kid then r = 1.5 elseif e.sp == "gulmar" then r = 2.2 end
+			r = r * math.sqrt(gT)   -- maior, alcança mais longe
 			if d < r and d < hd then hd, hit = d, e end
 		end
 	end
@@ -2205,14 +2244,15 @@ local function updatePlayer(dt)
 		local turn = (pl.mode == "agua") and 2.4 or 1.2
 		pl.yaw = pl.yaw + clamp(diff, -turn * dt, turn * dt)
 	end
-	local sp = (pl.mode == "agua") and 6.2 * cold * weak or 1.3 * weak
+	local gT = rig.tam()
+	local sp = ((pl.mode == "agua") and 6.2 * cold * weak or 1.3 * weak) * (1 + 0.2 * (gT - 1))
 	local f = fwdVec()
 	local nx = clamp(pl.pos.X + f.X * mag * sp * dt, XMIN + 3, XMAX - 3)
 	local nz = clamp(pl.pos.Z + f.Z * mag * sp * dt, ZMIN + 3, ZMAX - 3)
 	if FASES[fase].id == "furacao" and pl.mode == "agua" and pl.pos.Y > -3 then nz = math.min(ZMAX - 3, nz + dt * 2.2) end
 	local ny = pl.pos.Y
 	do
-		local q = sairObst(V(nx, pl.pos.Y - 0.35, nz), 0.9)
+		local q = sairObst(V(nx, pl.pos.Y - 0.35, nz), 0.9 * gT)
 		nx, nz = q.X, q.Z
 	end
 	local g2 = H(nx, nz)
@@ -2228,10 +2268,10 @@ local function updatePlayer(dt)
 		ny = ny + (up - down) * 3.2 * dt
 		local cov = covered(nx, nz) or ((not naSup) and covered(nx + f.X * 2.4, nz + f.Z * 2.4))
 		local top = cov and -1.25 or -0.3
-		ny = clamp(ny, g2 + 0.75, top)
+		ny = clamp(ny, math.min(g2 + 0.75 * gT, top), top)
 		if cov and ny > -1.35 and up == 1 then once("bate", "O tapete de Lírios-Lança fecha a superfície. Procure uma fresta, ou rompa-o com uma mordida.", 5) end
 	else
-		ny = lerp(ny, math.max(chao(nx, nz) + 0.5, -0.3), math.min(1, dt * 6))
+		ny = lerp(ny, math.max(chao(nx, nz) + 0.5 * gT, -0.3), math.min(1, dt * 6))
 	end
 	if rig.saga then nx, ny, nz = rig.saga.movimento(pl.pos.X, pl.pos.Z, nx, ny, nz, dt) end
 	pl.pos = V(nx, ny, nz)
@@ -2241,9 +2281,9 @@ local function updatePlayer(dt)
 		if pl.ar < 60 and pl.ar + dt * 40 >= 60 then play(sSplash) rig.sons.respiro:Play() end
 		pl.ar = math.min(100, pl.ar + dt * 40)
 	else
-		pl.ar = math.max(0, pl.ar - dt * 100 / 55)
+		pl.ar = math.max(0, pl.ar - dt * 100 / (55 * math.sqrt(gT)))   -- pulmões maiores, mais fôlego
 	end
-	pl.fome = math.max(0, pl.fome - dt * 0.5)
+	pl.fome = math.max(0, pl.fome - dt * 0.5 * (1 + 0.5 * (gT - 1)))   -- e mais fome
 	if pl.mode == "terra" then
 		pl.calor = math.min(100, pl.calor + dt * 4)
 		once("terra", "Em terra para se aquecer e digerir. Mas aqui ele só se arrasta pela lama.", 5)
@@ -2255,7 +2295,7 @@ local function updatePlayer(dt)
 	if pl.fome <= 0 then dmg = dmg + 1.5 why = why or "Morreu de fome. No calor de Kappa, o metabolismo acelerado exige comer com frequência." end
 	if pl.poison > 0 then pl.poison = pl.poison - dt dmg = dmg + 2 why = why or "O veneno do túmulo verde foi mais forte." end
 	if dmg > 0 then
-		pl.vida = pl.vida - dmg * dt
+		pl.vida = pl.vida - dmg * dt * ((pl.ar <= 0 or pl.fome <= 0) and 1 or rig.defesa())
 		pl.hurtT = math.max(pl.hurtT, 0.3)
 	elseif pl.fome > 45 then
 		pl.vida = math.min(100, pl.vida + dt * 1.2)
@@ -2286,8 +2326,9 @@ local function updatePlayer(dt)
 	local pitch = 0
 	if pl.mode == "agua" then pitch = clamp((up - down) * -0.25, -0.3, 0.3) else pitch = -(H(pl.pos.X + f.X * 2, pl.pos.Z + f.Z * 2) - H(pl.pos.X - f.X * 2, pl.pos.Z - f.Z * 2)) / 4 end
 	local cf = CFrame.new(W(pl.pos)) * CFrame.Angles(0, pl.yaw, 0) * CFrame.Angles(pitch, 0, 0)
+	rig.aplicarTamanho(rafael)
 	pose(rafael, cf)
-	foco.CFrame = CFrame.new(W(pl.pos + V(0, 1.2, 0)))
+	foco.CFrame = CFrame.new(W(pl.pos + V(0, 1.2 * gT, 0)))
 	if state == "foto" then foco.CFrame = CFrame.new(W(headPos() + V(0, 0.7, 0))) end
 end
 
@@ -2327,7 +2368,7 @@ function rig.atualizarGlorms(dt, t, flor)
 			if e.golpe and e.atkT < 0.35 then
 				e.golpe = false
 				if dp < 3.4 and naAgua then
-					pl.vida = pl.vida - 14
+					pl.vida = pl.vida - 14 * rig.defesa()
 					pl.hurtT = 0.6
 					once("glorm_ataque", "O Glorm investiu! Quase tão feroz quanto um hipopótamo: não chegue perto do esconderijo dele.", 6)
 					if pl.vida <= 0 then die("Esmagado pelo bico de um Glorm. O maior dos carniceiros não divide o território.") end
@@ -2784,7 +2825,7 @@ local function updateCreatures(dt, t)
 		if tb.golpe and tb.atkT > 0 and tb.atkT < 0.3 then
 			tb.golpe = false
 			if plLand and dp < 4 and state == "jogo" then
-				pl.vida = pl.vida - 7
+				pl.vida = pl.vida - 7 * rig.defesa()
 				pl.hurtT = 0.5
 				if pl.vida <= 0 then die("Cercado em terra pelo bando de Tambor-mordedoras.") end
 			end
@@ -3142,7 +3183,9 @@ local function updateCreatures(dt, t)
 			jac.cool = jac.cool - dt
 			jac.ataque = math.max(0, jac.ataque - dt)
 			local dxp, dzp = pl.pos.X - jac.x, pl.pos.Z - jac.z
-			if dxp * dxp + dzp * dzp < 3.5 * 3.5 and pl.pos.Y > -2 then jac.ataque, jac.alvo = 8, "rafael" end
+			local submerso = pl.pos.Y < -0.8   -- mergulhado, o Rafael fica fora do alcance: elas não entram na água
+			if dxp * dxp + dzp * dzp < 3.5 * 3.5 and not submerso then jac.ataque, jac.alvo = 8, "rafael" end
+			if submerso and jac.alvo == "rafael" then jac.ataque = math.max(0, jac.ataque - dt * 2) end
 			local hp = chul.headPos
 			if hp then
 				local dxc, dzc = hp.X - jac.x, hp.Z - jac.z
@@ -3165,10 +3208,10 @@ local function updateCreatures(dt, t)
 					local dc = (W(e.pos) - camP).Magnitude / S
 					if dc < 40 then enxame = math.max(enxame, 0.7 * (1 - dc / 40)) end
 					e.modo = "ataque"
-					local cen = (jac.alvo == "chul" and hp and V(hp.X, math.max(hp.Y, 0.7), hp.Z)) or (pl.pos + V(0, 0.7, 0))
+					local cen = (jac.alvo == "chul" and hp and V(hp.X, math.max(hp.Y, 0.7), hp.Z)) or V(pl.pos.X, math.max(pl.pos.Y + 0.7, 0.6), pl.pos.Z)   -- nunca abaixo da superfície
 					local a = t * 4 + e.ph * 6.3
 					alvo, vel = cen + V(math.cos(a) * 1.3, math.sin(t * 3 + e.ph * 9) * 0.6, math.sin(a) * 1.3), 7
-					if jac.alvo == "rafael" and (e.pos - cen).Magnitude < 2.2 then picadas = picadas + 1 end
+					if jac.alvo == "rafael" and not submerso and (e.pos - cen).Magnitude < 2.2 then picadas = picadas + 1 end
 				elseif e.pousa then
 					e.modo, alvo, vel = "pousada", base + e.poso, 1.5
 				else
@@ -3193,7 +3236,7 @@ local function updateCreatures(dt, t)
 	end
 	rig.enxameVol = enxame
 	if picadas > 0 and state == "jogo" and not obs.on then
-		pl.vida = pl.vida - math.min(4, picadas * 0.8) * dt
+		pl.vida = pl.vida - math.min(4, picadas * 0.8) * dt * rig.defesa()
 		pl.hurtT = math.max(pl.hurtT, 0.25)
 		pl.poison = math.max(pl.poison, 1.5)
 		once("mariposa", "Picadas! A guarnição de Mariposas-lança defende o Jacinto-Palácio. Afaste-se.", 5)
@@ -3397,6 +3440,7 @@ local function frameStep(dt)
 	end
 	if flash.BackgroundTransparency < 1 then flash.BackgroundTransparency = math.min(1, flash.BackgroundTransparency + dt * 2) end
 	if state == "jogo" then
+		rig.hudTamanho()
 		local vals = {pl.vida, pl.fome, pl.ar, pl.calor}
 		local lows = {30, 25, 30, 20}
 		for i, b in ipairs(bars) do

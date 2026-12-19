@@ -120,6 +120,14 @@ end
 SIM.rodar(3) relatorio("carregar e montar o mundo")
 assert(SIM.clicar("Jogar"), "não achei o botão Jogar")
 SIM.rodar(20, 1 / 20) relatorio("primeiros 20 s de jogo")
+do   -- Rafael crescendo: refeições com a barriga cheia o levam ao tamanho de colosso
+	local K = SIM.shared.Kappa
+	K.pl.fome = 90
+	for _ = 1, 30 do K.rig.crescer(42) end
+	SIM.rodar(2, 1 / 20)
+	assert(K.rig.tam() > 1.55 and K.rig.estagio(K.pl.cresc) == #K.rig.ESTAGIOS, "Rafael não cresceu: tamanho " .. K.rig.tam())
+	relatorio("Rafael cresceu até colosso")
+end
 SIM.rodar({duracao}, 1 / 10) relatorio("o ciclo do rio ({duracao} s: rio aberto, calmaria, floração, furacão)")
 -- Modo Saga: cada capítulo começa; os que dependem da simulação são cumpridos de verdade
 do

@@ -15,6 +15,11 @@ O mesmo protótipo existe em duas versões, para comparar qual segue adiante:
 
 - **Rafael**: nada em 3D, sobe e desce, morde; em terra só se arrasta pela lama.
 - **Medidores**: vida, fome (metabolismo acelerado pelo calor), fôlego (respira ar) e calor (aquecer-se em terra).
+- **Rafael crescendo** (jogo livre): começa juvenil ("mais de 4 m, quase 1 t", como no dossiê) e cada refeição,
+  com a barriga cheia, o faz crescer: Juvenil → Subadulto → Jovem adulto → Adulto → Colosso do Merbos (~7 m).
+  Maior, ele morde mais longe, nada um pouco mais rápido, aguenta mais tempo sem respirar e sofre menos dano
+  ("crescer até nada poder feri-lo"), mas sente fome mais depressa. O tamanho fica salvo na partida; na saga,
+  Rafael é sempre juvenil. Código: `roblox/src/client/Kappa/Crescimento.lua` (e o mesmo na web).
 - **O ciclo do rio**: rio aberto → calmaria → floração podre (tapete de Lírio-Lança fecha a superfície, presas envenenadas, campo de carcaças) → furacão (rasga os tapetes).
 - **Espécies**: Thrells, Broadthrell, Cúpula-do-lodo, Gulmar (com buracos de respiração e filhotes), Grande Tambor-mordedor (bandos em terra), Asa-de-Espada, Chulnogroth (abre clareiras no tapete), Soberana do Pântano, Lírio-Lança.
 - **Modo foto** e **caderno de campo** com os textos do dossiê.
@@ -87,10 +92,7 @@ plantas feitas por código e mostra um aviso na tela.
 | 108910389501197 | Cattail (vinha com 2 scripts e 1 áudio, removidos) | taboas lenhosas |
 | 2579936254 | Reeds (pesado: 7.236 triângulos) | touceiras de juncos, em menor número |
 | 13503798787 | Lily pad | vitórias-régias junto às margens |
-| 16879341926 | Mossy rock pack (17 rochas) | cada rocha vira uma variação; margens e leito |
-| 9812053720 | Realistic Mossy Rock | rochas |
 | 5044238410 | Lily pad (leve, 252 triângulos) | folhas do tapete da floração |
-| 4038061999 | Rock | rochas; também a "pedra lisa" do capítulo Preso |
 | 3118703356, 14557012510 | Tall grass | capim alto na beira d'água |
 | 102430142649143 | Vines (1 peça) | cipós pendendo sob o tapete e no labirinto de raízes da saga |
 | 290276836 | Stem | caules saindo da água rasa |
@@ -104,6 +106,10 @@ chuva, folhas e vento", então o ambiente é chuva, vento nas folhas e o som aba
 com o trovão junto do relâmpago; os bichos têm poucos sons: o gemido grave da Chulnogroth, o rosnado das
 Tambor-mordedoras (e do Glorm, mais grave), o zumbido do enxame de Mariposas-lança, a mordida e o
 respiro do Rafael. Na web, os mesmos sons vão em MP3 em `web/sons_mp3.js`.
+
+Todos os sons têm **menos de 6 s** (os laços de ambiente têm 5,5 s e se repetem sem emenda): no Roblox,
+áudio mais longo segue outras regras e os laços longos não tocavam. Se algum som não carregar, o jogo mostra
+uma faixa amarela no pé da tela com os nomes dos que falharam.
 
 ## Salvamento
 
@@ -144,10 +150,11 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 | Mariposa-lança (corpo esculpido, pernas articuladas, asas abertas que se dobram ao pousar) | 121795574959430 | ~4,5 mil |
 | Blundrith (14 segmentos que seguem a trilha da cabeça, pernas em onda, cauda que se ergue e sifão; cores mais escuras) | 108916333070025 | ~36 mil |
 | Glorm (bico em gancho e bico inferior que abre por baixo dele, patas curtas de hipopótamo com joelho, cauda) | 129559429487596 | ~45 mil |
-| Taboa lenhosa (tronco com raízes-escora, folhas em fita, espigas; `gerar_lenhosos.py`) | 79106958660802 | ~6 mil |
-| Junco lenhoso (tronco, folhas, coroa de hastes com plumas de sementes; `gerar_lenhosos.py`) | 115824692733149 | ~7 mil |
+| Taboa lenhosa (tronco com raízes-escora, folhas em fita, espigas; `gerar_lenhosos.py`) | 76653766252271 | ~6 mil |
+| Junco lenhoso (tronco, folhas, coroa de hastes com plumas de sementes; `gerar_lenhosos.py`) | 89396921738693 | ~7 mil |
 | Carcaças do túmulo verde (Cúpula virada, Triops desmontando, casco velho com costelas; `gerar_carcacas.py`) | 133758280010516 | ~27 mil |
-| Lagarta-Larva-de-Bolha (sino de mergulho translúcido, trama de seda com pedrinhas, lagarta com patas e o ar preso na penugem; `gerar_lagarta.py`) | 90409127209239 | ~11 mil |
+| Lagarta-Larva-de-Bolha (sino de mergulho translúcido, trama de seda com pedrinhas; lagarta esguia quase negra, como na ilustração do dossiê, com a franja larga de cerdas amarelo-esbranquiçadas que prende o ar e os tufos da cauda; `gerar_lagarta.py`) | 138380309383460 | ~12 mil |
+| Rochas do Merbos (cinco rochas lascadas, com musgo em cima e limo embaixo, fechadas por todos os lados; `gerar_rochas.py`) | 129510537494174 | ~4,5 mil |
 | Borboletas Chelonoriptera (Jadelight, Cobalt Petalwisp e Burnished Skipper; corpo e asas que batem; `gerar_borboleta.py`) | 76112552450314 | ~11 mil |
 
 No Roblox, o jogo mede as peças importadas e corrige escala e orientação sozinho. Na web, o mesmo

@@ -154,8 +154,9 @@ local MODELOS = {
 	{id = 108910389501197, tipo = "taboa"},
 	{id = 2579936254, tipo = "junco"},
 	{id = 13503798787, tipo = "folha"},
-	{id = 16879341926, tipo = "rocha", separar = true}, -- pacote: cada rocha vira uma variação
-	{id = 9812053720, tipo = "rocha"},
+	-- rochas próprias, esculpidas e fechadas (modelos/gerar_rochas.py): as da loja tinham faces faltando
+	-- e ficavam "metade invisíveis". Cada uma das cinco peças vira uma variação.
+	{id = 129510537494174, tipo = "rocha", separar = true},
 	-- modelos próprios, gerados por modelos/gerar_*.py e enviados pela API Open Cloud
 	{id = 132329658813849, tipo = "rafael"},
 	{id = 136181930550215, tipo = "tambor"},
@@ -172,10 +173,9 @@ local MODELOS = {
 	{id = 121795574959430, tipo = "mariposa"},
 	{id = 108916333070025, tipo = "blundrith"},
 	{id = 129559429487596, tipo = "glorm"},
-	{id = 90409127209239, tipo = "lagarta"},
+	{id = 138380309383460, tipo = "lagarta"},
 	{id = 133758280010516, tipo = "carcaca"}, -- três carcaças esculpidas (modelos/gerar_carcacas.py)
 	{id = 15524357856, tipo = "lirio_loja"}, -- "Lily" (Creator Store), flutuando perto das margens
-	{id = 4038061999, tipo = "rocha"}, -- "Rock" (Creator Store): mais uma rocha, inteira
 	{id = 14557012510, tipo = "grama_alta"}, -- "Tall grass" (Creator Store): capim alto, junto com o 3118703356
 	{id = 102430142649143, tipo = "cipo"}, -- "Vines" (Creator Store): cipós pendentes nas raízes e no labirinto
 	{id = 449666652, tipo = "grama"}, -- "short grass" (Creator Store), nas margens
@@ -186,8 +186,8 @@ local MODELOS = {
 	{id = 9069605580, tipo = "raiz"}, -- raízes que pendem sob o tapete e as Soberanas
 	{id = 16078553656, tipo = "gavinha"}, -- gavinhas, idem
 	{id = 5044238410, tipo = "folha_leve"}, -- vitória-régia leve (Creator Store) para o tapete da floração
-	{id = 79106958660802, tipo = "lenhosa"}, -- taboa lenhosa esculpida (modelos/gerar_lenhosos.py)
-	{id = 115824692733149, tipo = "lenhosa"}, -- junco lenhoso esculpido
+	{id = 76653766252271, tipo = "lenhosa"}, -- taboa lenhosa esculpida (modelos/gerar_lenhosos.py)
+	{id = 89396921738693, tipo = "lenhosa"}, -- junco lenhoso esculpido
 	{id = 3256343670, tipo = "arvore", arvores = true}, -- "Realistic Trees": juncos e taboas lenhosos (mais leve que o pacote 13913287259)
 }
 local VISUAL = {"BasePart", "Model", "Folder", "SurfaceAppearance", "Decal", "Texture", "SpecialMesh", "Attachment", "WeldConstraint", "Weld", "MaterialVariant"}
@@ -323,7 +323,7 @@ local function limpo(d)
 	end
 	if type(d.run) == "table" then
 		local r = {}
-		for _, campo in ipairs({"x", "y", "z", "yaw", "vida", "fome", "ar", "calor", "fase", "faseT", "poison", "hora"}) do
+		for _, campo in ipairs({"x", "y", "z", "yaw", "vida", "fome", "ar", "calor", "fase", "faseT", "poison", "hora", "cresc"}) do
 			if type(d.run[campo]) == "number" then r[campo] = d.run[campo] end
 		end
 		out.run = r

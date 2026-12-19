@@ -103,13 +103,18 @@ def tubo(M, pts, raios, cor_fn, lados=8, tampa=True):
         for j in range(lados):
             a, b = i * lados + j, i * lados + (j + 1) % lados
             c, d = a + lados, b + lados
-            faces += [[a, c, b], [b, c, d]]
+            faces += [[a, b, c], [b, d, c]]          # faces para fora (antes ficavam para dentro)
     if tampa:
+        # tampa na ponta e também no começo: sem ela, de cima ou de baixo o tubo parecia um anel oco
         verts.append(pts[-1] + tang[-1] * raios[-1] * 0.5)
         cores.append(cores[-1])
         k = len(verts) - 1
         base = (N - 1) * lados
-        faces += [[base + j, k, base + (j + 1) % lados] for j in range(lados)]
+        faces += [[base + j, base + (j + 1) % lados, k] for j in range(lados)]
+        verts.append(pts[0] - tang[0] * raios[0] * 0.5)
+        cores.append(cores[0])
+        k = len(verts) - 1
+        faces += [[j, k, (j + 1) % lados] for j in range(lados)]
     M.add(verts, faces, cores)
 
 

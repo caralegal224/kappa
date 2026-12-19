@@ -993,7 +993,7 @@ return function(K, rig)
 	end
 
 	-- ---------------------------------------------------------------- Lagarta-Larva-de-Bolha e o sino de mergulho
-	rig.LAGARTA_C = {Sino = V(-0.0005, 0.1555, 0.0001), Seda = V(-0.0039, 0.1351, -0.0174), Lagarta = V(0.0008, 0.0060, 0.0070)}
+	rig.LAGARTA_C = {Sino = V(-0.0005, 0.1555, 0.0001), Seda = V(-0.0039, 0.1351, -0.0174), Lagarta = V(0.0024, 0.0057, -0.0253)}
 	function rig.makeLagartaMesh(tpl)
 		local m, idx = buildRig(tpl, rig.LAGARTA_C, "Sino", "Lagarta", "SinoDeMergulho")
 		m.lagarta = idx.Lagarta
