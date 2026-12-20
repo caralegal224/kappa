@@ -1100,10 +1100,10 @@ $('cOk').onclick=()=>{$('card').classList.add('hide');photoMode(false);};
 // Rafael crescendo (jogo livre): cada refeição com a barriga cheia o faz crescer até "nada poder feri-lo"
 const ESTAGIOS=[[0,'Juvenil'],[.25,'Subadulto'],[.5,'Jovem adulto'],[.75,'Adulto'],[1,'Colosso do Merbos']];
 const MSG_CRESC=['Rafael cresceu: agora é um subadulto. A mordida alcança mais longe.','Jovem adulto. Os Tambores-mordedores já pensam duas vezes antes de um bote.','Adulto. O bico de ferro parte quase tudo o que nada no Merbos.','Colosso do Merbos. Cresceu até quase nada poder feri-lo.'];
-function tam(){return saga.ativa?1:1+.3*clamp(pl.cresc||0,0,1);}
+function tam(){return saga.ativa?(saga.escala||1):1+.3*clamp(pl.cresc||0,0,1);}
 function estagio(c){let e=0;ESTAGIOS.forEach((s,i)=>{if(c>=s[0]-1e-6)e=i;});return e;}
 function crescer(food){if(saga.ativa||(pl.cresc||0)>=1)return;const a=estagio(pl.cresc||0);pl.cresc=Math.min(1,(pl.cresc||0)+food*.0011*(pl.fome>50?1:.5));const b=estagio(pl.cresc);if(b>a)toast(MSG_CRESC[b-1],6);}
-function defesa(){return 1/Math.pow(tam(),1.6);}
+function defesa(){if(saga.ativa&&saga.semPredadores)return 0;return 1/Math.pow(tam(),1.6);}
 function headPos(){const g=tam(),f=V(Math.sin(pl.yaw),0,Math.cos(pl.yaw));return pl.pos.clone().add(f.multiplyScalar(2.6*g)).add(V(0,.2*g,0));}
 function doBite(){
   if(pl.biteT>0)return;pl.biteT=.55;pl.bite=.3;sfx('bite');
@@ -1185,8 +1185,9 @@ function updateCreatures(dt,t){
     const hidden=flor&&si>1;
     const toT=sc.tgt.clone().sub(sc.c);if(toT.length()<3)sc.tgt=waterPoint();
     const dp=sc.c.distanceTo(pl.pos);toT.normalize();{const ond=Math.sin(t*.5+si*2.1)*.6,quer=toT.clone().add(V(-toT.z,0,toT.x).multiplyScalar(ond)).normalize();sc.hd=(sc.hd||quer.clone()).lerp(quer,Math.min(1,dt*.9)).normalize();}let v=sc.hd.clone().multiplyScalar(sc.speed);
-    sc.medo=lerp(sc.medo||0,dp<7?1:0,Math.min(1,dt*3));
-    if(dp<7){v=sc.c.clone().sub(pl.pos).setY(0).normalize().multiplyScalar(6);}
+    const foge=dp<7&&!(saga.ativa&&saga.ingenuas);   // no Episódio I, os Triops nem conhecem predadores
+    sc.medo=lerp(sc.medo||0,foge?1:0,Math.min(1,dt*3));
+    if(foge){v=sc.c.clone().sub(pl.pos).setY(0).normalize().multiplyScalar(6);}
     sc.c.addScaledVector(v,dt);const gh=H(sc.c.x,sc.c.z);if(gh>-1.2){sc.c.x=lerp(sc.c.x,cxAt(sc.c.z),.05);}sc.c.y=clamp(sc.c.y,gh+.6,-.6);desviar(sc.c,1.2,-1.2);
     const yaw=Math.atan2(v.x,v.z);
     sc.fish.forEach(f=>{
@@ -1263,7 +1264,7 @@ function updateCreatures(dt,t){
     const dp=tb.pos.distanceTo(pl.pos),plLand=H(pl.pos.x,pl.pos.z)>-1.6;
     let tgt=tb.tgt,spd=1.1;
     if(tb.flee>0){tgt=tb.pos.clone().add(tb.pos.clone().sub(pl.pos).setY(0).normalize().multiplyScalar(8));spd=3;}
-    else if(plLand&&dp<22){tgt=pl.pos;spd=3.4;if(!seen.tambor)once('tambor','Tambor-mordedoras. Uma sozinha raramente enfrentaria Rafael. Em bando, e em terra, elas levam vantagem.',6);}
+    else if(plLand&&dp<22&&!(saga.ativa&&saga.semPredadores)){tgt=pl.pos;spd=3.4;if(!seen.tambor)once('tambor','Tambor-mordedoras. Uma sozinha raramente enfrentaria Rafael. Em bando, e em terra, elas levam vantagem.',6);}
     else if(Math.hypot(tb.pos.x-tb.tgt.x,tb.pos.z-tb.tgt.z)<1.8||(tb.travadoT||0)>2){if((tb.travadoT||0)<=2&&!tb.pausa)tb.pausa=R(1.5,5);   // chegou: fareja um pouco e escolhe um destino adiante, em terra
       for(let i=0;i<12;i++){const a=tb.yaw+(rnd()-.5)*2.4,r=4+rnd()*9;let q=V(tb.pos.x+Math.sin(a)*r,0,tb.pos.z+Math.cos(a)*r);if(Math.hypot(q.x-tb.home.x,q.z-tb.home.z)>14)q=tb.home.clone().add(V(R(-7,7),0,R(-7,7)));if(H(q.x,q.z)>-.6){tb.tgt=V(q.x,tb.pos.y,q.z);break;}}tb.travadoT=0;}
     if(tb.pausa){tb.pausa-=dt;if(tb.pausa<=0||tgt!==tb.tgt)tb.pausa=0;}
@@ -1278,7 +1279,7 @@ function updateCreatures(dt,t){
     else{tb.vNow=0;if(L>.01&&tgt===pl.pos)virar(Math.atan2(dir.x,dir.z));}
     // o bote: o corpo avança, o pescoço estica e a mandíbula fecha no meio do movimento
     tb.atkT=Math.max(0,tb.atkT-dt);
-    if(plLand&&dp<3.4&&tb.cool<=0&&tb.flee<=0&&state==='jogo'){tb.cool=1.4;tb.atkT=.6;tb.golpe=true;if(Math.random()<.5)somTocar('rosnado',.7,.9+Math.random()*.3,tb.pos);}
+    if(plLand&&dp<3.4&&tb.cool<=0&&tb.flee<=0&&state==='jogo'&&!(saga.ativa&&saga.semPredadores)){tb.cool=1.4;tb.atkT=.6;tb.golpe=true;if(Math.random()<.5)somTocar('rosnado',.7,.9+Math.random()*.3,tb.pos);}
     if(tb.golpe&&tb.atkT>0&&tb.atkT<.3){tb.golpe=false;if(plLand&&dp<4&&state==='jogo'){pl.vida-=7*defesa();pl.hurtT=.5;sfx('hurt');if(pl.vida<=0)die('Cercado em terra pelo bando de Tambor-mordedoras.');}}
     sairObst(tb.pos,.8);tb.pos.y=chaoPes(tb.pos.x,tb.pos.z,tb.yaw||0,.62,.62)-.03;tb.obj.position.copy(tb.pos);tb.obj.rotation.y=tb.yaw;
     const u=tb.obj.userData;
@@ -1500,7 +1501,7 @@ function updateCamera(dt,t){
 }
 function updateHud(){
   const set=(id,v,row,low)=>{$(id).firstChild.style.width=clamp(v,0,100).toFixed(0)+'%';$(row).classList.toggle('low',v<low);};
-  set('mv',pl.vida,'rv',30);{const c=clamp(pl.cresc||0,0,1),e=estagio(c),a=ESTAGIOS[e][0],b=(ESTAGIOS[e+1]||ESTAGIOS[e])[0];const tx=saga.ativa?'Juvenil (saga)':ESTAGIOS[e][1]+' · '+(4.3*tam()).toFixed(1)+' m';if($('tamN').textContent!==tx)$('tamN').textContent=tx;$('tamB').style.width=(saga.ativa?0:b>a?(c-a)/(b-a)*100:100)+'%';}set('mf',pl.fome,'rf',25);set('mo',pl.ar,'ro',30);set('mc',pl.calor,'rc',20);
+  set('mv',pl.vida,'rv',30);{const c=clamp(pl.cresc||0,0,1),e=estagio(c),a=ESTAGIOS[e][0],b=(ESTAGIOS[e+1]||ESTAGIOS[e])[0];const tx=saga.ativa?(saga.escala?'Tartaruga-aligátor (saga)':'Juvenil (saga)'):ESTAGIOS[e][1]+' · '+(4.3*tam()).toFixed(1)+' m';if($('tamN').textContent!==tx)$('tamN').textContent=tx;$('tamB').style.width=(saga.ativa?0:b>a?(c-a)/(b-a)*100:100)+'%';}set('mf',pl.fome,'rf',25);set('mo',pl.ar,'ro',30);set('mc',pl.calor,'rc',20);
   const st=[];if(pl.poison>0)st.push('Envenenado');if(pl.calor<20)st.push('Frio e lento');if(pl.ar<30&&pl.mode==='agua')st.push('Sem ar!');if(pl.fome<20)st.push('Faminto');
   $('status').textContent=st.join(' · ');
   $('hurt').style.opacity=pl.hurtT>0?Math.min(1,pl.hurtT*2):(pl.vida<25?.35:0);
@@ -1557,8 +1558,8 @@ function atualizarLagartas(dt,t){lagartas.forEach(e=>{
 // Capítulos curtos com objetivo. Cada um começa com um cartão e coloca o Rafael num lugar e numa fase;
 // uma coluna de luz e a distância mostram aonde ir. Morrer recomeça o capítulo. O progresso fica salvo.
 const saga={ativa:false,cap:1,alcancado:1,fim:false};
-try{const d=JSON.parse(localStorage.getItem('kappa-saga')||'null');if(d){let c=d.cap|0||1;if(d.v!==2&&(c>1||d.fim))c+=5;saga.alcancado=Math.max(1,Math.min(12,c));saga.fim=!!d.fim;}}catch(e){}   // salvamento de antes dos Episódios II e III: +5
-saga.salvar=()=>{try{localStorage.setItem('kappa-saga',JSON.stringify({cap:saga.alcancado,fim:saga.fim,v:2}));}catch(e){}};
+try{const d=JSON.parse(localStorage.getItem('kappa-saga')||'null');if(d){let c=d.cap|0||1;if(d.v===2)c+=4;else if(d.v!==3&&(c>1||d.fim))c+=9;saga.alcancado=Math.max(1,Math.min(16,c));saga.fim=!!d.fim;}}catch(e){}   // salvamento de antes dos Episódios II e III: +5
+saga.salvar=()=>{try{localStorage.setItem('kappa-saga',JSON.stringify({cap:saga.alcancado,fim:saga.fim,v:3}));}catch(e){}};
 const sagaMarca=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,30,8,1,true),new THREE.MeshBasicMaterial({color:0xffd678,transparent:true,opacity:.45,depthWrite:false}));sagaMarca.visible=false;scene.add(sagaMarca);
 function sagaMarcar(p){saga.alvo=p;sagaMarca.visible=!!p;if(p)sagaMarca.position.set(p.x,H(p.x,p.z)+15,p.z);}
 function sagaPonto(z,frac,prof){for(let i=0;i<30;i++){const zz=clamp(z+R(-4,4),-430,430),x=cxAt(zz)+frac*hwAt(zz)+R(-1.5,1.5);if(H(x,zz)<prof)return V(x,Math.max(H(x,zz)+1.2,-2.2),zz);frac*=.8;}return V(cxAt(z),-2,z);}
@@ -1573,7 +1574,44 @@ function sagaLabirinto(c){if(sagaEnfeite)scene.remove(sagaEnfeite);sagaEnfeite=n
   scene.add(sagaEnfeite);}
 let sagaPedra=null;
 function sagaPedraLisa(p){if(sagaPedra)scene.remove(sagaPedra);sagaPedra=new THREE.Mesh(new THREE.DodecahedronGeometry(1.7,1),M(0x6a6a5e));sagaPedra.scale.set(1,.9,1.2);sagaPedra.position.set(p.x,H(p.x,p.z)+1.1,p.z);scene.add(sagaPedra);}
+// ---- Episódio I: a tartaruga-aligátor ancestral, as ancestrais nadando e a Grande Revoada
+function sagaAncestral(fome){saga.escala=.3;saga.semPredadores=true;pl.fome=fome;}
+function sagaCardume(i,p){const sc=schools[i];if(!sc)return null;sc.c.copy(p);sc.tgt=p.clone().add(V(R(-3,3),0,R(-3,3)));sc.fish.forEach(f=>{f.alive=true;f.respawn=0;});return sc;}
+const epI={anc:[],rev:null};
+function epILimpar(){epI.anc.forEach(a=>scene.remove(a.obj));epI.anc=[];if(epI.rev){scene.remove(epI.rev.g);epI.rev=null;}}
+function epICriarAncestrais(n,c){epILimpar();for(let i=0;i<n;i++){const o=rafael.clone();o.scale.setScalar((rafael.userData.esc0??1)*.3);const a=R(0,TAU),p=c.clone().add(V(Math.cos(a)*R(4,18),0,Math.sin(a)*R(4,18)));const g=H(p.x,p.z);p.y=clamp(R(g+.4,-.4),g+.4,-.3);o.position.copy(p);scene.add(o);epI.anc.push({obj:o,pos:p,yaw:R(0,TAU),ph:R(0,TAU),c,vag:i*7.3});}}
+function epIRevoada(o,n){if(epI.rev)scene.remove(epI.rev.g);const g=new THREE.Group(),cores=[0xeb8228,0xe878aa,0x5082e6,0x5abe6e,0x965ac8,0xf5aa3c],geo=new THREE.PlaneGeometry(.22,.18),bs=[];
+  for(let i=0;i<n;i++){const m=new THREE.MeshBasicMaterial({color:cores[i%cores.length],side:THREE.DoubleSide,transparent:true});const b=new THREE.Group(),e=new THREE.Mesh(geo,m),d=new THREE.Mesh(geo,m);e.position.x=-.11;d.position.x=.11;const pe=new THREE.Group(),pd=new THREE.Group();pe.add(e);pd.add(d);e.rotation.x=d.rotation.x=-Math.PI/2;b.add(pe,pd);g.add(b);
+   bs.push({b,pe,pd,m,a:R(0,TAU),r0:R(.3,4),atraso:R(0,6),sobe:R(1.2,2.6),abre:R(.6,2.2),ph:R(0,TAU),x:R(-5,5),z:R(-5,5)});}
+  scene.add(g);epI.rev={g,bs,o:o.clone(),t:0};}
+function epIAtualizar(dt,t){epI.anc.forEach(a=>{a.vag+=dt;const al=a.c.clone().add(V(Math.cos(a.vag*.11+a.ph)*14,0,Math.sin(a.vag*.09+a.ph)*14));const d=angDiff(a.yaw,Math.atan2(al.x-a.pos.x,al.z-a.pos.z)+Math.sin(a.vag*.37)*.5);a.yaw+=clamp(d,-1.2*dt,1.2*dt);
+   const nx=a.pos.x+Math.sin(a.yaw)*2*dt,nz=a.pos.z+Math.cos(a.yaw)*2*dt,g=H(nx,nz);if(g<-.9){a.pos.set(nx,clamp(a.pos.y+Math.sin(a.vag*.7+a.ph)*dt*.4,g+.4,-.3),nz);}else a.yaw+=dt*1.5;
+   a.obj.position.copy(a.pos);a.obj.rotation.set(0,a.yaw,Math.sin(a.vag*4)*.06);});
+  const rv=epI.rev;if(rv){rv.t+=dt;rv.bs.forEach(b=>{const tt=Math.max(0,rv.t-b.atraso),h=tt*b.sobe,r=b.r0+tt*b.abre,an=b.a+tt*.6;b.b.position.set(rv.o.x+b.x+Math.cos(an)*r,rv.o.y+h-(tt<=0?.5:0),rv.o.z+b.z+Math.sin(an)*r);b.b.rotation.y=an+Math.PI/2;const bt=Math.sin(t*16+b.ph)*.9;b.pe.rotation.z=bt;b.pd.rotation.z=-bt;b.m.opacity=tt<=0?0:1-clamp((h-30)/15,0,1);});if(rv.t>40){scene.remove(rv.g);epI.rev=null;}}}
 saga.caps=[null,
+ // ---- Episódio I: Bem-Vindo(a) a Kappa (uma tartaruga-aligátor ancestral, ~1,3 m; nada a fere)
+ {ep:'Episódio I · Bem-Vindo(a) a Kappa',t:'A chegada',txt:'A Terra semeou Kappa com um único vertebrado: a tartaruga-aligátor. Junto vieram Triops, monarcas, mariposas e algumas plantas de pântano. Nenhum peixe, nenhuma ave, nenhum predador, nenhum rival, e comida em toda parte. Os Triops nem sabem fugir.',
+  obj:'Você é uma tartaruga-aligátor recém-chegada. Coma 3 Triops.',
+  comeca(){sagaRioAberto(10);sagaAncestral(60);sagaColocar(sagaPonto(-345,0,-2.5),0);saga.ingenuas=true;saga.cardume=sagaCardume(0,sagaPonto(-333,.1,-2.5));saga.comidos=0;},
+  atualizar(){if(saga.cardume)sagaMarcar(saga.cardume.c);},
+  evento(tipo,e){if(tipo==='come'&&e.sp==='threll'){saga.comidos++;saga.objTexto='Coma 3 Triops ('+saga.comidos+' de 3).';if(saga.comidos>=3){saga.nota='Comida demais, ninguém para disputá-la. As tartarugas-aligátor se espalham pelos rios e pântanos de Kappa e se multiplicam sem freio.';return true;}}}},
+ {ep:'Episódio I · Bem-Vindo(a) a Kappa',t:'A explosão',txt:'Gerações depois, a população cresceu até explorar todo o alimento disponível. Há tartarugas-aligátor em cada curva de rio, e os Triops aprenderam a fugir. O alimento começa a acabar: é o esgotamento, e a fome vai forçar as tartarugas a evoluir.',
+  obj:'Os Triops daqui acabaram. Suba o rio até achar um cardume.',
+  comeca(){sagaRioAberto(30);sagaAncestral(35);const p=sagaPonto(-330,0,-2.5);sagaColocar(p,0);epICriarAncestrais(12,p.clone().add(V(0,0,10)));saga.cardume=sagaCardume(1,sagaPonto(-215,.2,-2.5));saga.comidos=0;},
+  atualizar(){const sc=saga.cardume;if(sc){sagaMarcar(sc.c);if(!saga.etapa&&Math.hypot(sc.c.x-pl.pos.x,sc.c.z-pl.pos.z)<14){saga.etapa=1;saga.objTexto='Um cardume! Coma 2 Triops antes que ele escape.';}}},
+  evento(tipo,e){if(tipo==='come'&&e.sp==='threll'){saga.comidos++;if(saga.comidos>=2){saga.nota='A primeira radiação: o ancestral se desfaz em especialistas. Caçadores de Triops, rápidos e de casco liso; emboscadores anões e gigantes, que usam a isca da língua para atrair outras tartarugas; pastadores gigantes; andarilhos de pernas colunares; escavadores de garras enormes. Todos ainda em água doce.';return true;}}}},
+ {ep:'Episódio I · Bem-Vindo(a) a Kappa',t:'A explosão dos Triops',txt:'Os Triops evoluem ordens de grandeza mais rápido que as tartarugas: em poucos meses nasce a geração seguinte. Conquistam o mar vazio e lá viram gigantes. Na água doce, onde dividem espaço com as tartarugas, se blindam, se agrupam e se escondem. A presa começa a virar rival.',
+  obj:'Um Triops que "virou tartaruga": quebre a carapaça de uma Cúpula-do-lodo.',
+  comeca(){sagaRioAberto(20);sagaAncestral(45);sagaColocar(sagaPonto(-300,0,-3),0);const c=cupulas[1]||cupulas[0];if(c){const q=sagaPonto(-286,.15,-3.5);c.alive=true;c.respawn=0;c.hp=3;c.pos=V(q.x,H(q.x,q.z),q.z);saga.presa=c;}},
+  atualizar(){if(saga.presa&&saga.presa.alive)sagaMarcar(saga.presa.pos);},
+  evento(tipo,e){if(tipo==='come'&&e.sp==='cupula'){saga.nota='Blindados de fundo, debulhadores, cardumes, predadores e escavadores de toca: na água doce os Triops ficam no meio da cadeia. No mar, sem competição, viram filtradores de 2 m e ceifadores do tamanho de tubarões. Alguns até pisam em terra firme.';return true;}}},
+ {ep:'Episódio I · Bem-Vindo(a) a Kappa',t:'A Grande Revoada',txt:'Sem pássaros nem morcegos, as borboletas e mariposas são os soberanos do céu. O inimigo delas é o clima: as mariposas esperam a tempestade passar; as monarcas fogem. Todo ano, bilhões de monarcas eclodem de casulos subterrâneos ao mesmo tempo.',
+  obj:'Saia da água na margem marcada e espere o fim da tarde.',
+  comeca(){sagaRioAberto(40);sagaAncestral(70);hora=16.6;const z=-250,x=cxAt(z)+hwAt(z)-3;sagaColocar(V(x,Math.max(H(x,z)+.4,-1.2),z),Math.PI/2);const ox=cxAt(z)+hwAt(z)+9;saga.origem=V(ox,H(ox,z),z);sagaMarcar(saga.origem);saga.etapa=0;saga.relogio=0;},
+  atualizar(dt){if(!saga.etapa){if(pl.mode==='terra'&&Math.hypot(saga.origem.x-pl.pos.x,saga.origem.z-pl.pos.z)<14){saga.etapa=1;saga.relogio=0;sagaMarcar(null);epIRevoada(saga.origem,90);toast('O chão se mexe. Das tocas sobem monarcas: laranja, rosa, azul, verde, roxo. Várias espécies migram juntas, e a cor serve para reconhecer a própria.',8);saga.objTexto='A Grande Revoada.';}return;}
+   saga.relogio+=dt;if(saga.etapa===1&&saga.relogio>12){saga.etapa=2;setFase(2);faseT=20;toast('A Explosão Verde: com muito CO2 e chuva sem fim, as plantas cobrem o planeta. Tapetes floridos fecham a água, e as taboas viram as primeiras florestas.',8);saga.objTexto='A Explosão Verde.';}
+   if(saga.etapa===2)bloom=Math.min(.9,(saga.relogio-12)/10);
+   if(saga.relogio>24){saga.nota='Fim do Episódio I. As tartarugas dominam a água doce; o mar pertence aos Triops, o céu aos lepidópteros e a terra firme, em biomassa, às lagartas. Por enquanto, Kappa é um vasto mundo úmido, coberto por pântanos fétidos e assolado por tempestades gigantescas. Milhões de anos depois, numa curva do rio Merbos, nasce Rafael.';return true;}}},
  // ---- Episódio II: Bico & Garras
  {ep:'Episódio II · Bico & Garras',t:'A curva do rio',txt:'Rafael nasceu na curva do rio e passou ali toda a sua curta vida. É um Ossipteroth ainda não adulto: mais de 4 m, quase uma tonelada, com uma cabeça colossal e um bico como um par duplo de alicates. A correnteza arrasta as plantas e mantém a água aberta: escura, turva e viva.',
   obj:'Esta curva do rio é de Rafael. Cace uma presa blindada: uma Cúpula-do-lodo.',
@@ -1647,10 +1685,10 @@ function sagaCartao(ep,tit,txt,ok,depois){$('sgEp').textContent=ep;$('sgTit').te
   ['title','dead','pause'].forEach(i=>$(i).classList.add('hide'));$('sagaCard').classList.remove('hide');state='cartaoSaga';}
 function sagaFimCap(i){const c=saga.caps[i],ultimo=i>=NCAPS;$('sagaObj').classList.add('hide');sagaMarcar(null);saga.alcancado=Math.max(saga.alcancado,Math.min(NCAPS,i+1));saga.salvar();
   sagaCartao(c.ep+'  ·  Capítulo '+i+' concluído',c.t,saga.nota||'',ultimo?'Fim da saga':'Próximo capítulo',()=>{if(ultimo){saga.ativa=false;saga.fim=true;saga.salvar();$('hud').classList.add('hide');$('title').classList.remove('hide');state='titulo';updTitle();}else saga.iniciar(i+1);});saga.nota=null;}
-saga.iniciar=i=>{i=clamp(i||1,1,NCAPS);saga.ativa=true;saga.cap=i;saga.alcancado=Math.max(saga.alcancado,i);saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;saga.glorm=null;saga.nota=null;saga.inicio=null;saga.presa=saga.cardume=saga.femea=saga.macho=saga.etapa=saga.objTexto=null;saga.emTerra=0;sagaMarcar(null);saga.salvar();
+saga.iniciar=i=>{i=clamp(i||1,1,NCAPS);saga.ativa=true;saga.cap=i;saga.alcancado=Math.max(saga.alcancado,i);saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;saga.glorm=null;saga.nota=null;saga.inicio=null;saga.presa=saga.cardume=saga.femea=saga.macho=saga.etapa=saga.objTexto=null;saga.emTerra=0;saga.escala=saga.semPredadores=saga.ingenuas=saga.origem=null;saga.comidos=0;epILimpar();sagaMarcar(null);saga.salvar();
   const c=saga.caps[i];sagaCartao(c.ep+'  ·  Capítulo '+i+' de '+NCAPS,c.t,c.txt,'Começar',()=>{startGame(true,false);saga.ativa=true;saga.cap=i;c.comeca();$('sagaObj').textContent=c.obj;$('sagaObj').classList.remove('hide');state='jogo';});};
 saga.reiniciar=()=>saga.iniciar(saga.cap);
-saga.sair=()=>{saga.ativa=false;saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;$('sagaObj').classList.add('hide');sagaMarcar(null);};
+saga.sair=()=>{saga.ativa=false;saga.escala=saga.semPredadores=saga.ingenuas=null;epILimpar();saga.preso=saga.rasteja=false;saga.chulAlvoZ=null;$('sagaObj').classList.add('hide');sagaMarcar(null);};
 saga.atualizar=dt=>{if(!saga.ativa||state!=='jogo')return;const c=saga.caps[saga.cap];let txt=saga.objTexto||c.obj;
   if(saga.alvo)txt+='  ('+Math.round(Math.hypot(saga.alvo.x-pl.pos.x,saga.alvo.z-pl.pos.z))+' m)';$('sagaObj').textContent=txt;
   if(c.atualizar&&c.atualizar(dt))sagaFimCap(saga.cap);};
@@ -1670,6 +1708,7 @@ function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;tt+=dt;
   try{
     if(state==='jogo'){if(obs.on)updateObs(dt);else updatePlayer(dt);saga.atualizar(dt);}
+    epIAtualizar(dt,tt);
     if(state!=='pausa'&&state!=='caderno'){updateCreatures(dt,tt);updateWorld(dt,tt);}
     if(state==='titulo'||state==='caderno'&&prevState==='titulo'){const a=tt*.05;camera.position.set(cxAt(-120)+Math.sin(a)*40,9,-120+Math.cos(a)*40);camera.lookAt(cxAt(-120),-1,-120);}
     else updateCamera(dt,tt);
@@ -1680,7 +1719,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 setFase(0);$('toast').classList.remove('on');toastT=0;cadCount();updTitle();
-if(location.hash==='#teste')window.__k={pl,borboletas,SOM,saga,crescer,tam,setHora:v=>{hora=v;},lagartas,lenhosas,gulmars,tambores,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
+if(location.hash==='#teste')window.__k={pl,borboletas,SOM,saga,crescer,tam,epI,setHora:v=>{hora=v;},lagartas,lenhosas,gulmars,tambores,glorms,carcG,blundriths,jacintos,nohus,sobGrupos,cupulas,asas,urfas,urfaG,obs,obsSet,schools,broads,setFase,setFT:v=>{faseT=v;},get state(){return state;},get bloom(){return bloom;},ents,chul,startGame,takePhoto,photoMode};
 $('load').classList.add('hide');
 window.claude?.hot?.snapshot?.(()=>({caderno}));
 const boot=d=>{if(d&&d.caderno)Object.assign(caderno,d.caderno);cadCount();requestAnimationFrame(frame);};

@@ -29,31 +29,42 @@ O mesmo protótipo existe em duas versões, para comparar qual segue adiante:
   alcançar o chão (`rig.rumar`, `rig.terrenoPatas` e `rig.pernasNoChao` em `Criaturas.lua`).
 - **Borboletas** planam até o casco do Nohu, erguem as asas ao pousar e decolam batendo as asas.
 
-## Modo Saga (Episódios II, III, VI e VII)
+## Modo Saga (Episódios I, II, III, VI e VII)
 
-Na tela inicial, **Modo Saga** conta a Saga de Rafael em doze capítulos curtos, cada um
-com um cartão (o que o dossiê conta) e um objetivo; uma coluna de luz e a distância no topo da tela
-mostram aonde ir. Morrer recomeça o capítulo, e o capítulo alcançado fica salvo.
+Na tela inicial, **Modo Saga** conta, em dezesseis capítulos curtos, o Episódio I e depois a Saga de Rafael.
+Cada capítulo tem um cartão (o que o dossiê conta) e um objetivo; uma coluna de luz e a distância no topo da
+tela mostram aonde ir. Morrer recomeça o capítulo, e o capítulo alcançado fica salvo (salvamentos antigos
+são ajustados para a numeração nova).
+
+Episódio I, Bem-Vindo(a) a Kappa: um panorama, não a história do Rafael. Você é uma **tartaruga-aligátor
+ancestral** (~1,3 m: o mesmo molde do Rafael, bem menor) num mundo sem predadores: nada a fere e as
+Tambor-mordedoras a ignoram. Cada capítulo é um salto no tempo (`Kappa/EpisodioI.lua`):
+1. **A chegada**: a semeadura; os Triops nem sabem fugir. Comer 3 Triops.
+2. **A explosão**: a população explodiu (outras tartarugas-aligátor nadam em volta) e a comida acabou.
+   Subir o rio até um cardume e comer 2 Triops. O fim conta a primeira radiação.
+3. **A explosão dos Triops**: os Triops se blindam; quebrar uma Cúpula-do-lodo.
+4. **A Grande Revoada**: sair na margem no fim da tarde. Do chão sobem monarcas de várias cores, e então
+   vem a Explosão Verde (o tapete florido fecha o rio). O fim traz a frase de fechamento do episódio.
 
 Episódio II, Bico & Garras:
-1. **A curva do rio**: o Rafael na sua curva; caçar uma presa blindada (Cúpula-do-lodo).
-2. **Em terra**: subir à margem para se aquecer, até as Tambor-mordedoras chegarem.
-3. **Cercado**: ferido e cercado pelo bando, arrastar-se de volta à água funda.
+5. **A curva do rio**: o Rafael na sua curva; caçar uma presa blindada (Cúpula-do-lodo).
+6. **Em terra**: subir à margem para se aquecer, até as Tambor-mordedoras chegarem.
+7. **Cercado**: ferido e cercado pelo bando, arrastar-se de volta à água funda.
 
 Episódio III, As Tartarugas-Ilha:
-4. **Três dias depois**: no trecho largo e lento, perseguir um cardume de Thrells (por curiosidade).
-5. **A ilha viva**: seguir o caçador de pescoço de cobra (a fêmea do Nohu) e chegar ao macho.
+8. **Três dias depois**: no trecho largo e lento, perseguir um cardume de Thrells (por curiosidade).
+9. **A ilha viva**: seguir o caçador de pescoço de cobra (a fêmea do Nohu) e chegar ao macho.
 
 Episódio VI, Rastro de Morte:
-6. **Faminto**: quase duas semanas sem comer; a presa fácil é uma armadilha de flores.
-7. **Quase afogado**: o tapete fechou a superfície; achar uma abertura e respirar.
-8. **O ataque**: romper o tapete por baixo e agarrar a Gulmar no alto da vegetação.
+10. **Faminto**: quase duas semanas sem comer; a presa fácil é uma armadilha de flores.
+11. **Quase afogado**: o tapete fechou a superfície; achar uma abertura e respirar.
+12. **O ataque**: romper o tapete por baixo e agarrar a Gulmar no alto da vegetação.
 
 Episódio VII, A Maior Tartaruga:
-9. **O labirinto de raízes**: preso nas raízes da Soberana, o Rafael só rasteja pelo fundo.
-10. **Perto demais**: o Glorm se esconde sob as cortinas de raízes.
-11. **Preso**: enroscado nas gavinhas junto a uma pedra lisa, sem ar; a Chulnogroth chega e o solta.
-12. **Engenheiros do ecossistema**: seguir a Chulnogroth e os Urfa rio abaixo, até as águas abertas.
+13. **O labirinto de raízes**: preso nas raízes da Soberana, o Rafael só rasteja pelo fundo.
+14. **Perto demais**: o Glorm se esconde sob as cortinas de raízes.
+15. **Preso**: enroscado nas gavinhas junto a uma pedra lisa, sem ar; a Chulnogroth chega e o solta.
+16. **Engenheiros do ecossistema**: seguir a Chulnogroth e os Urfa rio abaixo, até as águas abertas.
 
 O capítulo passa assim que o objetivo é cumprido, mesmo longe do ponto marcado (respirar em qualquer
 abertura, sair do labirinto por qualquer lado). O código fica em `roblox/src/client/Kappa/Saga.lua` (Roblox) e no bloco "Modo Saga" de `web/index.html`.

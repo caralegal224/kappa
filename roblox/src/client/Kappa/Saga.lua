@@ -1,4 +1,5 @@
--- Kappa — Modo Saga: a Saga de Rafael (Episódios II, III, VI e VII), em capítulos curtos com objetivo.
+-- Kappa — Modo Saga: o Episódio I (as tartarugas ancestrais) e a Saga de Rafael (Episódios II, III, VI e VII),
+-- em capítulos curtos com objetivo.
 -- Cada capítulo começa com um cartão (título, o que o dossiê conta) e coloca o Rafael num lugar e numa
 -- fase do rio; um marcador de luz e a distância no topo da tela mostram aonde ir. Morrer recomeça o
 -- capítulo. O progresso (capítulo alcançado e se a saga foi concluída) vai no salvamento.
@@ -89,6 +90,144 @@ return function(K)
 
 	-- ---------------------------------------------------------------- os capítulos
 	local caps = {}
+	-- ---------------------------------------------------------------- Episódio I: O Mundo das Tartarugas
+	-- Um panorama, não a história de Rafael: o jogador é uma tartaruga-aligátor ancestral (~1,3 m) e cada
+	-- capítulo é um salto no tempo, da semeadura até a Explosão Verde. Sem predadores: nada fere a tartaruga.
+	local EP1 = "Episódio I · Bem-Vindo(a) a Kappa"
+	local function ancestral(fome)
+		saga.escala, saga.semPredadores = 0.3, true
+		pl.fome = fome or 70
+	end
+	local function cardumeEm(i, p)   -- leva um cardume de Triops (Thrells) até um ponto
+		local sc = schools[i]
+		if not sc then return nil end
+		sc.c, sc.tgt = p, p + V(R(-3, 3), 0, R(-3, 3))
+		for _, f in ipairs(sc.fish) do f.alive, f.respawn = true, 0 end
+		return sc
+	end
+	caps[#caps + 1] = {ep = EP1, t = "A chegada",
+		txt = "A Terra semeou Kappa com um único vertebrado: a tartaruga-aligátor. Junto vieram Triops, monarcas, mariposas e algumas plantas de pântano. Nenhum peixe, nenhuma ave, nenhum predador, nenhum rival, e comida em toda parte. Os Triops nem sabem fugir.",
+		obj = "Você é uma tartaruga-aligátor recém-chegada. Coma 3 Triops.",
+		comeca = function()
+			rioAberto(10)
+			ancestral(60)
+			local p = ponto(-345, 0, -2.5)
+			colocar(p, 0)
+			saga.presasIngenuas = true
+			saga.cardume = cardumeEm(1, ponto(-333, 0.1, -2.5))
+			saga.comidos = 0
+		end,
+		atualizar = function()
+			if saga.cardume then marcar(saga.cardume.c) end
+		end,
+		evento = function(tipo, e)
+			if tipo == "come" and e.sp == "threll" then
+				saga.comidos = (saga.comidos or 0) + 1
+				saga.objTexto = "Coma 3 Triops (" .. saga.comidos .. " de 3)."
+				if saga.comidos >= 3 then
+					saga.nota = "Comida demais, ninguém para disputá-la. As tartarugas-aligátor se espalham pelos rios e pântanos de Kappa e se multiplicam sem freio."
+					return true
+				end
+			end
+		end}
+	caps[#caps + 1] = {ep = EP1, t = "A explosão",
+		txt = "Gerações depois, a população cresceu até explorar todo o alimento disponível. Há tartarugas-aligátor em cada curva de rio, e os Triops aprenderam a fugir. O alimento começa a acabar: é o esgotamento, e a fome vai forçar as tartarugas a evoluir.",
+		obj = "Os Triops daqui acabaram. Suba o rio até achar um cardume.",
+		comeca = function()
+			rioAberto(30)
+			ancestral(35)
+			local p = ponto(-330, 0, -2.5)
+			colocar(p, 0)
+			saga.presasIngenuas = false
+			K.rig.criarAncestrais(8, p + V(0, 0, 10))   -- poucas: cada uma é um modelo inteiro
+			local q = ponto(-215, 0.2, -2.5)
+			saga.cardume = cardumeEm(2, q)
+			saga.comidos = 0
+		end,
+		atualizar = function()
+			local sc = saga.cardume
+			if sc then
+				marcar(sc.c)
+				if (saga.etapa or 0) == 0 and dist(sc.c, pl.pos) < 14 then
+					saga.etapa = 1
+					saga.objTexto = "Um cardume! Coma 2 Triops antes que ele escape."
+				end
+			end
+		end,
+		evento = function(tipo, e)
+			if tipo == "come" and e.sp == "threll" then
+				saga.comidos = (saga.comidos or 0) + 1
+				if saga.comidos >= 2 then
+					saga.nota = "A primeira radiação: o ancestral se desfaz em especialistas. Caçadores de Triops, rápidos e de casco liso; emboscadores anões e gigantes, que usam a isca da língua para atrair outras tartarugas; pastadores gigantes; andarilhos de pernas colunares; escavadores de garras enormes. Todos ainda em água doce."
+					return true
+				end
+			end
+		end}
+	caps[#caps + 1] = {ep = EP1, t = "A explosão dos Triops",
+		txt = "Os Triops evoluem ordens de grandeza mais rápido que as tartarugas: em poucos meses nasce a geração seguinte. Conquistam o mar vazio e lá viram gigantes. Na água doce, onde dividem espaço com as tartarugas, se blindam, se agrupam e se escondem. A presa começa a virar rival.",
+		obj = "Um Triops que \"virou tartaruga\": quebre a carapaça de uma Cúpula-do-lodo.",
+		comeca = function()
+			rioAberto(20)
+			ancestral(45)
+			colocar(ponto(-300, 0, -3), 0)
+			local c = cupulas[2] or cupulas[1]
+			if c then
+				local q = ponto(-286, 0.15, -3.5)
+				c.alive, c.respawn, c.hp = true, 0, 3
+				c.pos = V(q.X, H(q.X, q.Z), q.Z)
+				saga.presa = c
+			end
+		end,
+		atualizar = function()
+			if saga.presa and saga.presa.alive then marcar(saga.presa.pos) end
+		end,
+		evento = function(tipo, e)
+			if tipo == "come" and e.sp == "cupula" then
+				saga.nota = "Blindados de fundo, debulhadores, cardumes, predadores e escavadores de toca: na água doce os Triops ficam no meio da cadeia. No mar, sem competição, viram filtradores de 2 m e ceifadores do tamanho de tubarões. Alguns até pisam em terra firme."
+				return true
+			end
+		end}
+	caps[#caps + 1] = {ep = EP1, t = "A Grande Revoada",
+		txt = "Sem pássaros nem morcegos, as borboletas e mariposas são os soberanos do céu. O inimigo delas é o clima: as mariposas esperam a tempestade passar; as monarcas fogem. Todo ano, bilhões de monarcas eclodem de casulos subterrâneos ao mesmo tempo.",
+		obj = "Saia da água na margem marcada e espere o fim da tarde.",
+		comeca = function()
+			rioAberto(40)
+			ancestral(70)
+			K.rig.hora = 16.6
+			local z = -250
+			local lado = 1
+			local x = cxAt(z) + lado * (hwAt(z) - 3)
+			colocar(V(x, math.max(chao(x, z) + 0.4, -1.2), z), math.pi / 2)
+			saga.origem = V(cxAt(z) + lado * (hwAt(z) + 9), 0, z)
+			saga.origem = V(saga.origem.X, chao(saga.origem.X, saga.origem.Z), saga.origem.Z)
+			marcar(saga.origem)
+			saga.etapa, saga.relogio = 0, 0
+		end,
+		atualizar = function(dt)
+			if saga.etapa == 0 then
+				if pl.mode == "terra" and dist(saga.origem, pl.pos) < 14 then
+					saga.etapa, saga.relogio = 1, 0
+					marcar(nil)
+					K.rig.iniciarRevoada(saga.origem, 90)
+					K.toast("O chão se mexe. Das tocas sobem monarcas: laranja, rosa, azul, verde, roxo. Várias espécies migram juntas, e a cor serve para reconhecer a própria.", 8)
+					saga.objTexto = "A Grande Revoada."
+				end
+			else
+				saga.relogio = saga.relogio + dt
+				if saga.etapa == 1 and saga.relogio > 12 then
+					saga.etapa = 2
+					K.setFase(3)
+					K.setFaseT(20)
+					K.toast("A Explosão Verde: com muito CO2 e chuva sem fim, as plantas cobrem o planeta. Tapetes floridos fecham a água, e as taboas viram as primeiras florestas.", 8)
+					saga.objTexto = "A Explosão Verde."
+				end
+				if saga.etapa == 2 then K.setBloom(math.min(0.9, (saga.relogio - 12) / 10)) end
+				if saga.relogio > 24 then
+					saga.nota = "Fim do Episódio I. As tartarugas dominam a água doce; o mar pertence aos Triops, o céu aos lepidópteros e a terra firme, em biomassa, às lagartas. Por enquanto, Kappa é um vasto mundo úmido, coberto por pântanos fétidos e assolado por tempestades gigantescas. Milhões de anos depois, numa curva do rio Merbos, nasce Rafael."
+					return true
+				end
+			end
+		end}
 	-- ---------------------------------------------------------------- Episódio II: Bico & Garras
 	caps[#caps + 1] = {ep = "Episódio II · Bico & Garras", t = "A curva do rio",
 		txt = "Rafael nasceu na curva do rio e passou ali toda a sua curta vida. É um Ossipteroth ainda não adulto: mais de 4 m, quase uma tonelada, com uma cabeça colossal e um bico como um par duplo de alicates. A correnteza arrasta as plantas e mantém a água aberta: escura, turva e viva.",
@@ -436,7 +575,7 @@ return function(K)
 	end)
 	cSair.MouseButton1Click:Connect(function()
 		cartao.Visible = false
-		saga.ativa = false
+		saga.sair()
 		objetivo.Visible = false
 		marcar(nil)
 		K.toTitle()
@@ -448,6 +587,8 @@ return function(K)
 		saga.alcancado = math.max(saga.alcancado, i)
 		saga.preso, saga.rasteja, saga.chulAlvoZ, saga.glorm, saga.nota, saga.inicio = false, false, nil, nil, nil, nil
 		saga.presa, saga.cardume, saga.femea, saga.macho, saga.etapa, saga.emTerra, saga.objTexto = nil, nil, nil, nil, nil, nil, nil
+		saga.escala, saga.semPredadores, saga.presasIngenuas, saga.comidos, saga.origem, saga.relogio = nil, nil, nil, nil, nil, nil
+		if K.rig then K.rig.limparAncestrais() K.rig.limparRevoada() end
 		marcar(nil)
 		K.salvar()
 		mostrarCartao(i, function()
@@ -462,6 +603,8 @@ return function(K)
 	function saga.reiniciar() saga.iniciar(saga.cap) end
 	function saga.sair()
 		saga.ativa = false
+		saga.escala, saga.semPredadores, saga.presasIngenuas = nil, nil, nil
+		if K.rig then K.rig.limparAncestrais() K.rig.limparRevoada() end
 		saga.preso, saga.rasteja, saga.chulAlvoZ = false, false, nil
 		objetivo.Visible = false
 		marcar(nil)
@@ -507,11 +650,12 @@ return function(K)
 		end
 		return nx, ny, nz
 	end
-	function saga.progresso() return {cap = saga.alcancado, fim = saga.fim, v = 2} end
+	function saga.progresso() return {cap = saga.alcancado, fim = saga.fim, v = 3} end
 	function saga.carregar(d)
 		if type(d) ~= "table" then return end
 		local cap = math.floor(tonumber(d.cap) or 1)
-		if d.v ~= 2 and (cap > 1 or d.fim == true) then cap = cap + 5 end   -- salvamento de antes dos Episódios II e III
+		if d.v == 2 then cap = cap + 4   -- salvamento de antes do Episódio I (4 capítulos no começo)
+		elseif d.v ~= 3 and (cap > 1 or d.fim == true) then cap = cap + 9 end   -- de antes dos Episódios I, II e III
 		saga.alcancado = clamp(cap, 1, #caps)
 		saga.fim = d.fim == true
 	end

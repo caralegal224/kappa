@@ -24,7 +24,7 @@ return function(K, rig)
 	local function emSaga() return rig.saga and rig.saga.ativa end
 	-- fator de tamanho atual (1 = juvenil)
 	function rig.tam()
-		if emSaga() then return 1 end
+		if emSaga() then return rig.saga.escala or 1 end   -- na saga: o tamanho do episódio
 		return 1 + ESCALA_MAX * math.clamp(pl.cresc or 0, 0, 1)
 	end
 	function rig.estagio(c)
@@ -42,7 +42,10 @@ return function(K, rig)
 		if depois > antes then toast(MSG[depois - 1] or "Rafael cresceu.", 6) end
 	end
 	-- dano recebido: quanto maior, menos dói ("crescer até nada poder feri-lo")
-	function rig.defesa() return 1 / (rig.tam() ^ 1.6) end
+	function rig.defesa()
+		if emSaga() and rig.saga.semPredadores then return 0 end   -- Episódio I: um mundo sem predadores
+		return 1 / (rig.tam() ^ 1.6)
+	end
 
 	-- escala um modelo montado (peças, posições de repouso, pivôs das animações) por um fator f
 	local function escalarCF(cf, f) return CFrame.new(cf.Position * f) * cf.Rotation end
@@ -81,7 +84,7 @@ return function(K, rig)
 		local e = rig.estagio(c)
 		local txt
 		if emSaga() then
-			txt = "Juvenil (saga)"
+			txt = rig.saga.escala and "Tartaruga-aligátor (saga)" or "Juvenil (saga)"
 			fill.Size = UDim2.fromScale(0, 1)
 		else
 			txt = string.format("%s · %.1f m", rig.ESTAGIOS[e][2], 4.3 * rig.tam())

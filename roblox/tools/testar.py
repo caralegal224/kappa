@@ -186,6 +186,21 @@ do
 	end
 	assert(fim3, "A ilha viva não terminou ao seguir a fêmea e chegar ao macho")
 	relatorio("saga: A ilha viva concluída")
+	-- Episódio I: a tartaruga ancestral é pequena; na margem, a Grande Revoada e a Explosão Verde
+	saga.iniciar(capDe("A explosão")) SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(2, 1 / 20)
+	assert(K.rig.tam() < 0.4 and #K.rig.epI.ancestrais > 0, "Episódio I: sem a tartaruga pequena ou sem as ancestrais")
+	relatorio("saga: A explosão (ancestrais nadando)")
+	saga.iniciar(capDe("A Grande Revoada")) SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(1, 1 / 20)
+	local fimR = false
+	for _ = 1, 70 do
+		K.pl.pos = SIM.Vector3.new(saga.origem.X - 3, saga.origem.Y + 0.3, saga.origem.Z)
+		SIM.rodar(0.5, 1 / 20)
+		if SIM.clicar("Próximo capítulo") then fimR = true break end
+	end
+	assert(fimR, "A Grande Revoada não terminou com o Rafael na margem")
+	relatorio("saga: A Grande Revoada concluída")
+	SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(1, 1 / 20)
+	assert(K.rig.tam() == 1 and #K.rig.epI.ancestrais == 0, "o Episódio II não voltou ao Rafael juvenil")
 	SIM.clicar("Tela inicial") SIM.rodar(0.5)
 end
 if SIM.clicar("Modo observador") then SIM.rodar(10, 1 / 20) relatorio("modo observador") SIM.clicar("Voltar a ser Rafael") SIM.rodar(3, 1 / 20) relatorio("de volta ao Rafael") end

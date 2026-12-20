@@ -1435,12 +1435,17 @@ task.spawn(function()
 end)
 -- com o joystick padrão do Roblox na tela, o nosso some (fica só como reserva se ele não aparecer)
 joy.Visible = UIS.TouchEnabled
+-- o joystick padrão chega com o personagem, às vezes bem depois do jogo abrir (o terreno demora):
+-- vigia o tempo todo e some com o de reserva assim que ele aparece (ou assim que ele mover o Rafael)
 task.spawn(function()
 	local pg = player:WaitForChild("PlayerGui")
-	local t0 = os.clock()
-	while os.clock() - t0 < 15 do
-		if pg:FindFirstChild("TouchGui") then joy.Visible = false return end
-		task.wait(0.5)
+	local function achou() if pg:FindFirstChild("TouchGui") then joy.Visible = false rig.joyPadrao = true return true end end
+	if achou() then return end
+	local con
+	con = pg.ChildAdded:Connect(function(c) if c.Name == "TouchGui" and achou() and con then con:Disconnect() end end)
+	while not rig.joyPadrao do
+		achou()
+		task.wait(1)
 	end
 end)
 -- botões de ação
@@ -1808,7 +1813,10 @@ end)
 local function moverPadrao()
 	if not controles then return 0, 0 end
 	local okM, v = pcall(function() return controles:GetMoveVector() end)
-	if okM and v then return v.X, -v.Z end
+	if okM and v then
+		if v.Magnitude > 0.1 and joy.Visible and not UIS.KeyboardEnabled then joy.Visible = false rig.joyPadrao = true end   -- o padrão já move: some o de reserva
+		return v.X, -v.Z
+	end
 	return 0, 0
 end
 local function updateObs(dt)
@@ -1982,9 +1990,11 @@ rig.saga = require(script:WaitForChild("Saga"))({V = V, S = S, W = W, R = R, cla
 	hud = hud, titleO = titleO, world = world, clearAround = clearAround, startGame = startGame, toTitle = toTitle,
 	salvar = function() salvar(false) end, setFase = setFase, setFaseT = function(v) faseT = v end, setBloom = function(v) bloom = v end,
 	getState = function() return state end, setState = function(v) state = v end,
-	enfeitarLabirinto = function(p) rig.enfeitarLabirinto(p) end, pedraLisa = function(p) rig.pedraLisa(p) end})
+	rig = rig, enfeitarLabirinto = function(p) rig.enfeitarLabirinto(p) end, pedraLisa = function(p) rig.pedraLisa(p) end})
 require(script:WaitForChild("Crescimento"))({pl = pl, V = V, toast = toast, label = label, frame = frame, corner = corner,
 	meters = meters, status = status}, rig)
+require(script:WaitForChild("EpisodioI"))({V = V, S = S, W = W, R = R, TAU = TAU, clamp = clamp, H = H, chao = chao,
+	pose = pose, setAnim = setAnim, world = world}, rig)
 rig.ajustarCamera = function() if state == "jogo" and not obs.on then setCameraNormal() end end
 if workspace:GetAttribute("KappaTeste") then shared.Kappa = {rig = rig, pl = pl, chul = chul} end   -- só no teste automático
 atualizarTitulo()
@@ -2206,13 +2216,13 @@ local function doBite()
 	if pl.pos.Y < -0.8 then rig.sons.bolhas.PlaybackSpeed = 0.8 + math.random() * 0.4 rig.tocar("bolhas") end
 	local hp = headPos()
 	local gT = rig.tam()
-	local hit, hd = nil, 2.6 * gT
+	local hit, hd = nil, math.max(2.6 * gT, 1.3)
 	for _, e in ipairs(ents) do
 		if e.alive and not e.fixed and e.sp ~= "asa" and e.sp ~= "chul" and e.sp ~= "urfa" and e.sp ~= "nohu" and e.sp ~= "mariposa" and e.sp ~= "blundrith" and e.sp ~= "glorm" and e.sp ~= "lagarta" and e.m.visible then
 			local d = (e.pos - hp).Magnitude
 			local r = 1.8
 			if e.sp == "tambor" then r = 3 elseif e.sp == "cupula" then r = 2.3 elseif e.sp == "gulmar" and e.kid then r = 1.5 elseif e.sp == "gulmar" then r = 2.2 end
-			r = r * math.sqrt(gT)   -- maior, alcança mais longe
+			r = math.max(r * math.sqrt(gT), 1.2)   -- maior, alcança mais longe
 			if d < r and d < hd then hd, hit = d, e end
 		end
 	end
@@ -2621,7 +2631,7 @@ local function updateCreatures(dt, t)
 			sc.hd = ((sc.hd or quer):Lerp(quer, math.min(1, dt * 0.9))).Unit
 			v = sc.hd * sc.speed
 		end
-		local perto = (sc.c - pl.pos).Magnitude < 7
+		local perto = (sc.c - pl.pos).Magnitude < 7 and not (rig.saga and rig.saga.ativa and rig.saga.presasIngenuas)   -- no Episódio I, os Triops nem conhecem predadores
 		sc.medo = lerp(sc.medo or 0, perto and 1 or 0, math.min(1, dt * 3))
 		if perto then
 			local away = sc.c - pl.pos
@@ -2832,7 +2842,7 @@ local function updateCreatures(dt, t)
 			away = V(away.X, 0, away.Z)
 			if away.Magnitude > 0.01 then tgt = tb.pos + away.Unit * 8 end
 			spd = 3
-		elseif plLand and dp < 22 and state == "jogo" then
+		elseif plLand and dp < 22 and state == "jogo" and not (rig.saga.ativa and rig.saga.semPredadores) then   -- Episódio I: sem predadores
 			tgt, spd = pl.pos, 3.4
 			once("tambor", "Tambor-mordedoras. Uma sozinha raramente enfrentaria Rafael. Em bando, e em terra, elas levam vantagem.", 6)
 		elseif (V(tb.pos.X, 0, tb.pos.Z) - V(tb.tgt.X, 0, tb.tgt.Z)).Magnitude < 1.8 or (tb.travadoT or 0) > 2 then
@@ -2870,7 +2880,7 @@ local function updateCreatures(dt, t)
 		end
 		-- o bote: o corpo avança, o pescoço estica e a mandíbula fecha no meio do movimento
 		tb.atkT = math.max(0, tb.atkT - dt)
-		if plLand and dp < 3.4 and tb.cool <= 0 and tb.flee <= 0 and state == "jogo" then
+		if plLand and dp < 3.4 and tb.cool <= 0 and tb.flee <= 0 and state == "jogo" and not (rig.saga.ativa and rig.saga.semPredadores) then
 			tb.cool, tb.atkT, tb.golpe = 1.4, 0.6, true
 			if math.random() < 0.5 then rig.somEm("rosnado", tb.m.parts[1], 0.7, 0.9 + math.random() * 0.3) end
 		end
@@ -3490,6 +3500,7 @@ local function frameStep(dt)
 		elseif state == "jogo" then updatePlayer(dt) else updatePlayer(0) end
 	end
 	if state == "jogo" then rig.saga.atualizar(dt) end
+	rig.atualizarEpI(dt, os.clock())
 	if state ~= "pausa" and state ~= "caderno" then
 		updateCreatures(dt, tt)
 		updateWorld(dt, tt)
