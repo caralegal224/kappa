@@ -16,13 +16,18 @@ O mesmo protótipo existe em duas versões, para comparar qual segue adiante:
 - **Rafael**: nada em 3D, sobe e desce, morde; em terra só se arrasta pela lama.
 - **Medidores**: vida, fome (metabolismo acelerado pelo calor), fôlego (respira ar) e calor (aquecer-se em terra).
 - **Rafael crescendo** (jogo livre): começa juvenil ("mais de 4 m, quase 1 t", como no dossiê) e cada refeição,
-  com a barriga cheia, o faz crescer: Juvenil → Subadulto → Jovem adulto → Adulto → Colosso do Merbos (~7 m).
+  com a barriga cheia, o faz crescer: Juvenil → Subadulto → Jovem adulto → Adulto → Colosso do Merbos (~5,6 m).
   Maior, ele morde mais longe, nada um pouco mais rápido, aguenta mais tempo sem respirar e sofre menos dano
   ("crescer até nada poder feri-lo"), mas sente fome mais depressa. O tamanho fica salvo na partida; na saga,
   Rafael é sempre juvenil. Código: `roblox/src/client/Kappa/Crescimento.lua` (e o mesmo na web).
 - **O ciclo do rio**: rio aberto → calmaria → floração podre (tapete de Lírio-Lança fecha a superfície, presas envenenadas, campo de carcaças) → furacão (rasga os tapetes).
 - **Espécies**: Thrells, Broadthrell, Cúpula-do-lodo, Gulmar (com buracos de respiração e filhotes), Grande Tambor-mordedor (bandos em terra), Asa-de-Espada, Chulnogroth (abre clareiras no tapete), Soberana do Pântano, Lírio-Lança.
 - **Modo foto** e **caderno de campo** com os textos do dossiê.
+- **Andar mais natural:** Tambores, Urfas e Glorms andam para a frente e viram aos poucos, com curvas no
+  caminho, param para farejar e escolhem o próximo destino adiante; cardumes e Broadthrells serpenteiam.
+  Em terreno inclinado o corpo acompanha parte da inclinação e cada perna dobra ou estica para a pata
+  alcançar o chão (`rig.rumar`, `rig.terrenoPatas` e `rig.pernasNoChao` em `Criaturas.lua`).
+- **Borboletas** planam até o casco do Nohu, erguem as asas ao pousar e decolam batendo as asas.
 
 ## Modo Saga (Episódios II, III, VI e VII)
 
@@ -111,6 +116,12 @@ Todos os sons têm **menos de 6 s** (os laços de ambiente têm 5,5 s e se repet
 áudio mais longo segue outras regras e os laços longos não tocavam. Se algum som não carregar, o jogo mostra
 uma faixa amarela no pé da tela com os nomes dos que falharam.
 
+**Reserva:** no Roblox, os sons próprios enviados pela API não carregaram no jogo. Cada um que falhar troca
+sozinho por um som público parecido da biblioteca licenciada da própria Roblox (ProSoundEffects): chuva na
+água, vento, ambiente submerso, trovão distante (cortado em 8 s), enxame de insetos, mordida, respiração,
+bolhas, um canto de baleia mais grave no lugar do gemido da Chulnogroth e um rosnado grave
+(`rig.SONS_RESERVA` em `Kappa.client.lua`).
+
 ## Salvamento
 
 - **Roblox:** o caderno e a partida em andamento ficam num DataStore (`KappaSave_v1`), salvos a cada 10 s
@@ -135,7 +146,7 @@ Requer `trimesh`, `scikit-image`, `scipy`, `numpy` e `fast-simplification`.
 
 | Modelo | ID no Roblox | Triângulos |
 |---|---|---|
-| Rafael (Ossipteroth) | 132329658813849 | ~74 mil |
+| Rafael (Ossipteroth) | 98794674328284 | ~74 mil |
 | Grande Tambor-mordedor (pernas em coxa + canela) | 136181930550215 | ~77 mil |
 | Gulmar (pescoço e cabeça articulados; filhotes usam o mesmo modelo a 35%) | 91389887040236 | ~53 mil |
 | Chulnogroth (quatro segmentos de pescoço que esticam até a superfície, bico em gancho com o bico inferior encaixado, patas com joelho; afunda a cabeça quando as Mariposas-lança atacam) | 75665298984427 | ~74 mil |

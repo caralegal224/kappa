@@ -1100,9 +1100,9 @@ $('cOk').onclick=()=>{$('card').classList.add('hide');photoMode(false);};
 // Rafael crescendo (jogo livre): cada refeição com a barriga cheia o faz crescer até "nada poder feri-lo"
 const ESTAGIOS=[[0,'Juvenil'],[.25,'Subadulto'],[.5,'Jovem adulto'],[.75,'Adulto'],[1,'Colosso do Merbos']];
 const MSG_CRESC=['Rafael cresceu: agora é um subadulto. A mordida alcança mais longe.','Jovem adulto. Os Tambores-mordedores já pensam duas vezes antes de um bote.','Adulto. O bico de ferro parte quase tudo o que nada no Merbos.','Colosso do Merbos. Cresceu até quase nada poder feri-lo.'];
-function tam(){return saga.ativa?1:1+.6*clamp(pl.cresc||0,0,1);}
+function tam(){return saga.ativa?1:1+.3*clamp(pl.cresc||0,0,1);}
 function estagio(c){let e=0;ESTAGIOS.forEach((s,i)=>{if(c>=s[0]-1e-6)e=i;});return e;}
-function crescer(food){if(saga.ativa||(pl.cresc||0)>=1)return;const a=estagio(pl.cresc||0);pl.cresc=Math.min(1,(pl.cresc||0)+food*.0016*(pl.fome>50?1:.5));const b=estagio(pl.cresc);if(b>a)toast(MSG_CRESC[b-1],6);}
+function crescer(food){if(saga.ativa||(pl.cresc||0)>=1)return;const a=estagio(pl.cresc||0);pl.cresc=Math.min(1,(pl.cresc||0)+food*.0011*(pl.fome>50?1:.5));const b=estagio(pl.cresc);if(b>a)toast(MSG_CRESC[b-1],6);}
 function defesa(){return 1/Math.pow(tam(),1.6);}
 function headPos(){const g=tam(),f=V(Math.sin(pl.yaw),0,Math.cos(pl.yaw));return pl.pos.clone().add(f.multiplyScalar(2.6*g)).add(V(0,.2*g,0));}
 function doBite(){
@@ -1184,7 +1184,7 @@ function updateCreatures(dt,t){
   schools.forEach((sc,si)=>{
     const hidden=flor&&si>1;
     const toT=sc.tgt.clone().sub(sc.c);if(toT.length()<3)sc.tgt=waterPoint();
-    const dp=sc.c.distanceTo(pl.pos);let v=toT.normalize().multiplyScalar(sc.speed);
+    const dp=sc.c.distanceTo(pl.pos);toT.normalize();{const ond=Math.sin(t*.5+si*2.1)*.6,quer=toT.clone().add(V(-toT.z,0,toT.x).multiplyScalar(ond)).normalize();sc.hd=(sc.hd||quer.clone()).lerp(quer,Math.min(1,dt*.9)).normalize();}let v=sc.hd.clone().multiplyScalar(sc.speed);
     sc.medo=lerp(sc.medo||0,dp<7?1:0,Math.min(1,dt*3));
     if(dp<7){v=sc.c.clone().sub(pl.pos).setY(0).normalize().multiplyScalar(6);}
     sc.c.addScaledVector(v,dt);const gh=H(sc.c.x,sc.c.z);if(gh>-1.2){sc.c.x=lerp(sc.c.x,cxAt(sc.c.z),.05);}sc.c.y=clamp(sc.c.y,gh+.6,-.6);desviar(sc.c,1.2,-1.2);
@@ -1213,7 +1213,8 @@ function updateCreatures(dt,t){
     if(!b.alive){b.respawn-=dt;if(b.respawn<=0){b.alive=true;b.pos=waterPoint();}b.obj.visible=false;return;}
     b.obj.visible=true;
     if(b.pos.distanceTo(b.tgt)<2)b.tgt=waterPoint();
-    const dir=b.tgt.clone().sub(b.pos).normalize();let spd=flor?.8:3.2;
+    let dir=b.tgt.clone().sub(b.pos).normalize();let spd=flor?.8:2.6+.8*Math.sin(b.ph*.07);
+    {const ond=Math.sin(b.ph*.13)*.7,quer=dir.clone().add(V(-dir.z,0,dir.x).multiplyScalar(ond)).normalize();b.hd=(b.hd||quer.clone()).lerp(quer,Math.min(1,dt*1.2)).normalize();dir=b.hd.clone();}   // serpenteia
     if(!flor&&b.pos.distanceTo(pl.pos)<6){dir.copy(b.pos).sub(pl.pos).setY(0).normalize();spd=5.5;}
     b.ph+=dt*(flor?4:6);
     if(flor){dir.x+=Math.sin(b.ph*1.7)*.9;dir.z+=Math.cos(b.ph*1.3)*.9;}
@@ -1263,12 +1264,18 @@ function updateCreatures(dt,t){
     let tgt=tb.tgt,spd=1.1;
     if(tb.flee>0){tgt=tb.pos.clone().add(tb.pos.clone().sub(pl.pos).setY(0).normalize().multiplyScalar(8));spd=3;}
     else if(plLand&&dp<22){tgt=pl.pos;spd=3.4;if(!seen.tambor)once('tambor','Tambor-mordedoras. Uma sozinha raramente enfrentaria Rafael. Em bando, e em terra, elas levam vantagem.',6);}
-    else if(tb.pos.distanceTo(tb.tgt)<1.5||(tb.travadoT||0)>2){for(let i=0;i<10;i++){const q=tb.home.clone().add(V(R(-12,12),0,R(-12,12)));if(H(q.x,q.z)>-.6){tb.tgt=V(q.x,tb.pos.y,q.z);break;}}tb.travadoT=0;}   // destino sempre em terra
+    else if(Math.hypot(tb.pos.x-tb.tgt.x,tb.pos.z-tb.tgt.z)<1.8||(tb.travadoT||0)>2){if((tb.travadoT||0)<=2&&!tb.pausa)tb.pausa=R(1.5,5);   // chegou: fareja um pouco e escolhe um destino adiante, em terra
+      for(let i=0;i<12;i++){const a=tb.yaw+(rnd()-.5)*2.4,r=4+rnd()*9;let q=V(tb.pos.x+Math.sin(a)*r,0,tb.pos.z+Math.cos(a)*r);if(Math.hypot(q.x-tb.home.x,q.z-tb.home.z)>14)q=tb.home.clone().add(V(R(-7,7),0,R(-7,7)));if(H(q.x,q.z)>-.6){tb.tgt=V(q.x,tb.pos.y,q.z);break;}}tb.travadoT=0;}
+    if(tb.pausa){tb.pausa-=dt;if(tb.pausa<=0||tgt!==tb.tgt)tb.pausa=0;}
     const dir=tgt.clone().sub(tb.pos).setY(0);const L=dir.length();
     tb.spdNow=0;
     const virar=w=>{const d=angDiff(tb.yaw,w);tb.yaw+=clamp(d,-3*dt,3*dt);};
-    if(L>1.6&&tb.atkT<=0){dir.normalize();const nx=tb.pos.x+dir.x*spd*dt,nz=tb.pos.z+dir.z*spd*dt;if(H(nx,nz)>-1.2){tb.pos.x=nx;tb.pos.z=nz;tb.spdNow=spd;tb.travadoT=0;}else tb.travadoT=(tb.travadoT||0)+dt;virar(Math.atan2(dir.x,dir.z));tb.step+=dt*spd*2.2;}
-    else if(L>.01&&tgt===pl.pos)virar(Math.atan2(dir.x,dir.z));
+    if(L>1.6&&tb.atkT<=0&&!tb.pausa){   // anda para a frente e vira aos poucos, com curvas suaves no caminho
+      tb.vag=(tb.vag??rnd()*100)+dt;const desvio=(Math.sin(tb.vag*.37)*.55+Math.sin(tb.vag*.91+1.3)*.3)*(tgt===tb.tgt?1:.25)*clamp(L/8,0,1);
+      const d=angDiff(tb.yaw,Math.atan2(dir.x,dir.z)+desvio),giro=spd>2?3.2:1.6;tb.yaw+=clamp(d,-giro*dt,giro*dt);
+      tb.vNow=lerp(tb.vNow||0,spd*clamp(1-Math.abs(d)/1.7,.2,1)*clamp(L/2.5,0,1)*(.85+.15*Math.sin(tb.vag*.53)),Math.min(1,dt*2.5));
+      const nx=tb.pos.x+Math.sin(tb.yaw)*tb.vNow*dt,nz=tb.pos.z+Math.cos(tb.yaw)*tb.vNow*dt;if(H(nx,nz)>-1.2){tb.pos.x=nx;tb.pos.z=nz;tb.spdNow=tb.vNow;tb.travadoT=0;}else tb.travadoT=(tb.travadoT||0)+dt;tb.step+=dt*tb.vNow*2.2;}
+    else{tb.vNow=0;if(L>.01&&tgt===pl.pos)virar(Math.atan2(dir.x,dir.z));}
     // o bote: o corpo avança, o pescoço estica e a mandíbula fecha no meio do movimento
     tb.atkT=Math.max(0,tb.atkT-dt);
     if(plLand&&dp<3.4&&tb.cool<=0&&tb.flee<=0&&state==='jogo'){tb.cool=1.4;tb.atkT=.6;tb.golpe=true;if(Math.random()<.5)somTocar('rosnado',.7,.9+Math.random()*.3,tb.pos);}

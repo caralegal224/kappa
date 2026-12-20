@@ -9,7 +9,7 @@ return function(K, rig)
 	rig.RAFAEL_CENTROS = {
 		Corpo = V(0.000, 0.284, 0.130), Cabeca = V(0.004, 0.339, 2.530), Mandibula = V(0.001, -0.048, 2.693),
 		NadadeiraFE = V(-1.743, -0.035, 0.907), NadadeiraFD = V(1.749, -0.038, 0.914),
-		NadadeiraTE = V(-1.512, -0.029, -1.003), NadadeiraTD = V(1.513, -0.030, -1.010), Cauda = V(0.002, 0.065, -2.225),
+		NadadeiraTE = V(-1.512, -0.029, -1.003), NadadeiraTD = V(1.513, -0.030, -1.010), Cauda = V(0.002, 0.075, -2.225),
 	}
 	-- Monta um modelo esculpido (enviado à conta) a partir das medidas originais das peças.
 	-- refA é a peça-raiz (o corpo) e refB uma peça distante dela (a cabeça): a direção e a distância
@@ -855,6 +855,75 @@ return function(K, rig)
 		m.boca = hcf * OFF(0, -0.15, 1.6)
 		return math.abs(math.sin(m.step)) * 0.03 * math.min(1, amp)
 	end
+	-- ---------------------------------------------------------------- andar orgânico e patas no chão
+	-- rumar: o bicho anda sempre para a frente (para onde está virado) e vira aos poucos em direção ao alvo,
+	-- com um desvio que oscila devagar (o caminho faz curvas, não é uma linha reta); freia nas curvas
+	-- fechadas e ao chegar. Devolve o deslocamento do quadro (em metros, no plano).
+	function rig.rumar(e, alvo, vmax, dt, giro, chegada, vagueio)
+		local d = V(alvo.X - e.pos.X, 0, alvo.Z - e.pos.Z)
+		local dist = d.Magnitude
+		e.vag = (e.vag or (math.random() * 100)) + dt
+		local desvio = (math.sin(e.vag * 0.37) * 0.55 + math.sin(e.vag * 0.91 + 1.3) * 0.3) * (vagueio or 1) * clamp(dist / 8, 0, 1)
+		local quer = (dist > 0.05) and (math.atan2(d.X, d.Z) + desvio) or e.yaw
+		local diff = (quer - e.yaw + math.pi) % TAU - math.pi
+		e.yaw = e.yaw + clamp(diff, -giro * dt, giro * dt)
+		local alinhado = clamp(1 - math.abs(diff) / 1.7, 0.2, 1)
+		local freia = clamp(dist / (chegada or 2.5), 0, 1)
+		local ritmo = 0.85 + 0.15 * math.sin(e.vag * 0.53)
+		e.vNow = lerp(e.vNow or 0, vmax * alinhado * freia * ritmo, math.min(1, dt * 2.5))
+		return V(math.sin(e.yaw), 0, math.cos(e.yaw)) * (e.vNow * dt)
+	end
+	-- um novo destino para quem passeia: de preferência adiante (mudanças suaves de rumo), sem sair de
+	-- perto de casa (raio). aceita(x, z) diz se o lugar serve (em terra, na água...).
+	function rig.destinoAdiante(e, casa, raio, aceita)
+		for _ = 1, 12 do
+			local a = e.yaw + (math.random() - 0.5) * 2.4
+			local r = 4 + math.random() * 9
+			local q = e.pos + V(math.sin(a) * r, 0, math.cos(a) * r)
+			if (V(q.X, 0, q.Z) - V(casa.X, 0, casa.Z)).Magnitude > raio then   -- longe demais: volta para perto de casa
+				q = casa + V(R(-raio, raio), 0, R(-raio, raio)) * 0.5
+			end
+			if not aceita or aceita(q.X, q.Z) then return V(q.X, e.pos.Y, q.Z) end
+		end
+		return nil
+	end
+	-- o chão sob as quatro patas: altura do corpo e inclinação (frente/trás e lados). O corpo acompanha só
+	-- parte da inclinação; o resto, as pernas compensam (rig.pernasNoChao).
+	function rig.terrenoPatas(x, z, yaw, hx, hz, quanto)
+		local c, s = math.cos(yaw), math.sin(yaw)
+		local function h(qx, qz) return chao(x + qx * c + qz * s, z - qx * s + qz * c) end
+		local fd, fe, td, te = h(hx, hz), h(-hx, hz), h(hx, -hz), h(-hx, -hz)
+		local k = quanto or 0.55
+		local pitch = -math.atan(((fd + fe) - (td + te)) / (4 * hz)) * k
+		local roll = math.atan(((fd + td) - (fe + te)) / (4 * hx)) * k
+		local media = (fd + fe + td + te) / 4
+		local maior = math.max(fd, fe, td, te)
+		return (media + maior) / 2, clamp(pitch, -0.45, 0.45), clamp(roll, -0.35, 0.35)
+	end
+	-- cada perna (coxa e canela) dobra o joelho ou estica para o pé alcançar o chão de verdade: numa
+	-- encosta, as patas de cima dobram e as de baixo esticam. Chamar depois da animação e antes do pose.
+	-- sinal: para que lado o joelho dobra (+1 Tambor e Urfa, -1 Glorm).
+	function rig.pernasNoChao(m, cf, sinal)
+		for _, pn in ipairs(m.pernas or {}) do
+			local hip = pn.S.Position
+			local L = hip.Y / S / 2
+			if L > 0.05 then
+				local pe = cf * Vector3.new(hip.X, 0, hip.Z)
+				local dh = (chao(pe.X / S, pe.Z / S) * S - pe.Y) / S
+				dh = clamp(dh, -0.3 * L, 0.9 * L)
+				local d0 = 1.9 * L
+				local d = clamp(d0 - dh, 0.6 * L, 1.999 * L)
+				local beta = 2 * math.acos(d / (2 * L)) - 2 * math.acos(d0 / (2 * L))
+				pn.beta = lerp(pn.beta or beta, beta, 0.35)
+				local b = pn.beta * (sinal or 1)
+				local giroQuadril = pn.S * CFrame.Angles(-b / 2, 0, 0) * pn.S:Inverse()
+				local coxa = giroQuadril * m.offs[pn.coxa]
+				local joelho = coxa * m.anim[pn.coxa].loc:Inverse() * (pn.S:Inverse() * pn.K)
+				m.offs[pn.canela] = joelho * CFrame.Angles(b, 0, 0) * joelho:Inverse() * (giroQuadril * m.offs[pn.canela])
+				m.offs[pn.coxa] = coxa
+			end
+		end
+	end
 	-- anima o Tambor esculpido: passada com joelhos, balanço do corpo e o bote
 	function rig.animarTambor(tb, t)
 		local m = tb.m
@@ -939,28 +1008,46 @@ return function(K, rig)
 			b.pos = V(cxAt(b.zc), b.h, b.zc)
 			b.vel = V(0, 0, 0)
 		end
-		-- pousada no jardim do casco de um Nohu: fica com ele, abrindo e fechando as asas devagar
+		-- pousada no jardim do casco de um Nohu: plana até o ponto, batendo as asas cada vez mais devagar,
+		-- ergue as asas juntas ao tocar o casco e então fica abrindo e fechando as asas devagar
 		if b.pouso then
 			b.pousoT = b.pousoT - dt
+			b.pousoA = (b.pousoA or 0) + dt
 			local n = b.pouso
 			if n.cf and b.pousoT > 0 then
-				local cf = n.cf * CFrame.new(b.pousoRel) * CFrame.Angles(0, b.ph, 0)
+				local alvo = n.cf * CFrame.new(b.pousoRel) * CFrame.Angles(0, b.ph, 0)
+				local k = math.min(1, b.pousoA / 1.4)
+				local cf, ang = alvo, nil
+				local repouso = 0.55 + 0.5 * math.sin(tt0 * 1.4 + b.ph)
+				if k < 1 then
+					local e = 1 - (1 - k) ^ 3                                  -- chega devagar
+					local de = b.pousoDe or alvo
+					cf = de:Lerp(alvo, e) + Vector3.new(0, math.sin(k * math.pi) * 0.5 * S, 0)
+					local bate = 0.15 + 0.75 * (1 - k) * math.sin(tt0 * (11 - 6 * k) + b.ph * 5)
+					ang = bate + (0.95 - bate) * (k * k)                     -- asas sobem e param juntas
+				else
+					local j = math.min(1, (b.pousoA - 1.4) / 1.2)              -- depois, volta ao ritmo de pousada
+					ang = 0.95 + (repouso - 0.95) * j
+				end
 				b.m:PivotTo(cf * b.rel)
-				local ang = 0.55 + 0.5 * math.sin(tt0 * 1.4 + b.ph)
 				for _, w in ipairs(b.asas) do
 					local rot = b.eixoX and CFrame.Angles(0, 0, w[2] * ang) or CFrame.Angles(-w[2] * ang, 0, 0)
 					w[1].CFrame = cf * rot * w[3]
 				end
 				return
 			end
+			-- decola: sobe do casco batendo as asas, sem saltar de lugar
 			b.pouso = nil
-			b.pos = (n.cf and n.cf.Position / S or b.pos) + V(0, 1.5, 0)
-			b.alvo = nil
+			if n.cf then b.pos = (n.cf * CFrame.new(b.pousoRel)).Position / S end
+			b.vel = V(R(-0.6, 0.6), 2.4, R(-0.6, 0.6))
+			b.alvo = b.pos + V(R(-6, 6), R(3, 6), R(-6, 6))
 		end
 		if not b.alvo or (b.alvo - b.pos).Magnitude < 2 then
 			if b.indoPousar then
 				b.pouso, b.pousoT, b.indoPousar = b.indoPousar, R(8, 18), nil
 				b.pousoRel = V(R(-1.6, 1.6), 1.05, R(-2, 2)) * S
+				b.pousoA = 0
+				b.pousoDe = CFrame.new(W(b.pos)) * CFrame.Angles(0, math.atan2(b.vel.X, b.vel.Z) + math.pi, 0)
 				return
 			end
 			local nohus = rig.nohus or {}
@@ -976,7 +1063,9 @@ return function(K, rig)
 		if b.indoPousar and b.indoPousar.pos then b.alvo = b.indoPousar.pos + V(0, 2.2, 0) end
 		local d = b.alvo - b.pos
 		local zig = V(math.sin(tt0 * 1.7 + b.ph) * 0.8, math.sin(tt0 * 2.3 + b.ph * 3) * 0.6, math.cos(tt0 * 1.3 + b.ph) * 0.8)
-		b.vel = b.vel:Lerp(d.Unit * 2.6 + zig, math.min(1, dt * 1.5))
+		local vAlvo = 2.6
+		if b.indoPousar then vAlvo = 2.6 * clamp(d.Magnitude / 5, 0.4, 1) zig = zig * 0.5 end   -- chega devagar para pousar
+		b.vel = b.vel:Lerp(d.Unit * vAlvo + zig, math.min(1, dt * 1.5))
 		b.pos = b.pos + b.vel * dt
 		local yaw = math.atan2(b.vel.X, b.vel.Z)
 		local ang = 0.15 + 0.75 * math.sin(tt0 * 11 + b.ph * 5)

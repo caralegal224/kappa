@@ -1658,27 +1658,60 @@ rig.sons.mordida.Volume = 0.6
 rig.sons.respiro.Volume = 0.45
 rig.sons.bolhas.Volume = 0.4
 rig.sons.trovao.Volume = 1
--- diagnóstico dos sons: o Roblox não avisa quando um áudio não carrega. Depois de alguns segundos,
--- os que falharam aparecem numa faixa amarela no pé da tela (some sozinha), para o jogador poder contar.
+-- Reserva: se um som próprio não carregar (o Roblox pode recusar áudio enviado pela API), ele troca
+-- sozinho por um som público da biblioteca licenciada da própria Roblox (ProSoundEffects), parecido.
+-- vel: velocidade base (o gemido da Chulnogroth sai do canto de baleia, mais grave); corte: segundos
+-- tocados de um som longo (o trovão distante tem mais de um minuto).
+rig.SONS_RESERVA = {
+	chuva = {id = 9112854469}, vento = {id = 9114057104}, submerso = {id = 9112889917},
+	trovao = {id = 9120018411, corte = 8}, zumbido = {id = 9113752989}, mordida = {id = 9125466463},
+	respiro = {id = 9113586144}, bolhas = {id = 9125409816}, chul = {id = 9126210261, vel = 0.6},
+	rosnado = {id = 9114628818, vel = 0.9},
+}
+rig.velSom, rig.corteSom = {}, {}
+function rig.tocar(nome)
+	local sd = rig.sons[nome]
+	sd:Play()
+	local c = rig.corteSom[nome]
+	if c then task.delay(c, function() if sd.IsPlaying then sd:Stop() end end) end
+end
+local function usarReserva(nome)
+	local r = rig.SONS_RESERVA[nome]
+	local sd = rig.sons[nome]
+	if not r or sd:GetAttribute("reserva") then return end
+	sd:SetAttribute("reserva", true)
+	local tocando = sd.IsPlaying or sd.Looped
+	sd.SoundId = "rbxassetid://" .. r.id
+	rig.velSom[nome], rig.corteSom[nome] = r.vel, r.corte
+	sd.PlaybackSpeed = r.vel or 1
+	if tocando and sd.Looped then sd:Play() end
+end
+-- diagnóstico: o Roblox não avisa quando um áudio não carrega. Os que falham passam para a reserva;
+-- se nem a reserva carregar, uma faixa amarela no pé da tela lista os nomes (some sozinha).
 task.spawn(function()
-	local falhas = {}
+	local porId = {}
 	local lista = {}
-	for _, sd in pairs(rig.sons) do table.insert(lista, sd) end
+	for nome, sd in pairs(rig.sons) do table.insert(lista, sd) porId[tostring(rig.SONS[nome])] = nome end
 	pcall(function()
 		game:GetService("ContentProvider"):PreloadAsync(lista, function(id, estado)
-			if estado ~= Enum.AssetFetchStatus.Success then table.insert(falhas, tostring(id):match("%d+$") or "?") end
+			if estado ~= Enum.AssetFetchStatus.Success then
+				local nome = porId[tostring(id):match("%d+$") or ""]
+				if nome then usarReserva(nome) end
+			end
 		end)
 	end)
-	task.wait(10)
+	task.wait(6)
 	for nome, sd in pairs(rig.sons) do
-		if not sd.IsLoaded or sd.TimeLength <= 0 then
-			local id = tostring(rig.SONS[nome])
-			if not table.find(falhas, id) then table.insert(falhas, id) end
-		end
+		if not sd.IsLoaded or sd.TimeLength <= 0 then usarReserva(nome) end
 	end
-	if #falhas > 0 then
-		local nomes = {}
-		for nome, id in pairs(rig.SONS) do if table.find(falhas, tostring(id)) then table.insert(nomes, nome) end end
+	task.wait(8)
+	local nomes, reservas = {}, 0
+	for nome, sd in pairs(rig.sons) do
+		if sd:GetAttribute("reserva") then reservas = reservas + 1 end
+		if not sd.IsLoaded or sd.TimeLength <= 0 then table.insert(nomes, nome) end
+	end
+	rig.sonsReserva = reservas
+	if #nomes > 0 then
 		table.sort(nomes)
 		rig.sonsFalhos = nomes
 		diag.BackgroundColor3 = Color3.fromRGB(120, 96, 10)
@@ -1693,13 +1726,13 @@ function rig.somEm(nome, parte, vol, velocidade)
 	local sd = rig.sons[nome]:Clone()
 	sd.Looped = false
 	sd.Volume = vol or 0.8
-	sd.PlaybackSpeed = velocidade or 1
+	sd.PlaybackSpeed = (velocidade or 1) * (rig.velSom[nome] or 1)
 	sd.RollOffMode = Enum.RollOffMode.InverseTapered
 	sd.RollOffMinDistance = 6 * S
 	sd.RollOffMaxDistance = 140 * S
 	sd.Parent = parte
 	sd:Play()
-	task.delay(8, function() sd:Destroy() end)
+	task.delay(12, function() sd:Destroy() end)
 end
 -- volumes do ambiente, a cada quadro: chuva e vento por fora; debaixo d'água, tudo abafado
 function rig.ambienteSons(dt, rainK, storm, under, enxame)
@@ -2169,8 +2202,8 @@ end
 local function doBite()
 	if pl.biteT > 0 then return end
 	pl.biteT, pl.bite = 0.55, 0.3
-	rig.sons.mordida:Play()
-	if pl.pos.Y < -0.8 then rig.sons.bolhas.PlaybackSpeed = 0.8 + math.random() * 0.4 rig.sons.bolhas:Play() end
+	rig.tocar("mordida")
+	if pl.pos.Y < -0.8 then rig.sons.bolhas.PlaybackSpeed = 0.8 + math.random() * 0.4 rig.tocar("bolhas") end
 	local hp = headPos()
 	local gT = rig.tam()
 	local hit, hd = nil, 2.6 * gT
@@ -2278,7 +2311,7 @@ local function updatePlayer(dt)
 	-- medidores
 	local breathing = (pl.mode == "terra") or (pl.pos.Y > -0.6)
 	if breathing then
-		if pl.ar < 60 and pl.ar + dt * 40 >= 60 then play(sSplash) rig.sons.respiro:Play() end
+		if pl.ar < 60 and pl.ar + dt * 40 >= 60 then play(sSplash) rig.tocar("respiro") end
 		pl.ar = math.min(100, pl.ar + dt * 40)
 	else
 		pl.ar = math.max(0, pl.ar - dt * 100 / (55 * math.sqrt(gT)))   -- pulmões maiores, mais fôlego
@@ -2431,14 +2464,19 @@ function rig.atualizarGlorms(dt, t, flor)
 		end
 		e.pos = sairObst(e.pos, 1.4)
 		e.pos = rig.desviar(e.pos, 2, -1.8)
-		e.pos = V(e.pos.X, lerp(e.pos.Y, chaoPes(e.pos.X, e.pos.Z, e.yaw, 1.2, 1.4) - 0.05, math.min(1, dt * 3)), e.pos.Z)
+		local yG, incG, rolG = rig.terrenoPatas(e.pos.X, e.pos.Z, e.yaw, 1.2, 1.4)
+		e.pos = V(e.pos.X, lerp(e.pos.Y, yG - 0.05, math.min(1, dt * 3)), e.pos.Z)
+		e.inc = lerp(e.inc or incG, incG, math.min(1, dt * 4))
+		e.rol = lerp(e.rol or rolG, rolG, math.min(1, dt * 4))
 		local vis = (W(e.pos) - camP).Magnitude < 90 * S
 		setVisible(e.m, vis)
 		if vis then
 			local bob = 0
 			if e.m.mesh then bob = rig.animarGlorm(e.m, t, dt, e) end
 			local balanco = (e.estado == "come") and math.sin(t * 2.2 + e.ph) * 0.03 or 0
-			pose(e.m, CFrame.new(W(e.pos + V(0, bob, 0))) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(0.04 + balanco, 0, 0))
+			local cfG = CFrame.new(W(e.pos + V(0, bob, 0))) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(0.04 + balanco + e.inc, 0, e.rol)
+			if e.m.mesh then rig.pernasNoChao(e.m, cfG, -1) end
+			pose(e.m, cfG)
 		end
 		-- ninguém atravessa o Glorm (corpo como elipse, mais a cabeça)
 		local lp = CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0)
@@ -2576,7 +2614,13 @@ local function updateCreatures(dt, t)
 		local toT = sc.tgt - sc.c
 		if toT.Magnitude < 3 then sc.tgt = waterPoint() end
 		local v = Vector3.new()
-		if toT.Magnitude > 0.01 then v = toT.Unit * sc.speed end
+		if toT.Magnitude > 0.01 then
+			-- o cardume vira aos poucos e serpenteia: o caminho faz curvas
+			local ondula = math.sin(t * 0.5 + si * 2.1) * 0.6
+			local quer = (toT.Unit + V(-toT.Unit.Z, 0, toT.Unit.X) * ondula).Unit
+			sc.hd = ((sc.hd or quer):Lerp(quer, math.min(1, dt * 0.9))).Unit
+			v = sc.hd * sc.speed
+		end
 		local perto = (sc.c - pl.pos).Magnitude < 7
 		sc.medo = lerp(sc.medo or 0, perto and 1 or 0, math.min(1, dt * 3))
 		if perto then
@@ -2635,7 +2679,12 @@ local function updateCreatures(dt, t)
 			if (b.pos - b.tgt).Magnitude < 2 then b.tgt = waterPoint() end
 			local dir = b.tgt - b.pos
 			if dir.Magnitude > 0.01 then dir = dir.Unit else dir = V(0, 0, 1) end
-			local spd = flor and 0.8 or 3.2
+			-- vira aos poucos, serpenteando (não nada em linha reta até o destino)
+			local ondula = math.sin(b.ph * 0.13) * 0.7
+			local quer = (dir + V(-dir.Z, 0, dir.X) * ondula).Unit
+			b.hd = ((b.hd or quer):Lerp(quer, math.min(1, dt * 1.2))).Unit
+			dir = b.hd
+			local spd = flor and 0.8 or (2.6 + 0.8 * math.sin(b.ph * 0.07))
 			if not flor and (b.pos - pl.pos).Magnitude < 6 then
 				local away = b.pos - pl.pos
 				away = V(away.X, 0, away.Z)
@@ -2786,32 +2835,35 @@ local function updateCreatures(dt, t)
 		elseif plLand and dp < 22 and state == "jogo" then
 			tgt, spd = pl.pos, 3.4
 			once("tambor", "Tambor-mordedoras. Uma sozinha raramente enfrentaria Rafael. Em bando, e em terra, elas levam vantagem.", 6)
-		elseif (tb.pos - tb.tgt).Magnitude < 1.5 or (tb.travadoT or 0) > 2 then
-			-- novo destino, sempre em terra (um destino na água deixava a Tambor parada na margem)
-			for _ = 1, 10 do
-				local q = tb.home + V(R(-12, 12), 0, R(-12, 12))
-				if H(q.X, q.Z) > -0.6 then tb.tgt = V(q.X, tb.pos.Y, q.Z) break end
-			end
+		elseif (V(tb.pos.X, 0, tb.pos.Z) - V(tb.tgt.X, 0, tb.tgt.Z)).Magnitude < 1.8 or (tb.travadoT or 0) > 2 then
+			-- chegou: fica um pouco parada, farejando, e escolhe um destino adiante (sempre em terra)
+			if (tb.travadoT or 0) <= 2 and not tb.pausa then tb.pausa = R(1.5, 5) end
+			local q = rig.destinoAdiante(tb, tb.home, 14, function(x, z) return H(x, z) > -0.6 end)
+			if q then tb.tgt = q end
 			tb.travadoT = 0
+		end
+		if tb.pausa then
+			tb.pausa = tb.pausa - dt
+			if tb.pausa <= 0 or tgt ~= tb.tgt then tb.pausa = nil end
 		end
 		local dir = tgt - tb.pos
 		dir = V(dir.X, 0, dir.Z)
 		tb.spdNow = 0
-		if dir.Magnitude > 1.6 and tb.atkT <= 0 then
-			dir = dir.Unit
-			local nx, nz = tb.pos.X + dir.X * spd * dt, tb.pos.Z + dir.Z * spd * dt
+		if dir.Magnitude > 1.6 and tb.atkT <= 0 and not tb.pausa then
+			local passo = rig.rumar(tb, tgt, spd, dt, (spd > 2) and 3.2 or 1.6, 2.5, (tgt == tb.tgt) and 1 or 0.25)
+			local nx, nz = tb.pos.X + passo.X, tb.pos.Z + passo.Z
 			if H(nx, nz) > -1.2 then
 				tb.pos = V(nx, tb.pos.Y, nz)
-				tb.spdNow = spd
+				tb.spdNow = tb.vNow or 0
 				tb.travadoT = 0
 			else
 				tb.travadoT = (tb.travadoT or 0) + dt   -- a água barra: depois de 2 s, escolhe outro caminho
 			end
-			local want = math.atan2(dir.X, dir.Z)
-			local diff = (want - tb.yaw + math.pi) % TAU - math.pi
-			tb.yaw = tb.yaw + clamp(diff, -3 * dt, 3 * dt)
-			tb.step = tb.step + dt * spd * 2.2
-		elseif dir.Magnitude > 0.01 and tgt == pl.pos then
+			tb.step = tb.step + dt * (tb.vNow or 0) * 2.2
+		else
+			tb.vNow = 0
+		end
+		if (dir.Magnitude <= 1.6 or tb.atkT > 0) and dir.Magnitude > 0.01 and tgt == pl.pos then   -- encara o Rafael de perto
 			local want = math.atan2(dir.X, dir.Z)
 			local diff = (want - tb.yaw + math.pi) % TAU - math.pi
 			tb.yaw = tb.yaw + clamp(diff, -3 * dt, 3 * dt)
@@ -2831,7 +2883,10 @@ local function updateCreatures(dt, t)
 			end
 		end
 		tb.pos = sairObst(tb.pos, 0.8)
-		tb.pos = V(tb.pos.X, chaoPes(tb.pos.X, tb.pos.Z, tb.yaw or 0, 0.62, 0.62) - 0.03, tb.pos.Z)
+		local yT, incT, rolT = rig.terrenoPatas(tb.pos.X, tb.pos.Z, tb.yaw or 0, 0.62, 0.62)
+		tb.pos = V(tb.pos.X, yT - 0.03, tb.pos.Z)
+		tb.inc = lerp(tb.inc or incT, incT, math.min(1, dt * 5))
+		tb.rol = lerp(tb.rol or rolT, rolT, math.min(1, dt * 5))
 		local bob, pitch = 0, 0
 		if tb.m.mesh then
 			bob, pitch = rig.animarTambor(tb, t)
@@ -2841,7 +2896,9 @@ local function updateCreatures(dt, t)
 				setAnim(tb.m, l, CFrame.Angles(math.sin(tb.step + ph) * 0.4, 0, 0))
 			end
 		end
-		pose(tb.m, CFrame.new(W(tb.pos + V(0, bob, 0))) * CFrame.Angles(0, tb.yaw, 0) * CFrame.Angles(pitch, 0, 0))
+		local cfT = CFrame.new(W(tb.pos + V(0, bob, 0))) * CFrame.Angles(0, tb.yaw, 0) * CFrame.Angles(pitch + tb.inc, 0, tb.rol)
+		if tb.m.mesh then rig.pernasNoChao(tb.m, cfT, 1) end
+		pose(tb.m, cfT)
 	end
 	local storm = F == "furacao"
 	for _, a in ipairs(asas) do
@@ -3020,7 +3077,15 @@ local function updateCreatures(dt, t)
 		if d.Magnitude > 0.4 then want = math.min(1.4, d.Magnitude * 0.8) end
 		e.spd = lerp(e.spd, want, math.min(1, dt * 2))
 		local np = e.pos
-		if d.Magnitude > 0.05 then np = e.pos + d.Unit * math.min(d.Magnitude, e.spd * dt) end
+		e.rumo = not dueloAtivo and d.Magnitude > 1.2
+		if e.rumo then
+			-- anda para a frente e vira aos poucos, com um leve vaivém no caminho (não desliza de lado)
+			e.vag = (e.vag or k * 13) + dt
+			local quer = math.atan2(d.X, d.Z) + math.sin(e.vag * 0.4) * 0.3 * clamp(d.Magnitude / 6, 0, 1)
+			local diff = (quer - e.yaw + math.pi) % TAU - math.pi
+			e.yaw = e.yaw + clamp(diff, -1.1 * dt, 1.1 * dt)
+			np = e.pos + V(math.sin(e.yaw), 0, math.cos(e.yaw)) * (e.spd * dt * clamp(1 - math.abs(diff) / 1.7, 0.2, 1))
+		elseif d.Magnitude > 0.05 then np = e.pos + d.Unit * math.min(d.Magnitude, e.spd * dt) end
 		np = sairObst(np, 1.0 * e.esc)
 		np = rig.desviar(np, 1.5 * e.esc)
 		local h = H(np.X, np.Z)
@@ -3029,7 +3094,9 @@ local function updateCreatures(dt, t)
 			e.modo = "nada"
 			y = math.max(h, 0.35 - 2.4 * e.esc)   -- boiando: o topo da carapaça (pulmões) fica fora d'água
 		else
-			y = chaoPes(np.X, np.Z, e.yaw, 0.86 * e.esc, 1.0 * e.esc)
+			local yU, incU, rolU = rig.terrenoPatas(np.X, np.Z, e.yaw, 0.86 * e.esc, 1.0 * e.esc)
+			y = yU
+			e.incT, e.rolT = incU, rolU
 			if dueloAtivo then e.modo = "duelo"
 			elseif e.spd > 0.15 then e.modo = "anda"
 			else e.modo = "pasta" end
@@ -3038,19 +3105,20 @@ local function updateCreatures(dt, t)
 		e.step = e.step + dt * (e.modo == "nada" and 2.2 or e.spd * 2.2 / math.max(0.45, e.esc))
 		local yawAlvo = e.yaw
 		if dueloAtivo then yawAlvo = (k == 3) and 0 or math.pi
-		elseif e.spd > 0.15 and d.Magnitude > 0.05 then yawAlvo = math.atan2(d.X, d.Z) end
+		elseif e.spd > 0.15 and d.Magnitude > 0.05 and not e.rumo then yawAlvo = math.atan2(d.X, d.Z) end
 		e.yaw = e.yaw + ((((yawAlvo - e.yaw + math.pi) % TAU) - math.pi)) * math.min(1, dt * 2)
 		e.roll = lerp(e.roll, dueloAtivo and ((k == 3) and 0.22 or -0.22) * lunge or 0, math.min(1, dt * 8))
 		local vis = (W(e.pos) - camPos).Magnitude < 140 * S
 		setVisible(e.m, vis)
 		if vis then
-			if e.m.mesh and (W(e.pos) - camPos).Magnitude < 70 * S then rig.animarUrfa(e.m, t, e) end
-			local inc = 0
-			if e.modo ~= "nada" then
-				local fw = V(math.sin(e.yaw), 0, math.cos(e.yaw))
-				inc = -(H(e.pos.X + fw.X, e.pos.Z + fw.Z) - H(e.pos.X - fw.X, e.pos.Z - fw.Z)) / 2.5
-			end
-			pose(e.m, CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(clamp(inc, -0.35, 0.35), 0, e.roll))
+			local animado = e.m.mesh and (W(e.pos) - camPos).Magnitude < 70 * S
+			if animado then rig.animarUrfa(e.m, t, e) end
+			local nada = e.modo == "nada"
+			e.inc = lerp(e.inc or 0, nada and 0 or (e.incT or 0), math.min(1, dt * 4))
+			e.rol = lerp(e.rol or 0, nada and 0 or (e.rolT or 0), math.min(1, dt * 4))
+			local cfU = CFrame.new(W(e.pos)) * CFrame.Angles(0, e.yaw, 0) * CFrame.Angles(e.inc, 0, e.roll + e.rol)
+			if animado and not nada then rig.pernasNoChao(e.m, cfU, 1) end
+			pose(e.m, cfU)
 		end
 		-- empurrão: ninguém atravessa um Urfa
 		local off = pl.pos - (e.pos + V(0, 1.3 * e.esc, 0))
@@ -3373,7 +3441,7 @@ local function updateWorld(dt, t)
 	lightning = math.max(0, lightning - dt * 3)
 	if storm and rnd() < dt * 0.25 then
 		lightning = 1
-		task.delay(0.3 + rnd() * 1.4, function() rig.sons.trovao.PlaybackSpeed = 0.85 + rnd() * 0.3 rig.sons.trovao:Play() end)
+		task.delay(0.3 + rnd() * 1.4, function() rig.sons.trovao.PlaybackSpeed = (0.85 + rnd() * 0.3) * (rig.velSom.trovao or 1) rig.tocar("trovao") end)
 	end
 	rig.ambienteSons(dt, rainK, storm, camera.CFrame.Position.Y < 0, rig.enxameVol)
 	local under = camera.CFrame.Position.Y < 0

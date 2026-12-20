@@ -158,7 +158,7 @@ local MODELOS = {
 	-- e ficavam "metade invisíveis". Cada uma das cinco peças vira uma variação.
 	{id = 129510537494174, tipo = "rocha", separar = true},
 	-- modelos próprios, gerados por modelos/gerar_*.py e enviados pela API Open Cloud
-	{id = 132329658813849, tipo = "rafael"},
+	{id = 98794674328284, tipo = "rafael"},
 	{id = 136181930550215, tipo = "tambor"},
 	{id = 91389887040236, tipo = "gulmar"},
 	{id = 75665298984427, tipo = "chul"},

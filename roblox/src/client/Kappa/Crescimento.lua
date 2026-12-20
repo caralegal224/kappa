@@ -5,13 +5,13 @@
 -- Módulo do cliente: recebe utilidades e estado (K) e preenche a tabela rig.
 return function(K, rig)
 	local pl, V, toast, label, frame, corner = K.pl, K.V, K.toast, K.label, K.frame, K.corner
-	local ESCALA_MAX = 0.6                       -- adulto pleno: 1,6 vezes o juvenil (quase 7 m)
+	local ESCALA_MAX = 0.3                       -- adulto pleno: 1,3 vezes o juvenil (uns 5,6 m)
 	rig.ESTAGIOS = {
 		{0, "Juvenil", "mais de 4 m, quase 1 t"},
-		{0.25, "Subadulto", "uns 5 m, 1,5 t"},
-		{0.5, "Jovem adulto", "5,5 m, 2 t"},
-		{0.75, "Adulto", "6 m, 2,5 t"},
-		{1, "Colosso do Merbos", "quase 7 m, 3 t"},
+		{0.25, "Subadulto", "4,6 m"},
+		{0.5, "Jovem adulto", "4,9 m"},
+		{0.75, "Adulto", "5,3 m"},
+		{1, "Colosso do Merbos", "5,6 m, umas 2 t"},
 	}
 	local MSG = {
 		"Rafael cresceu: agora é um subadulto. A mordida alcança mais longe.",
@@ -36,7 +36,7 @@ return function(K, rig)
 	function rig.crescer(food)
 		if emSaga() or (pl.cresc or 0) >= 1 then return end
 		local antes = rig.estagio(pl.cresc)
-		local ganho = food * 0.0016 * ((pl.fome > 50) and 1 or 0.5)
+		local ganho = food * 0.0011 * ((pl.fome > 50) and 1 or 0.5)
 		pl.cresc = math.min(1, (pl.cresc or 0) + ganho)
 		local depois = rig.estagio(pl.cresc)
 		if depois > antes then toast(MSG[depois - 1] or "Rafael cresceu.", 6) end

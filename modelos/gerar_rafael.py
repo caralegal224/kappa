@@ -200,15 +200,22 @@ def cor_nadadeira(F, L):
 def sdf_cauda(P):
     d = capsule(P, T0, T0 + (0, -0.12, -1.75), 0.34, 0.04)
     for k in range(7):
+        # cada espinho nasce na superfície da cauda (antes os de trás ficavam acima dela, soltos no ar)
+        u = (0.15 + k * 0.22) / 1.75                      # fração do comprimento da cauda
+        cy, rc = T0[1] - 0.12 * u, 0.34 - 0.30 * u          # centro e raio da cauda nesse ponto
         z = T0[2] - 0.15 - k * 0.22
-        r = 0.32 - k * 0.04
-        d = smin(d, capsule(P, (0, 0.1 + r * 0.6, z), (0, 0.2 + r * 0.8, z - 0.1), 0.07, 0.01), 0.04)
+        h = 0.07 + 0.11 * (1 - k / 7)                       # espinhos menores para a ponta
+        e = 0.07 - k * 0.006
+        base = (0, cy + rc * 0.8, z)
+        d = smin(d, capsule(P, base, (0, cy + rc + h, z - 0.1), e, 0.01), 0.04)
     return d + 0.006 * rA(P * 2)
 
 
 def cor_cauda(v, n):
     c = mistura(PELE, OLIVA, 0.4 + 0.4 * rB(v))
-    return np.where((v[:, 1] > 0.18)[:, None], mistura(c, ESPINHO, 0.5), c)
+    u = np.clip((T0[2] - v[:, 2]) / 1.75, 0, 1)
+    sup = T0[1] - 0.12 * u + (0.34 - 0.30 * u) * 0.95          # acima disto, só os espinhos
+    return np.where((v[:, 1] > sup)[:, None], mistura(c, ESPINHO, 0.5), c)
 
 
 def main():
