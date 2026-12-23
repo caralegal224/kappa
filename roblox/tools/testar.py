@@ -29,7 +29,7 @@ LOJA = ["taboa", "junco", "lenhosa", "cipo", "carcaca", "folha", "rocha", "arvor
 CRIATURAS = {"rafael": ["RAFAEL_CENTROS"], "tambor": ["TAMBOR_CENTROS"], "gulmar": ["GULMAR_CENTROS"],
              "chul": ["CHUL_CENTROS"], "threll": ["THRELL_C"], "broad": ["BROAD_C"], "urfa": ["URFA_C"],
              "asa": ["ASA_C"], "cupula": ["CUPULA_C"], "nohu": ["NOHU_M", "NOHU_F"], "mariposa": ["MARIPOSA_C"],
-             "glorm": ["GLORM_C"], "lagarta": ["LAGARTA_C"]}
+             "glorm": ["GLORM_C"], "lagarta": ["LAGARTA_C"], "monarca": ["MONARCA_C"]}
 
 
 def longa(s):
@@ -189,6 +189,7 @@ do
 	-- Episódio I: a tartaruga ancestral é pequena; na margem, a Grande Revoada e a Explosão Verde
 	saga.iniciar(capDe("A explosão")) SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(2, 1 / 20)
 	assert(K.rig.tam() < 0.4 and #K.rig.epI.ancestrais > 0, "Episódio I: sem a tartaruga pequena ou sem as ancestrais")
+	assert(K.rig.semeadura and K.rig.eraChave == 1, "Episódio I: o mundo não voltou à semeadura")
 	relatorio("saga: A explosão (ancestrais nadando)")
 	saga.iniciar(capDe("A Grande Revoada")) SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(1, 1 / 20)
 	local fimR = false
@@ -201,6 +202,8 @@ do
 	relatorio("saga: A Grande Revoada concluída")
 	SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(1, 1 / 20)
 	assert(K.rig.tam() == 1 and #K.rig.epI.ancestrais == 0, "o Episódio II não voltou ao Rafael juvenil")
+	SIM.rodar(0.5, 1 / 20)
+	assert(not K.rig.semeadura, "o Episódio II continuou na semeadura")
 	SIM.clicar("Tela inicial") SIM.rodar(0.5)
 end
 if SIM.clicar("Modo observador") then SIM.rodar(10, 1 / 20) relatorio("modo observador") SIM.clicar("Voltar a ser Rafael") SIM.rodar(3, 1 / 20) relatorio("de volta ao Rafael") end

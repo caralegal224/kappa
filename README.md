@@ -28,6 +28,13 @@ O mesmo protótipo existe em duas versões, para comparar qual segue adiante:
   Em terreno inclinado o corpo acompanha parte da inclinação e cada perna dobra ou estica para a pata
   alcançar o chão (`rig.rumar`, `rig.terrenoPatas` e `rig.pernasNoChao` em `Criaturas.lua`).
 - **Borboletas** planam até o casco do Nohu, erguem as asas ao pousar e decolam batendo as asas.
+- **O mapa** vai além do trecho do rio: planícies dos dois lados até paredões de pedra; rio acima, a garganta
+  por onde o Merbos chega; rio abaixo, o estuário com praia e o mar raso, cuja água salgada fere as
+  tartarugas (elas ainda não toleram o mar). A terra firme tem capim (com manchas de capim que balança),
+  touceiras de taboas e caniços, pedras, cogumelos, almofadas de musgo, palha seca e poças
+  (`Kappa/Povoar.lua`), desenhados só perto da câmera.
+- **Botões com ícones** próprios (mordida, subir, descer, foto, caderno, pausa; `icones/gerar_icones.py`);
+  se uma imagem não carregar, o botão fica com o texto.
 
 ## Modo Saga (Episódios I, II, III, VI e VII)
 
@@ -38,7 +45,11 @@ são ajustados para a numeração nova).
 
 Episódio I, Bem-Vindo(a) a Kappa: um panorama, não a história do Rafael. Você é uma **tartaruga-aligátor
 ancestral** (~1,3 m: o mesmo molde do Rafael, bem menor) num mundo sem predadores: nada a fere e as
-Tambor-mordedoras a ignoram. Cada capítulo é um salto no tempo (`Kappa/EpisodioI.lua`):
+Tambor-mordedoras a ignoram. No mundo só aparece o que veio na semeadura (Triops, taboas, caniços, aguapés e
+ninfeias); as espécies posteriores (Tambores, Urfas, Glorms, Gulmares, Nohus, Chulnogroth, Soberanas,
+Jacintos, taboas lenhosas...) somem, e os Triops blindados (Cúpula, Broadthrell) só aparecem a partir do
+capítulo 3. Na Grande Revoada sobem monarcas de verdade, em seis cores (`gerar_monarcas.py`).
+Cada capítulo é um salto no tempo (`Kappa/EpisodioI.lua`):
 1. **A chegada**: a semeadura; os Triops nem sabem fugir. Comer 3 Triops.
 2. **A explosão**: a população explodiu (outras tartarugas-aligátor nadam em volta) e a comida acabou.
    Subir o rio até um cardume e comer 2 Triops. O fim conta a primeira radiação.

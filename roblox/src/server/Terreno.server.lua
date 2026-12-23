@@ -26,7 +26,8 @@ local function noise(x, z)
 end
 local function cxAt(z) return 60 * math.sin(z / 130) + 18 * math.sin(z / 47 + 1) end   -- o Merbos: curvas largas
 local function hwAt(z) return 34 + 10 * math.sin(z / 80 + 2) + 4 * math.sin(z / 23) end   -- 50 a 95 m de largura
-local function H(x, z)
+local H
+local function H0(x, z)
 	local d, w = math.abs(x - cxAt(z)), hwAt(z)
 	local n = noise(x * 0.07, z * 0.07) * 0.9 + noise(x * 0.23, z * 0.23) * 0.35
 	if d < w then
@@ -37,13 +38,29 @@ local function H(x, z)
 	end
 	return -0.35 + math.min(3.2, (d - w) * 0.42) + n * (0.6 + math.min(1, (d - w) * 0.05))
 end
+-- o mapa além do trecho do rio: rio abaixo, o estuário e o mar raso (de água salgada, que as tartarugas
+-- ainda não toleram); nas laterais e rio acima, o chão sobe até os paredões de pedra
+local Z_MAR = 470
+H = function(x, z)
+	local h = H0(x, z)
+	local ax = math.abs(x)
+	if ax > 215 then h = h + (ax - 215) * 0.35 end
+	if z < -505 then h = h + (-505 - z) * 0.35 * math.min(1, math.abs(x - cxAt(z)) / (hwAt(z) + 6)) end
+	if z > Z_MAR then
+		local f = math.min(1, (z - Z_MAR) / 75)
+		f = f * f * (3 - 2 * f)
+		local n = noise(x * 0.05, z * 0.05)
+		h = h + (-4.2 + n * 0.5 - h) * f
+	end
+	return h
+end
 
 local function gerar()
 -- ---------------------------------------------------------------- terreno
 local terrain = workspace.Terrain
 terrain:Clear()
-local VX0, VX1 = -600, 600
-local VZ0, VZ1 = -1356, 1356
+local VX0, VX1 = -780, 780      -- ±260 m (o mapa cresceu: planícies, paredões e o mar)
+local VZ0, VZ1 = -1656, 1740    -- de -552 m (rio acima, a garganta) a +580 m (o mar)
 local VY0, NY = -28, 11
 local NZ = (VZ1 - VZ0) / 4
 local CHUNK = 25
@@ -66,7 +83,12 @@ for cx0 = VX0, VX1 - 4, CHUNK * 4 do
 				local occ = math.clamp((h - y0) / 4, 0, 1)
 				local mat, o = Enum.Material.Air, 0
 				local ground = Enum.Material.Mud
-				if h > 0.6 * S then ground = Enum.Material.LeafyGrass elseif h > -0.2 * S then ground = Enum.Material.Ground end
+				if h > 0.6 * S then
+					-- manchas de capim (o material Grass tem folhinhas que balançam) entre a vegetação rasteira
+					ground = (noise(xm * 0.045 + 7, zm * 0.045) > -0.05) and Enum.Material.Grass or Enum.Material.LeafyGrass
+				elseif h > -0.2 * S then ground = Enum.Material.Ground end
+				if zm > Z_MAR - 15 and h > -1.6 * S and h < 1.2 * S then ground = Enum.Material.Sand end   -- a praia do estuário
+				if math.abs(xm) > 228 or zm < -520 then ground = Enum.Material.Slate end                  -- o pé dos paredões
 				if y1 <= 0 then
 					-- voxel totalmente submerso: sem frestas de ar entre o leito e a água
 					if occ >= 0.5 then mat, o = ground, 1 else mat, o = Enum.Material.Water, 1 end
@@ -131,8 +153,51 @@ local function cone(pos, r, h, color)
 		p.Parent = workspace
 	end
 end
-cone(Vector3.new(-270, -10, 1000), 200, 280, Color3.fromRGB(60, 58, 58))
-cone(Vector3.new(200, -10, 900), 140, 170, Color3.fromRGB(72, 68, 67))
+cone(Vector3.new(-900, -10, -2900), 260, 320, Color3.fromRGB(60, 58, 58))   -- rio acima, além dos paredões
+cone(Vector3.new(800, -10, -2600), 170, 200, Color3.fromRGB(72, 68, 67))
+
+-- paredões de pedra: nas duas laterais e rio acima (com a garganta por onde o rio chega); o mapa acaba
+-- num lugar de verdade, não numa parede invisível
+local pedras = Instance.new("Folder")
+pedras.Name = "Paredoes"
+pedras.Parent = workspace
+local rng = Random.new(77)
+local function bloco(cx, cz, larg, alt, prof, giro)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CastShadow = true, true, false
+	p.Material = (rng:NextNumber() < 0.5) and Enum.Material.Slate or Enum.Material.Basalt
+	local c = rng:NextInteger(58, 84)
+	p.Color = Color3.fromRGB(c, c - 4, c - 10)
+	p.Size = Vector3.new(larg, alt, prof) * S
+	local base = H(cx, cz) - 2
+	p.CFrame = CFrame.new(cx * S, (base + alt / 2) * S, cz * S) * CFrame.Angles(rng:NextNumber(-0.08, 0.08), giro, rng:NextNumber(-0.1, 0.1))
+	p.Parent = pedras
+	-- um degrau mais baixo na frente, para o paredão não ser uma caixa lisa
+	local q = p:Clone()
+	q.Size = Vector3.new(larg * 0.7, alt * rng:NextNumber(0.35, 0.6), prof * 0.8) * S
+	q.CFrame = p.CFrame * CFrame.new(0, -(alt - q.Size.Y / S) / 2 * S, -prof * 0.35 * S) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
+	q.Parent = pedras
+end
+for z = -548, 520, 15 do
+	local alt = (z > 440) and math.max(8, 40 - (z - 440) * 0.4) or rng:NextNumber(28, 52)
+	bloco(-262 + rng:NextNumber(-3, 3), z + rng:NextNumber(-3, 3), 22, alt, 20, rng:NextNumber(-0.3, 0.3))
+	bloco(262 + rng:NextNumber(-3, 3), z + rng:NextNumber(-3, 3), 22, alt * rng:NextNumber(0.8, 1.1), 20, rng:NextNumber(-0.3, 0.3))
+end
+local cg = 60 * math.sin(-552 / 130) + 18 * math.sin(-552 / 47 + 1)   -- o centro do rio na garganta
+for x = -262, 262, 15 do
+	local naGarganta = math.abs(x - cg) < 26
+	bloco(x + rng:NextNumber(-3, 3), -560 + rng:NextNumber(-3, 3), 20, naGarganta and rng:NextNumber(10, 16) or rng:NextNumber(32, 56), 22, rng:NextNumber(-0.3, 0.3))
+end
+-- o mar aberto até o horizonte, além do fim do terreno
+local mar = Instance.new("Part")
+mar.Anchored, mar.CanCollide, mar.CastShadow = true, false, false
+mar.Material = Enum.Material.SmoothPlastic
+mar.Color = Color3.fromRGB(52, 86, 82)
+mar.Transparency = 0.15
+mar.Size = Vector3.new(4000, 1, 3000)
+mar.CFrame = CFrame.new(0, -0.6, 1740 + 1500)
+mar.Name = "MarAberto"
+mar.Parent = workspace
 
 end
 
@@ -174,6 +239,7 @@ local MODELOS = {
 	{id = 108916333070025, tipo = "blundrith"},
 	{id = 129559429487596, tipo = "glorm"},
 	{id = 138380309383460, tipo = "lagarta"},
+	{id = 111001297746679, tipo = "monarca"}, -- as monarcas da Grande Revoada (modelos/gerar_monarcas.py)
 	{id = 133758280010516, tipo = "carcaca"}, -- três carcaças esculpidas (modelos/gerar_carcacas.py)
 	{id = 15524357856, tipo = "lirio_loja"}, -- "Lily" (Creator Store), flutuando perto das margens
 	{id = 14557012510, tipo = "grama_alta"}, -- "Tall grass" (Creator Store): capim alto, junto com o 3118703356

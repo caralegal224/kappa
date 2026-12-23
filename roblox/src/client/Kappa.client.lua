@@ -59,7 +59,8 @@ local function noise(x, z)
 end
 local function cxAt(z) return 60 * math.sin(z / 130) + 18 * math.sin(z / 47 + 1) end   -- o Merbos: curvas largas
 local function hwAt(z) return 34 + 10 * math.sin(z / 80 + 2) + 4 * math.sin(z / 23) end   -- 50 a 95 m de largura
-local function H(x, z)
+local H
+local function H0(x, z)
 	local d, w = math.abs(x - cxAt(z)), hwAt(z)
 	local n = noise(x * 0.07, z * 0.07) * 0.9 + noise(x * 0.23, z * 0.23) * 0.35
 	if d < w then
@@ -70,7 +71,25 @@ local function H(x, z)
 	end
 	return -0.35 + math.min(3.2, (d - w) * 0.42) + n * (0.6 + math.min(1, (d - w) * 0.05))
 end
-local ZMIN, ZMAX, XMIN, XMAX = -450, 450, -200, 200
+-- o mapa além do trecho do rio: rio abaixo, o estuário e o mar raso (de água salgada, que as tartarugas
+-- ainda não toleram); nas laterais e rio acima, o chão sobe até os paredões de pedra
+local Z_MAR = 470
+H = function(x, z)
+	local h = H0(x, z)
+	local ax = math.abs(x)
+	if ax > 215 then h = h + (ax - 215) * 0.35 end
+	if z < -505 then h = h + (-505 - z) * 0.35 * math.min(1, math.abs(x - cxAt(z)) / (hwAt(z) + 6)) end
+	if z > Z_MAR then
+		local f = math.min(1, (z - Z_MAR) / 75)
+		f = f * f * (3 - 2 * f)
+		local n = noise(x * 0.05, z * 0.05)
+		h = h + (-4.2 + n * 0.5 - h) * f
+	end
+	return h
+end
+local ZMIN, ZMAX, XMIN, XMAX = -450, 450, -200, 200   -- o trecho do rio onde vivem os bichos
+-- até onde se pode ir: as planícies, o pé dos paredões e o mar (rio abaixo)
+rig.LIM, rig.Z_MAR = {x0 = -246, x1 = 246, z0 = -538, z1 = 565}, Z_MAR
 local function V(x, y, z) return Vector3.new(x, y, z) end
 local function W(v) return v * S end -- metros -> studs
 -- chão de verdade: o terreno de voxels do Roblox arredonda a função H; um raio para baixo acha a
@@ -98,10 +117,11 @@ end
 -- barram ninguém; e cada obstáculo tem um topo, para o observador poder passar por cima
 local obst = {}
 -- topo (opcional): altura do alto do obstáculo; quem passa por cima dele (nadando) não é barrado
-local function addObst(x, z, r, topo)
+-- posterior: obstáculo de uma planta que ainda não existe na semeadura (Episódio I): não barra ninguém
+local function addObst(x, z, r, topo, posterior)
 	local k = math.floor(x / 4) .. "," .. math.floor(z / 4)
 	obst[k] = obst[k] or {}
-	table.insert(obst[k], {x, z, r, topo})
+	table.insert(obst[k], {x, z, r, topo, posterior})
 end
 local function sairObst(pos, r)
 	local cx, cz = math.floor(pos.X / 4), math.floor(pos.Z / 4)
@@ -113,7 +133,7 @@ local function sairObst(pos, r)
 					local dx, dz = pos.X - o[1], pos.Z - o[2]
 					local d = math.sqrt(dx * dx + dz * dz)
 					local m = o[3] + r
-					if d < m and d > 1e-3 and (not o[4] or pos.Y < o[4]) then pos = Vector3.new(o[1] + dx / d * m, pos.Y, o[2] + dz / d * m) end
+					if d < m and d > 1e-3 and (not o[4] or pos.Y < o[4]) and not (o[5] and rig.semeadura) then pos = Vector3.new(o[1] + dx / d * m, pos.Y, o[2] + dz / d * m) end
 				end
 			end
 		end
@@ -184,6 +204,7 @@ local function setAnim(mdl, idx, rot)
 	mdl.offs[idx] = a.pivot * rot * a.loc
 end
 local function setVisible(mdl, on)
+	if mdl.eraOculto then on = false end   -- Episódio I: espécies que ainda não existem
 	if mdl.visible == on then return end
 	mdl.visible = on
 	if on then mdl.model.Parent = world else mdl.model.Parent = nil end
@@ -236,10 +257,11 @@ function rig.cullDecor()
 	for _, b in pairs(rig.decor.blocos) do
 		local d = (b.c - c2).Magnitude / S
 		local on = d < (b.on and 140 or 125)   -- folga, para não piscar na borda
-		if on ~= b.on then
-			b.on = on
+		if on ~= b.on or b.era ~= rig.semeadura then
+			b.on, b.era = on, rig.semeadura
 			for _, o in ipairs(b.itens) do
-				if o.Parent ~= nil or on then pcall(function() o.Parent = on and plantFolder or nil end) end
+				local ver = on and not (rig.semeadura and o:GetAttribute("posterior"))
+				if (o.Parent ~= nil) ~= ver then pcall(function() o.Parent = ver and plantFolder or nil end) end
 			end
 		end
 	end
@@ -286,6 +308,8 @@ function rig.juncoPrimitivo(sp)
 	staticPart("cyl", V(1.1, 0.44, 0.44), Color3.fromRGB(90, 58, 32), base * CFrame.new(0, (sp.tall - 0.2) * S, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Fabric)
 end
 -- coloca uma cópia do modelo com a base no chão e a altura pedida (em metros)
+-- marca um modelo do cenário como de uma era posterior (some no Episódio I, na semeadura)
+function rig.marcarPosterior(ok, m) if ok and m and m.SetAttribute then m:SetAttribute("posterior", true) end return ok, m end
 function rig.plantarModelo(template, x, groundY, z, alturaM, yaw, lean)
 	local m = template:Clone()
 	local _, size = m:GetBoundingBox()
@@ -391,8 +415,8 @@ task.spawn(function()
 				local x, z = lugarEmTerra(bq[1], bq[2], bq[3], bq[4])
 				if x then
 					local g, alt = math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.05, R(7.5, 12.5)
-					addObst(x, z, 0.6, g + alt * 0.92)   -- o caule lenhoso barra; por cima da espiga, passa-se
-					pcall(rig.plantarModelo, L[math.floor(rnd() * #L) + 1], x, g, z, alt, R(0, TAU), R(-0.05, 0.05))
+					addObst(x, z, 0.6, g + alt * 0.92, true)   -- o caule lenhoso barra; por cima da espiga, passa-se
+					rig.marcarPosterior(pcall(rig.plantarModelo, L[math.floor(rnd() * #L) + 1], x, g, z, alt, R(0, TAU), R(-0.05, 0.05)))
 				end
 				if k % 5 == 0 then task.wait() end
 			end
@@ -405,8 +429,8 @@ task.spawn(function()
 				if denso then x, z = lugarEmTerra(180, 380, 8, 40) else x, z = lugarEmTerra(ZMIN + 8, ZMAX - 8, 10, 45) end
 				if x then
 					local g, alt = math.min(H(x, z), H(x + 0.8, z), H(x - 0.8, z), H(x, z + 0.8), H(x, z - 0.8)) - 0.1, R(7, 12.5)
-					addObst(x, z, 0.55, g + alt * 0.7)   -- o tronco barra até a copa
-					pcall(rig.plantarModelo, soltas[math.floor(rnd() * #soltas) + 1], x, g, z, alt, R(0, TAU), R(-0.06, 0.06))
+					addObst(x, z, 0.55, g + alt * 0.7, true)   -- o tronco barra até a copa
+					rig.marcarPosterior(pcall(rig.plantarModelo, soltas[math.floor(rnd() * #soltas) + 1], x, g, z, alt, R(0, TAU), R(-0.06, 0.06)))
 				end
 				if k % 5 == 0 then task.wait() end
 			end
@@ -415,7 +439,7 @@ task.spawn(function()
 			local x, z = lugarEmTerra(90, 435, 15, 50)
 			if x then
 				pcall(function()
-					local m = manchas[(k - 1) % #manchas + 1]:Clone()
+					local m = manchas[(k - 1) % #manchas + 1]:Clone() m:SetAttribute("posterior", true)
 					local _, sz = m:GetBoundingBox()
 					m:ScaleTo(m:GetScale() * (30 * S) / math.max(sz.X, sz.Z))
 					m:PivotTo(CFrame.new(x * S, H(x, z) * S, z * S) * CFrame.Angles(0, R(0, TAU), 0))
@@ -751,7 +775,7 @@ do
 				plantFolder = pasta0
 				jac.ent = {sp = "jacinto", pos = V(x, 2, z), fixed = true, alive = true}
 				fixedEnts[#fixedEnts + 1] = jac.ent
-				addObst(x, z, 0.8, 3.2)
+				addObst(x, z, 0.8, 3.2, true)
 				if jac.colonia then
 					for i = 1, 8 do
 						local a, h = R(0, TAU), R(0.5, 1.5)
@@ -846,6 +870,27 @@ end
 local chul = {sp = "chul", m = rig.makeChul(), z = -60, dir = 1, alive = true, pos = V(0, 0, 0), clearT = 0, headPos = V(0, 0, 0)}
 ents[#ents + 1] = chul
 for _, f in ipairs(fixedEnts) do f.alive = true f.fixed = true ents[#ents + 1] = f end
+-- Episódio I: o que já existe na semeadura. Tartaruga-aligátor, Triops (os Thrells, pequenos) e, depois que
+-- os Triops se blindam, a Cúpula-do-lodo e o Broadthrell; plantas: só taboas, juncos, aguapés e ninfeias.
+rig.DA_SEMEADURA = {threll = true, lirio = true}
+rig.TRIOPS_BLINDADOS = {cupula = true, broad = true}
+function rig.aplicarEra()
+	local sem, triops = rig.semeadura, rig.eraChave == 2
+	for _, e in ipairs(ents) do
+		local oculto = sem and not rig.DA_SEMEADURA[e.sp] and not (triops and rig.TRIOPS_BLINDADOS[e.sp])
+		if e.m then
+			e.m.eraOculto = oculto or nil
+			if oculto then setVisible(e.m, false) end
+		end
+		e.eraOculto = oculto or nil
+	end
+	for _, l in ipairs(rig.lagartas or {}) do
+		if l.m then l.m.eraOculto = sem or nil if sem then setVisible(l.m, false) end end
+	end
+	for _, j in ipairs(jacintos) do if j.prov and j.prov.Parent ~= nil or (j.prov and not sem) then pcall(function() j.prov.Parent = (not sem) and world or nil end) end end
+	if sobFolder.Parent ~= nil or not sem then pcall(function() sobFolder.Parent = (not sem) and world or nil end) end
+	rig.cullDecor()
+end
 local carcasses = {}
 for k = 1, 24 do
 	local p = waterPoint(0.6, -3)
@@ -1000,7 +1045,7 @@ task.spawn(function()
 						local cp = camera.CFrame.Position / S
 						for _, q in ipairs(modelos) do
 							local dx, dz = q[2].X - cp.X, q[2].Z - cp.Z
-							local perto = dx * dx + dz * dz < 120 * 120
+							local perto = dx * dx + dz * dz < 120 * 120 and not rig.semeadura
 							if (q[1].Parent ~= nil) ~= perto then q[1].Parent = perto and world or nil end
 						end
 						task.wait(1)
@@ -1042,7 +1087,7 @@ task.spawn(function()
 						local cp = camera.CFrame.Position / S
 						for _, q in ipairs(modelos) do
 							local dx, dz = q[2].x - cp.X, q[2].z - cp.Z
-							local perto = dx * dx + dz * dz < 110 * 110
+							local perto = dx * dx + dz * dz < 110 * 110 and not rig.semeadura
 							if (q[1].Parent ~= nil) ~= perto then q[1].Parent = perto and world or nil end
 						end
 						task.wait(1)
@@ -1092,7 +1137,14 @@ task.spawn(function()
 				end
 				RunService.Heartbeat:Connect(function()
 					local tt0 = os.clock()
-					for _, b in ipairs(voos) do rig.voarBorboleta(b, tt0) end
+					for _, b in ipairs(voos) do
+						if rig.semeadura then   -- Episódio I: só as monarcas da semeadura (as Chelonoriptera vêm depois)
+							if b.m.Parent then b.m.Parent = nil end
+						else
+							if not b.m.Parent then b.m.Parent = world end
+							rig.voarBorboleta(b, tt0)
+						end
+					end
 				end)
 			end)
 		end
@@ -1453,6 +1505,46 @@ local bBite = corner(button(hud, "Morder", UDim2.fromOffset(88, 88), UDim2.new(1
 local bUp = corner(button(hud, "Subir", UDim2.fromOffset(64, 64), UDim2.new(1, -184, 1, -170)), 32)
 local bDown = corner(button(hud, "Descer", UDim2.fromOffset(64, 64), UDim2.new(1, -184, 1, -96)), 32)
 local bPhoto = corner(button(hud, "Foto", UDim2.fromOffset(64, 64), UDim2.new(1, -92, 1, -236)), 32)
+-- ícones próprios (icones/gerar_icones.py) no lugar do texto dos botões; se a imagem não carregar,
+-- o botão continua com o texto
+rig.ICONES = {mordida = 136979958861734, subir = 119038078907908, descer = 129281612552447, foto = 112511685600565,
+	caderno = 119835729970289, pausa = 88170139005675}
+function rig.iconar(btn, nome, manterTexto)
+	local img = Instance.new("ImageLabel")
+	img.Name = "Icone"
+	img.BackgroundTransparency = 1
+	img.Image = "rbxassetid://" .. rig.ICONES[nome]
+	img.ScaleType = Enum.ScaleType.Fit
+	img.ImageTransparency = 1
+	if manterTexto then
+		img.Size = UDim2.new(0, 30, 0, 30)
+		img.Position = UDim2.new(0, 8, 0.5, -15)
+	else
+		img.Size = UDim2.fromScale(0.62, 0.62)
+		img.Position = UDim2.fromScale(0.19, 0.19)
+	end
+	img.Parent = btn
+	task.spawn(function()
+		local ok = false
+		pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync({img}, function(_, estado) ok = estado == Enum.AssetFetchStatus.Success end)
+		end)
+		if not ok then task.wait(3) ok = img.IsLoaded end
+		if ok then
+			img.ImageTransparency = 0
+			if manterTexto then btn.TextXAlignment = Enum.TextXAlignment.Right btn.Text = btn.Text .. "  " else btn.Text = "" end
+			btn:SetAttribute("icone", true)
+		else
+			img:Destroy()
+		end
+	end)
+end
+rig.iconar(bBite, "mordida")
+rig.iconar(bUp, "subir")
+rig.iconar(bDown, "descer")
+rig.iconar(bPhoto, "foto")
+rig.iconar(bMenu, "pausa")
+rig.iconar(bCad, "caderno", true)
 local obsTag = corner(frame(hud, UDim2.fromOffset(230, 58), UDim2.fromOffset(10, 10)))
 local obsTagL = label(obsTag, "Modo observador\nSem fome, sem frio, sem perigo.", UDim2.new(1, -16, 1, 0), UDim2.fromOffset(8, 0), Enum.Font.SourceSansBold, 16)
 obsTagL.TextXAlignment = Enum.TextXAlignment.Left
@@ -1570,7 +1662,7 @@ local function once(key, msg, secs) if seen[key] then return end seen[key] = tru
 local function cadN()
 	local n = 0
 	for _, e in ipairs(ESP) do if caderno[e.id] then n = n + 1 end end
-	bCad.Text = "Caderno " .. n .. "/" .. #ESP
+	bCad.Text = bCad:GetAttribute("icone") and (n .. "/" .. #ESP .. "  ") or ("Caderno " .. n .. "/" .. #ESP)
 	return n
 end
 local function renderCad()
@@ -1838,7 +1930,7 @@ local function updateObs(dt)
 	if mv.Magnitude > 1 then mv = mv.Unit end
 	local sp = (obs.pos.Y > 2) and 11 or 7
 	local p = obs.pos + mv * sp * dt
-	local x, z = clamp(p.X, XMIN + 2, XMAX - 2), clamp(p.Z, ZMIN + 2, ZMAX - 2)
+	local x, z = clamp(p.X, rig.LIM.x0, rig.LIM.x1), clamp(p.Z, rig.LIM.z0, rig.LIM.z1)
 	local y = clamp(p.Y + (up - down) * 4.5 * dt, math.max(H(x, z), chao(x, z)) + 1.1, 45)
 	obs.pos = rig.colisoesObservador(V(x, y, z), 0.6)
 	x, y, z = obs.pos.X, obs.pos.Y, obs.pos.Z
@@ -1889,7 +1981,7 @@ local function startGame(continuar)
 	setFase(1)
 	local r = (continuar == true) and savedRun or nil
 	if r then
-		pl.pos = V(clamp(r.x or 0, XMIN + 3, XMAX - 3), r.y or -1.6, clamp(r.z or -330, ZMIN + 3, ZMAX - 3))
+		pl.pos = V(clamp(r.x or 0, rig.LIM.x0, rig.LIM.x1), r.y or -1.6, clamp(r.z or -330, rig.LIM.z0, rig.LIM.z1))
 		pl.yaw = r.yaw or 0
 		pl.vida, pl.fome, pl.ar, pl.calor, pl.poison = r.vida or 100, r.fome or 85, r.ar or 100, r.calor or 70, r.poison or 0
 		if pl.vida < 10 then pl.vida = 10 end
@@ -1993,6 +2085,14 @@ rig.saga = require(script:WaitForChild("Saga"))({V = V, S = S, W = W, R = R, cla
 	rig = rig, enfeitarLabirinto = function(p) rig.enfeitarLabirinto(p) end, pedraLisa = function(p) rig.pedraLisa(p) end})
 require(script:WaitForChild("Crescimento"))({pl = pl, V = V, toast = toast, label = label, frame = frame, corner = corner,
 	meters = meters, status = status}, rig)
+require(script:WaitForChild("Povoar"))({V = V, S = S, W = W, R = R, TAU = TAU, H = H, chao = chao, cxAt = cxAt, hwAt = hwAt,
+	plantFolder = plantFolder}, rig)
+task.spawn(function()   -- a terra firme ganha capim, taboas, pedras, cogumelos, musgo... depois dos modelos
+	while not (workspace:GetAttribute("TerrenoPronto") and workspace:GetAttribute("ModelosProntos")) do task.wait(1) end
+	local pasta = game:GetService("ReplicatedStorage"):WaitForChild("ModelosKappa", 30)
+	task.wait(4)
+	if pasta then local okP, errP = pcall(rig.povoarTerra, pasta) if not okP then warn(errP) end end
+end)
 require(script:WaitForChild("EpisodioI"))({V = V, S = S, W = W, R = R, TAU = TAU, clamp = clamp, H = H, chao = chao,
 	pose = pose, setAnim = setAnim, world = world}, rig)
 rig.ajustarCamera = function() if state == "jogo" and not obs.on then setCameraNormal() end end
@@ -2290,8 +2390,8 @@ local function updatePlayer(dt)
 	local gT = rig.tam()
 	local sp = ((pl.mode == "agua") and 6.2 * cold * weak or 1.3 * weak) * (1 + 0.2 * (gT - 1))
 	local f = fwdVec()
-	local nx = clamp(pl.pos.X + f.X * mag * sp * dt, XMIN + 3, XMAX - 3)
-	local nz = clamp(pl.pos.Z + f.Z * mag * sp * dt, ZMIN + 3, ZMAX - 3)
+	local nx = clamp(pl.pos.X + f.X * mag * sp * dt, rig.LIM.x0, rig.LIM.x1)
+	local nz = clamp(pl.pos.Z + f.Z * mag * sp * dt, rig.LIM.z0, rig.LIM.z1)
 	if FASES[fase].id == "furacao" and pl.mode == "agua" and pl.pos.Y > -3 then nz = math.min(ZMAX - 3, nz + dt * 2.2) end
 	local ny = pl.pos.Y
 	do
@@ -2334,11 +2434,19 @@ local function updatePlayer(dt)
 		pl.calor = math.max(0, pl.calor - dt * 0.75)
 	end
 	local dmg, why = 0, nil
-	if pl.ar <= 0 then dmg = dmg + 7 why = "Afogou-se sob o tapete. Não seria a primeira vez que uma floração afogaria um viajante desavisado." end
+	-- o mar: as tartarugas ainda só toleram água doce ou salobra; quanto mais longe no sal, mais dói
+	local sal = (pl.mode == "agua") and clamp((pl.pos.Z - (Z_MAR + 25)) / 50, 0, 1) or 0
+	pl.sal = sal
+	if sal > 0 then
+		dmg = dmg + 2 + 6 * sal
+		why = "A água salgada. As tartarugas de Kappa ainda não toleram o mar: ele pertence aos Triops."
+		once("mar", "Água salgada! O sal queima: as tartarugas só toleram água doce ou salobra. Volte para o rio.", 6)
+	end
+	if pl.ar <= 0 then dmg = dmg + 7 why = why or "Afogou-se sob o tapete. Não seria a primeira vez que uma floração afogaria um viajante desavisado." end
 	if pl.fome <= 0 then dmg = dmg + 1.5 why = why or "Morreu de fome. No calor de Kappa, o metabolismo acelerado exige comer com frequência." end
 	if pl.poison > 0 then pl.poison = pl.poison - dt dmg = dmg + 2 why = why or "O veneno do túmulo verde foi mais forte." end
 	if dmg > 0 then
-		pl.vida = pl.vida - dmg * dt * ((pl.ar <= 0 or pl.fome <= 0) and 1 or rig.defesa())
+		pl.vida = pl.vida - dmg * dt * ((pl.ar <= 0 or pl.fome <= 0 or pl.sal > 0) and 1 or rig.defesa())
 		pl.hurtT = math.max(pl.hurtT, 0.3)
 	elseif pl.fome > 45 then
 		pl.vida = math.min(100, pl.vida + dt * 1.2)
@@ -2380,6 +2488,7 @@ end
 function rig.atualizarGlorms(dt, t, flor)
 	local camP = camera.CFrame.Position
 	for _, e in ipairs(rig.glorms) do
+		if e.m and e.m.eraOculto then continue end   -- Episódio I: ainda não existe
 		e.t = e.t - dt
 		e.cool = math.max(0, e.cool - dt)
 		local alvo, vel = nil, 0.7
@@ -2508,6 +2617,7 @@ end
 function rig.desviar(pos, r, limH)
 	local p = rig.contornaChul(pos, r)
 	for _, e in ipairs(nohus) do
+		if e.m and e.m.eraOculto then continue end   -- Episódio I: ainda não existe
 		if e.macho and e.cf then p = rig.colideNohu(e, p, r) end
 	end
 	if limH and H(p.X, p.Z) > limH and H(p.X, p.Z) > H(pos.X, pos.Z) then return pos end
@@ -2752,7 +2862,7 @@ local function updateCreatures(dt, t)
 			pose(c.m, CFrame.new(W(c.pos + V(0, desce, 0))) * CFrame.Angles(0, c.yaw, 0))
 		end
 	end
-	local verCarc = flor and faseT > 25
+	local verCarc = flor and faseT > 25 and not rig.semeadura
 	for _, cc in ipairs(carcasses) do
 		if cc.modelo then
 			if cc.vis ~= verCarc then cc.vis = verCarc cc.modelo.Parent = verCarc and world or nil end
@@ -2762,6 +2872,7 @@ local function updateCreatures(dt, t)
 		end
 	end
 	for _, gm in ipairs(gulmars) do
+		if gm.m and gm.m.eraOculto then continue end   -- Episódio I: ainda não existe
 		for _, k in ipairs(gm.kids) do
 			if not k.alive then
 				k.respawn = k.respawn - dt
@@ -2832,6 +2943,7 @@ local function updateCreatures(dt, t)
 		end
 	end
 	for _, tb in ipairs(tambores) do
+		if tb.m and tb.m.eraOculto then continue end   -- Episódio I: ainda não existe
 		tb.cool = math.max(0, tb.cool - dt)
 		tb.flee = math.max(0, tb.flee - dt)
 		local dp = (tb.pos - pl.pos).Magnitude
@@ -2912,6 +3024,7 @@ local function updateCreatures(dt, t)
 	end
 	local storm = F == "furacao"
 	for _, a in ipairs(asas) do
+		if a.m and a.m.eraOculto then continue end   -- Episódio I: ainda não existe
 		a.alive = not storm
 		setVisible(a.m, not storm)
 		a.ph = a.ph + dt * a.sp2
@@ -3000,7 +3113,7 @@ local function updateCreatures(dt, t)
 	if chul.chamadoT <= 0 then
 		chul.chamadoT = R(35, 70)
 		local cab = chul.m.parts[(chul.m.seg and chul.m.seg[4]) or 1]
-		rig.somEm("chul", cab, 1, 0.9 + rnd() * 0.2)
+		if not rig.semeadura then rig.somEm("chul", cab, 1, 0.9 + rnd() * 0.2) end
 		if (chul.pos - pl.pos).Magnitude < 60 then once("chul_chamado", "Um gemido grave atravessa a água: a Chulnogroth chamando.", 5) end
 	end
 	chul.mergT = (chul.mergT or R(30, 60)) - dt
@@ -3047,6 +3160,7 @@ local function updateCreatures(dt, t)
 	if G.modo == "pasto" and G.dueloT <= 0 then G.duelo, G.dueloT = 7, 40 end
 	local camPos = camera.CFrame.Position
 	for k, e in ipairs(urfas) do
+		if e.m and e.m.eraOculto then continue end   -- Episódio I: ainda não existe
 		local alvo = G.c + e.off * ((G.modo == "agua") and 1.6 or 1)
 		if G.modo == "agua" and H(alvo.X, alvo.Z) > -1.2 then alvo = G.c + e.off * 0.4 end   -- o lugar dele também na água
 		local dueloAtivo = e.jovem and G.duelo > 0 and G.modo == "pasto"
@@ -3160,6 +3274,7 @@ local function updateCreatures(dt, t)
 	-- a fêmea nada em volta dele e caça Thrells
 	local camP = camera.CFrame.Position
 	for _, e in ipairs(nohus) do
+		if e.m and e.m.eraOculto then continue end   -- Episódio I: ainda não existe
 		if e.macho then
 			e.ph = e.ph + dt * 0.012
 			local tz = e.zc + math.sin(e.ph) * 40
@@ -3257,7 +3372,7 @@ local function updateCreatures(dt, t)
 	local picadas = 0
 	local enxame = 0
 	for _, jac in ipairs(jacintos) do
-		if jac.colonia then
+		if jac.colonia and not rig.semeadura then
 			jac.cool = jac.cool - dt
 			jac.ataque = math.max(0, jac.ataque - dt)
 			local dxp, dzp = pl.pos.X - jac.x, pl.pos.Z - jac.z
@@ -3501,6 +3616,11 @@ local function frameStep(dt)
 	end
 	if state == "jogo" then rig.saga.atualizar(dt) end
 	rig.atualizarEpI(dt, os.clock())
+	do   -- a era do mundo: no Episódio I, só as espécies da semeadura (e, depois, os Triops que se blindaram)
+		local sg = rig.saga
+		local chave = (sg.ativa and sg.escala) and (sg.triops and 2 or 1) or 0
+		if chave ~= (rig.eraChave or 0) then rig.eraChave = chave rig.semeadura = chave > 0 rig.aplicarEra() end
+	end
 	if state ~= "pausa" and state ~= "caderno" then
 		updateCreatures(dt, tt)
 		updateWorld(dt, tt)

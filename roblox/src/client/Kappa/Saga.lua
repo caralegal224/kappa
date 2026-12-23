@@ -169,6 +169,7 @@ return function(K)
 		comeca = function()
 			rioAberto(20)
 			ancestral(45)
+			saga.triops = true   -- daqui em diante já existem os Triops blindados
 			colocar(ponto(-300, 0, -3), 0)
 			local c = cupulas[2] or cupulas[1]
 			if c then
@@ -193,6 +194,7 @@ return function(K)
 		comeca = function()
 			rioAberto(40)
 			ancestral(70)
+			saga.triops = true
 			K.rig.hora = 16.6
 			local z = -250
 			local lado = 1
@@ -588,6 +590,7 @@ return function(K)
 		saga.preso, saga.rasteja, saga.chulAlvoZ, saga.glorm, saga.nota, saga.inicio = false, false, nil, nil, nil, nil
 		saga.presa, saga.cardume, saga.femea, saga.macho, saga.etapa, saga.emTerra, saga.objTexto = nil, nil, nil, nil, nil, nil, nil
 		saga.escala, saga.semPredadores, saga.presasIngenuas, saga.comidos, saga.origem, saga.relogio = nil, nil, nil, nil, nil, nil
+		saga.triops = nil
 		if K.rig then K.rig.limparAncestrais() K.rig.limparRevoada() end
 		marcar(nil)
 		K.salvar()
@@ -603,7 +606,7 @@ return function(K)
 	function saga.reiniciar() saga.iniciar(saga.cap) end
 	function saga.sair()
 		saga.ativa = false
-		saga.escala, saga.semPredadores, saga.presasIngenuas = nil, nil, nil
+		saga.escala, saga.semPredadores, saga.presasIngenuas, saga.triops = nil, nil, nil, nil
 		if K.rig then K.rig.limparAncestrais() K.rig.limparRevoada() end
 		saga.preso, saga.rasteja, saga.chulAlvoZ = false, false, nil
 		objetivo.Visible = false

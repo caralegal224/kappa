@@ -1081,6 +1081,32 @@ return function(K, rig)
 		end
 	end
 
+	-- ---------------------------------------------------------------- monarcas da Grande Revoada (Episódio I)
+	-- seis cores no mesmo modelo (modelos/gerar_monarcas.py): Corpo_k, AsaE_k e AsaD_k; cada borboleta usa uma
+	
+	function rig.makeMonarca(tpl, k)
+		local C = {}
+		for _, n in ipairs({"Corpo_", "AsaE_", "AsaD_"}) do C[n .. k] = rig.MONARCA_C[n .. k] end
+		local m, idx = buildRig(tpl, C, "Corpo_" .. k, "AsaD_" .. k, "Monarca")
+		m.asaE, m.asaD = idx["AsaE_" .. k], idx["AsaD_" .. k]
+		animPart(m, m.asaE, OFF(0, 0.006, -0.02))   -- as asas giram na raiz, junto ao corpo
+		animPart(m, m.asaD, OFF(0, 0.006, -0.02))
+		return m
+	end
+
+	-- ---------------------------------------------------------------- monarcas da Grande Revoada (Episódio I)
+	-- seis cores no mesmo modelo (modelos/gerar_monarcas.py): Corpo_k, AsaE_k e AsaD_k; cada borboleta usa uma
+	rig.MONARCA_C = {Corpo_1 = V(-0.0005, 0.0114, 0.0296), AsaE_1 = V(-0.1000, 0.0060, -0.0439), AsaD_1 = V(0.1000, 0.0060, -0.0439), Corpo_2 = V(-0.0005, 0.0114, 0.0296), AsaE_2 = V(-0.1000, 0.0060, -0.0439), AsaD_2 = V(0.1000, 0.0060, -0.0439), Corpo_3 = V(-0.0005, 0.0114, 0.0296), AsaE_3 = V(-0.1000, 0.0060, -0.0439), AsaD_3 = V(0.1000, 0.0060, -0.0439), Corpo_4 = V(-0.0005, 0.0114, 0.0296), AsaE_4 = V(-0.1000, 0.0060, -0.0439), AsaD_4 = V(0.1000, 0.0060, -0.0439), Corpo_5 = V(-0.0005, 0.0114, 0.0296), AsaE_5 = V(-0.1000, 0.0060, -0.0439), AsaD_5 = V(0.1000, 0.0060, -0.0439), Corpo_6 = V(-0.0005, 0.0114, 0.0296), AsaE_6 = V(-0.1000, 0.0060, -0.0439), AsaD_6 = V(0.1000, 0.0060, -0.0439)}
+	function rig.makeMonarca(tpl, k)
+		local C = {}
+		for _, n in ipairs({"Corpo_", "AsaE_", "AsaD_"}) do C[n .. k] = rig.MONARCA_C[n .. k] end
+		local m, idx = buildRig(tpl, C, "Corpo_" .. k, "AsaD_" .. k, "Monarca")
+		m.asaE, m.asaD = idx["AsaE_" .. k], idx["AsaD_" .. k]
+		animPart(m, m.asaE, OFF(0, 0.006, -0.02))   -- as asas giram na raiz, junto ao corpo
+		animPart(m, m.asaD, OFF(0, 0.006, -0.02))
+		return m
+	end
+
 	-- ---------------------------------------------------------------- Lagarta-Larva-de-Bolha e o sino de mergulho
 	rig.LAGARTA_C = {Sino = V(-0.0005, 0.1555, 0.0001), Seda = V(-0.0039, 0.1351, -0.0174), Lagarta = V(0.0024, 0.0057, -0.0253)}
 	function rig.makeLagartaMesh(tpl)

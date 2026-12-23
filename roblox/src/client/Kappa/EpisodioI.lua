@@ -55,21 +55,43 @@ return function(K, rig)
 		p.Parent = pasta
 		return p
 	end
+	local function moldeMonarca()
+		local pasta = game:GetService("ReplicatedStorage"):FindFirstChild("ModelosKappa")
+		if not pasta then return nil end
+		for _, tpl in ipairs(pasta:GetChildren()) do
+			if tpl:GetAttribute("tipo") == "monarca" then return tpl end
+		end
+	end
 	function rig.iniciarRevoada(origem, n)
 		rig.limparRevoada()
 		local pasta = Instance.new("Folder")
 		pasta.Name = "GrandeRevoada"
 		pasta.Parent = world
+		local tpl = moldeMonarca()
 		local bs = {}
 		for i = 1, n or 90 do
-			local cor = CORES[(i % #CORES) + 1]
-			bs[i] = {e = asa(cor, pasta), d = asa(cor, pasta), a = R(0, TAU), r0 = R(0.3, 4), atraso = R(0, 6),
-				sobe = R(1.2, 2.6), abre = R(0.6, 2.2), ph = R(0, TAU), x = R(-5, 5), z = R(-5, 5)}
+			local b = {a = R(0, TAU), r0 = R(0.3, 4), atraso = R(0, 6), sobe = R(1.2, 2.6), abre = R(0.6, 2.2), ph = R(0, TAU),
+				x = R(-5, 5), z = R(-5, 5), esc = R(0.8, 1.2)}
+			-- a monarca esculpida (corpo, asas com nervuras e pontos); sem o modelo, duas placas coloridas
+			local ok, m = false, nil
+			if tpl then ok, m = pcall(rig.makeMonarca, tpl, (i % 6) + 1) end
+			if ok and m then
+				if b.esc ~= 1 then rig.escalarModelo(m, b.esc) end
+				m.model.Parent = pasta
+				b.m = m
+			else
+				local cor = CORES[(i % #CORES) + 1]
+				b.e, b.d = asa(cor, pasta), asa(cor, pasta)
+			end
+			bs[i] = b
 		end
 		ep.revoada = {pasta = pasta, bs = bs, origem = origem, t = 0}
 	end
 	function rig.limparRevoada()
-		if ep.revoada then pcall(function() ep.revoada.pasta:Destroy() end) end
+		if ep.revoada then
+			for _, b in ipairs(ep.revoada.bs) do if b.m then pcall(function() b.m.model:Destroy() end) end end
+			pcall(function() ep.revoada.pasta:Destroy() end)
+		end
 		ep.revoada = nil
 	end
 
@@ -108,11 +130,21 @@ return function(K, rig)
 				local ang = b.a + tt * 0.6
 				local p = rv.origem + V(b.x + math.cos(ang) * raio, h - (tt <= 0 and 0.5 or 0), b.z + math.sin(ang) * raio)
 				local bate = math.sin(t * 16 + b.ph) * 0.9
-				local cf = CFrame.new(W(p)) * CFrame.Angles(0, ang + math.pi / 2, 0)
-				b.e.CFrame = cf * CFrame.Angles(0, 0, bate) * CFrame.new(-0.11 * S, 0, 0)
-				b.d.CFrame = cf * CFrame.Angles(0, 0, -bate) * CFrame.new(0.11 * S, 0, 0)
+				local cf = CFrame.new(W(p)) * CFrame.Angles(0, ang + math.pi / 2, 0) * CFrame.Angles(-0.35, 0, 0)   -- sobem de cabeça erguida
 				local some = (tt <= 0) and 1 or clamp((h - 30) / 15, 0, 1)   -- somem bem no alto
-				b.e.Transparency, b.d.Transparency = some, some
+				if b.m then
+					setAnim(b.m, b.m.asaE, CFrame.Angles(0, 0, -bate))
+					setAnim(b.m, b.m.asaD, CFrame.Angles(0, 0, bate))
+					if b.some ~= some then
+						b.some = some
+						for _, pt in ipairs(b.m.parts) do pt.Transparency = some end
+					end
+					pose(b.m, cf)
+				else
+					b.e.CFrame = cf * CFrame.Angles(0, 0, bate) * CFrame.new(-0.11 * S, 0, 0)
+					b.d.CFrame = cf * CFrame.Angles(0, 0, -bate) * CFrame.new(0.11 * S, 0, 0)
+					b.e.Transparency, b.d.Transparency = some, some
+				end
 			end
 			if rv.t > 40 then rig.limparRevoada() end
 		end
