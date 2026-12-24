@@ -1,4 +1,4 @@
--- Kappa — povoa a terra firme: a planície em volta do rio era quase vazia. Espalha capim, taboas e
+-- Kappa — povoa a terra firme: a planície em volta do rio era quase vazia. Espalha capim (tufos próprios, leves), taboas e
 -- caniços (da semeadura), pedras, cogumelos (fungos vieram na semeadura), almofadas de musgo, palha seca e
 -- poças, mais densos perto da água e rareando para longe. Tudo vai para a pasta de plantas, que já é
 -- desenhada só perto da câmera (blocos de 32 m), então o celular só carrega o que está à vista.
@@ -91,21 +91,29 @@ return function(K, rig)
 		local function um(lista) return lista and lista[math.random(1, #lista)] end
 		local n = 0
 		local function passo() n = n + 1 if n % 12 == 0 then task.wait() end end
-		-- capim baixo e alto (modelos da loja), mais denso junto à água
-		for _ = 1, 650 do
-			local x, z = lugar(28)
-			local tpl = um(por.grama)
-			if x and tpl then pcall(rig.gramaNoChao, tpl, x, z) end
-			passo()
+		-- capim: tufos próprios, uma peça só cada (leves), com o tamanho definido aqui (o capim da loja tinha
+		-- tamanho incerto e pesava)
+		local capins = {}
+		for _, tpl in ipairs(por.capim or {}) do
+			for _, d in ipairs(tpl:GetDescendants()) do if d:IsA("BasePart") then capins[#capins + 1] = d end end
 		end
-		for _ = 1, 220 do
-			local x, z = lugar(14)
-			local tpl = um(por.grama_alta)
-			if x and tpl then pcall(rig.gramaNoChao, tpl, x, z, 0.9, 1.8) end
-			passo()
+		if #capins > 0 then
+			for _ = 1, 700 do
+				local x, z = lugar(24)
+				if x then
+					local molde = capins[math.random(1, #capins)]
+					local p = molde:Clone()
+					local h = R(0.35, 0.9)
+					p.Size = molde.Size * (h * S / math.max(molde.Size.Y, 0.01))
+					p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+					p.CFrame = CFrame.new(W(V(x, chao(x, z) + h / 2 - 0.03, z))) * CFrame.Angles(0, R(0, TAU), 0) * molde.CFrame.Rotation
+					p.Parent = plantFolder
+				end
+				passo()
+			end
 		end
 		-- taboas e caniços em touceiras nas baixadas úmidas (taboa e caniço vieram na semeadura)
-		for _ = 1, 26 do
+		for _ = 1, 14 do
 			local x, z = lugar(18)
 			if x then
 				for _ = 1, math.random(3, 7) do
@@ -117,17 +125,17 @@ return function(K, rig)
 			passo()
 		end
 		-- pedras (as rochas esculpidas), meio enterradas
-		for _ = 1, 110 do
+		for _ = 1, 70 do
 			local x, z = lugar(60)
 			local tpl = um(por.rocha)
 			if x and tpl then pcall(function() pedra(tpl, x, z).Parent = plantFolder end) end
 			passo()
 		end
 		-- feitos de peças simples (leves): cogumelos, almofadas de musgo, palha seca, poças
-		for _ = 1, 160 do local x, z = lugar(40) if x then pcall(function() cogumelos(x, z).Parent = plantFolder end) end passo() end
-		for _ = 1, 220 do local x, z = lugar(70) if x then pcall(function() musgo(x, z).Parent = plantFolder end) end passo() end
-		for _ = 1, 140 do local x, z = lugar(35) if x then pcall(function() palha(x, z).Parent = plantFolder end) end passo() end
-		for _ = 1, 60 do
+		for _ = 1, 70 do local x, z = lugar(40) if x then pcall(function() cogumelos(x, z).Parent = plantFolder end) end passo() end
+		for _ = 1, 140 do local x, z = lugar(70) if x then pcall(function() musgo(x, z).Parent = plantFolder end) end passo() end
+		for _ = 1, 60 do local x, z = lugar(35) if x then pcall(function() palha(x, z).Parent = plantFolder end) end passo() end
+		for _ = 1, 30 do
 			local x, z = lugar(50)
 			if x and H(x, z) < 0.9 then pcall(function() poca(x, z).Parent = plantFolder end) end
 			passo()

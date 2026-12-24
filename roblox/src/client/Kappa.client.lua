@@ -2096,7 +2096,7 @@ end)
 require(script:WaitForChild("EpisodioI"))({V = V, S = S, W = W, R = R, TAU = TAU, clamp = clamp, H = H, chao = chao,
 	pose = pose, setAnim = setAnim, world = world}, rig)
 rig.ajustarCamera = function() if state == "jogo" and not obs.on then setCameraNormal() end end
-if workspace:GetAttribute("KappaTeste") then shared.Kappa = {rig = rig, pl = pl, chul = chul} end   -- só no teste automático
+if workspace:GetAttribute("KappaTeste") then shared.Kappa = {rig = rig, pl = pl, chul = chul, ents = ents, tambores = tambores} end   -- só no teste automático
 atualizarTitulo()
 dGo.MouseButton1Click:Connect(function()
 	if rig.saga and rig.saga.ativa then deadO.Visible = false rig.saga.reiniciar() else startGame(false) end
@@ -3619,7 +3619,8 @@ local function frameStep(dt)
 	do   -- a era do mundo: no Episódio I, só as espécies da semeadura (e, depois, os Triops que se blindaram)
 		local sg = rig.saga
 		local chave = (sg.ativa and sg.escala) and (sg.triops and 2 or 1) or 0
-		if chave ~= (rig.eraChave or 0) then rig.eraChave = chave rig.semeadura = chave > 0 rig.aplicarEra() end
+		if chave ~= (rig.eraChave or 0) then rig.eraChave = chave rig.semeadura = chave > 0 rig.aplicarEra() rig.eraT = os.clock()
+		elseif rig.semeadura and os.clock() - (rig.eraT or 0) > 2 then rig.eraT = os.clock() rig.aplicarEra() end   -- modelos que chegaram depois também somem
 	end
 	if state ~= "pausa" and state ~= "caderno" then
 		updateCreatures(dt, tt)

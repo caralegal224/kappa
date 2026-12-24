@@ -84,8 +84,8 @@ for cx0 = VX0, VX1 - 4, CHUNK * 4 do
 				local mat, o = Enum.Material.Air, 0
 				local ground = Enum.Material.Mud
 				if h > 0.6 * S then
-					-- manchas de capim (o material Grass tem folhinhas que balançam) entre a vegetação rasteira
-					ground = (noise(xm * 0.045 + 7, zm * 0.045) > -0.05) and Enum.Material.Grass or Enum.Material.LeafyGrass
+					-- (sem o material Grass: a grama automática dele ficava enorme e pesava demais no celular)
+					ground = Enum.Material.LeafyGrass
 				elseif h > -0.2 * S then ground = Enum.Material.Ground end
 				if zm > Z_MAR - 15 and h > -1.6 * S and h < 1.2 * S then ground = Enum.Material.Sand end   -- a praia do estuário
 				if math.abs(xm) > 228 or zm < -520 then ground = Enum.Material.Slate end                  -- o pé dos paredões
@@ -112,7 +112,7 @@ terrain.WaterTransparency = 0.35
 terrain.WaterReflectance = 0.25
 terrain.WaterWaveSize = 0.08
 terrain.WaterWaveSpeed = 6
-terrain.Decoration = true
+terrain.Decoration = false   -- a grama automática do terreno: gigante e pesada no celular
 terrain:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(58, 52, 36))
 terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(34, 30, 22))
 terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(52, 74, 34))
@@ -239,6 +239,7 @@ local MODELOS = {
 	{id = 108916333070025, tipo = "blundrith"},
 	{id = 129559429487596, tipo = "glorm"},
 	{id = 138380309383460, tipo = "lagarta"},
+	{id = 108603905233436, tipo = "capim"}, -- tufos de capim leves (modelos/gerar_capim.py), espalhados pela planície
 	{id = 111001297746679, tipo = "monarca"}, -- as monarcas da Grande Revoada (modelos/gerar_monarcas.py)
 	{id = 133758280010516, tipo = "carcaca"}, -- três carcaças esculpidas (modelos/gerar_carcacas.py)
 	{id = 15524357856, tipo = "lirio_loja"}, -- "Lily" (Creator Store), flutuando perto das margens

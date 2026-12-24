@@ -30,8 +30,8 @@ O mesmo protótipo existe em duas versões, para comparar qual segue adiante:
 - **Borboletas** planam até o casco do Nohu, erguem as asas ao pousar e decolam batendo as asas.
 - **O mapa** vai além do trecho do rio: planícies dos dois lados até paredões de pedra; rio acima, a garganta
   por onde o Merbos chega; rio abaixo, o estuário com praia e o mar raso, cuja água salgada fere as
-  tartarugas (elas ainda não toleram o mar). A terra firme tem capim (com manchas de capim que balança),
-  touceiras de taboas e caniços, pedras, cogumelos, almofadas de musgo, palha seca e poças
+  tartarugas (elas ainda não toleram o mar). A terra firme tem tufos de capim próprios e leves
+  (`gerar_capim.py`), touceiras de taboas e caniços, pedras, cogumelos, almofadas de musgo, palha seca e poças
   (`Kappa/Povoar.lua`), desenhados só perto da câmera.
 - **Botões com ícones** próprios (mordida, subir, descer, foto, caderno, pausa; `icones/gerar_icones.py`);
   se uma imagem não carregar, o botão fica com o texto.

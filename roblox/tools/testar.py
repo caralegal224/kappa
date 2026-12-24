@@ -24,7 +24,7 @@ SIMULADO = os.path.join(ROOT, "tools/simulador/roblox.luau")
 
 # modelos da loja: só importam o tipo e ter peças
 LOJA = ["taboa", "junco", "lenhosa", "cipo", "carcaca", "folha", "rocha", "arvore", "lirio_loja", "grama", "grama_alta", "caule", 
-        "vitoria", "raiz", "gavinha", "folha_leve"]
+        "vitoria", "raiz", "gavinha", "folha_leve", "capim"]
 # criaturas: tipo -> tabelas de medidas no código (nome -> centro em metros)
 CRIATURAS = {"rafael": ["RAFAEL_CENTROS"], "tambor": ["TAMBOR_CENTROS"], "gulmar": ["GULMAR_CENTROS"],
              "chul": ["CHUL_CENTROS"], "threll": ["THRELL_C"], "broad": ["BROAD_C"], "urfa": ["URFA_C"],
@@ -190,6 +190,9 @@ do
 	saga.iniciar(capDe("A explosão")) SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(2, 1 / 20)
 	assert(K.rig.tam() < 0.4 and #K.rig.epI.ancestrais > 0, "Episódio I: sem a tartaruga pequena ou sem as ancestrais")
 	assert(K.rig.semeadura and K.rig.eraChave == 1, "Episódio I: o mundo não voltou à semeadura")
+	local vis = 0
+	for _, e in ipairs(K.ents) do if e.m and e.m.model and e.m.model.Parent ~= nil and e.sp ~= "threll" and e.sp ~= "lirio" then vis = vis + 1 print("visivel na semeadura:", e.sp, e.m.visible) end end
+	assert(vis == 0, "Episódio I: " .. vis .. " criaturas posteriores ainda visíveis")
 	relatorio("saga: A explosão (ancestrais nadando)")
 	saga.iniciar(capDe("A Grande Revoada")) SIM.rodar(0.5) SIM.clicar("Começar") SIM.rodar(1, 1 / 20)
 	local fimR = false
